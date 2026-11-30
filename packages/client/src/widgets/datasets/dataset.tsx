@@ -17,7 +17,7 @@
 import { Dataset } from "@ec2u/data-shared";
 import { Resources } from "@ec2u/data-shared/resources/index.js";
 import { getEndpointAnchor } from "@kxta/tile-api";
-import { Markdown } from "@grafctory/clay-markdown/markdown";
+import { Markdown } from "@grafctory/clay-markdown";
 import { Button } from "@grafctory/clay-widgets/button";
 import { Empty } from "@grafctory/clay-widgets/empty";
 import { Icon } from "@grafctory/clay-widgets/icon";

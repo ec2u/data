@@ -15,7 +15,7 @@
  */
 
 import type { ResourceShape } from "@grafctory/blue/resource";
-import { Markdown } from "@grafctory/clay-markdown/markdown";
+import { Markdown } from "@grafctory/clay-markdown";
 import { Button } from "@grafctory/clay-widgets/button";
 import { Icon } from "@grafctory/clay-widgets/icon";
 import { Link } from "@grafctory/clay-widgets/link";

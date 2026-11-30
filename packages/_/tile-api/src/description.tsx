@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Markdown } from "@grafctory/clay-markdown/markdown";
+import { Markdown } from "@grafctory/clay-markdown";
 import { opt } from "@grafctory/core";
 import type { Lexicon } from "@grafctory/core/resource";
 import type { Endpoints } from "./endpoints.core.js";

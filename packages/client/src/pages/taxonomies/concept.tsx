@@ -16,7 +16,7 @@
 
 import { Concept } from "@ec2u/data-shared/taxonomies/index.js";
 import { SKOSConceptModel, SKOSLineageModel, SKOSRelations } from "@kxta/tile-skos";
-import { Markdown } from "@grafctory/clay-markdown/markdown";
+import { Markdown } from "@grafctory/clay-markdown";
 import { Button } from "@grafctory/clay-widgets/button";
 import { Empty } from "@grafctory/clay-widgets/empty";
 import { Heading } from "@grafctory/clay-widgets/heading";

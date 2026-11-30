@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Markdown } from "@grafctory/clay-markdown/markdown";
+import { Markdown } from "@grafctory/clay-markdown";
 import { Link } from "@grafctory/clay-widgets/link";
 import { Path } from "@grafctory/clay-widgets/path";
 import { Style } from "@grafctory/clay-widgets/style";

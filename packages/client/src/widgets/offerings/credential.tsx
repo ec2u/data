@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Markdown } from "@grafctory/clay-markdown/markdown";
+import { Markdown } from "@grafctory/clay-markdown";
 import { Stack } from "@grafctory/clay-widgets/stack";
 import { address } from "../datasets/links.js";
 

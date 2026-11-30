@@ -15,7 +15,7 @@
  */
 
 import { Program } from "@ec2u/data-shared/programs/index.js";
-import { Markdown } from "@grafctory/clay-markdown/markdown";
+import { Markdown } from "@grafctory/clay-markdown";
 import { Button } from "@grafctory/clay-widgets/button";
 import { Empty } from "@grafctory/clay-widgets/empty";
 import { Heading } from "@grafctory/clay-widgets/heading";
