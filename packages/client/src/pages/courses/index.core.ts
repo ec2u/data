@@ -16,8 +16,8 @@
 
 const CourseTerms: Readonly<Record<string, string>> = {
 	Annual: "Annual",
-	First: "First Semester",
-	Second: "Second Semester",
+	First: "1st Semester",
+	Second: "2nd Semester",
 	Summer: "Summer",
 	Open: "Open"
 };
