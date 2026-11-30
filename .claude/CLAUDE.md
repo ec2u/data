@@ -345,6 +345,16 @@ Issues live in `ec2u/data` and belong to the Knowledge Hub project (`github.com/
 Branch issue work off `edge` (the development branch), not `next` or `main`. Issue branches follow the
 `{type}/gh-{number}-{slug}` convention and merge back into `edge`.
 
+`work` accrues the changes that belong to no issue, such as edits to the skills, the conventions and the tooling, and
+reaches `edge` as one push once they are worth deploying. Commit such a change there rather than carrying it on an
+issue branch, where the squash merge would fold it into unrelated work.
+
+## Markdown
+
+Wrap every markdown file at 120 columns, the skills and agent configurations under `.claude/` included, and leave no
+last line of a paragraph short of column 80. The one exception is a table row holding a full source URL, which the
+integration notes keep inline whatever its width.
+
 ## Frozen Values in the Client
 
 Never place a JSX element inside `immutable(…)`: it deep-freezes the element, and Preact writes into every element it
