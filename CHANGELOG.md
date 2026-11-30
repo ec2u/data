@@ -99,6 +99,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   list the same length of time twice and count each entry short: equivalent calendar spans are written alike, teaching
   and study hours are rounded to the whole hour, and the Salamanca teaching periods are read as the calendar terms
   their codes name rather than as counts of days
+- Pages whose extraction or translation the model reasons itself out of room for are asked for again under a fresh
+  seed instead of being dropped, and every such call is granted an output budget sized on the text it is given, so a
+  long entry is no longer cut off run after run while a short one still fails fast on a runaway
+- Classifications no longer report a turn cut short as a malformed answer, and spend at most fifteen tool-calling
+  turns rather than fifty, bounding what one classification can cost
 - Cloud runs of the loader log the source pages they are refused, with the status the site answered, and the mass
   retractions the safety floor blocks, so a pipe a site shuts out no longer ends quietly with nothing harvested
 - Harvested pages embedding a large inline image, such as a photo pasted into a Umeå research group page, are read

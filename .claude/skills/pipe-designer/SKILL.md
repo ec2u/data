@@ -223,8 +223,15 @@ an atomic source there is nothing left to read, and the branch only converts and
 
 - **Every answer accounts for what it was given** — a translation or extraction leaving out a text it was handed is
 	stored as if complete, and the digest skip then keeps the gap for good. The task checks each answer covers every
-	value it was given, retries a gap with the fallback model, and drops the entry when none fills it, so it is tried
-	again on a later run; the response schema states its property order as `gemini-developer:generate` prescribes.
+	value it was given, asks the same model again under a setup that can answer differently, and drops the entry when
+	no attempt fills it, so it is tried again on a later run; the response schema states its property order as
+	`gemini-developer:generate` prescribes.
+
+- **A retry resamples, it never falls back to a weaker model** — a cut-off or incomplete answer is the model answering
+	badly once, not the model being unable to answer, and the weaker model a fallback reaches for is the one more
+	likely to leave a text out or cut a description short. Ask the same model again with the sampling freed (a fresh
+	seed, the fixed one dropped), which is what makes the second attempt differ at all, and leave an entry no attempt
+	answers for to a later run rather than storing a lesser answer.
 
 ## Remove
 

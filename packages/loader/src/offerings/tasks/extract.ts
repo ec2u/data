@@ -29,14 +29,23 @@ import { items } from "@grafctory/flow/feeds";
 import { flat, map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { getResource } from "@grafctory/gear/space";
-import { createGoogleAI, json } from "@grafctory/llms-google";
+import { createGoogleAI, FinishReason, type GenerateContentResponse, json } from "@grafctory/llms-google";
 import { validate } from "@grafctory/mime-jsonld";
 import { log, report } from "@grafctory/tape";
+import { budget, type Limits } from "../../budget.js";
 import type { Page } from "../sinks/crawl.js";
 import type { CourseDraft, Dictionary, Draft, Entry, ProgramDraft } from "../sinks/sync.js";
 
 
 const logger = log(import.meta.url);
+
+const Budget: Limits = {
+	reserve: 1024, // the frame of the answer alone, as a regime that will not fit is cut off and resampled, not paid for
+	density: 3/4, // output tokens a character of page runs to, against 0.651 at the densest page measured
+	ceiling: 32768 // the worst regime and the longest answer together, on the longest page the sources serve
+};
+
+const Seeds = [0, 1, 2]; // the stable one first, then the resampling a truncated answer is asked for again under
 
 const Modes: { readonly [mode: string]: NonNullable<CourseDraft["courseMode"]> } = {
 	offline: "OfflineEventAttendanceMode",
@@ -190,28 +199,7 @@ export function extract(pipeline: string): Task<Page, Entry> {
 	async function generate(url: string, document: string): Promise<readonly Reported[]> {
 		try {
 
-			return [json<Reported>(await ai.models.generateContent({
-
-				model: "gemini-3.8-flash",
-
-				contents: document,
-
-				config: {
-
-					labels: { pipe: pipeline },
-
-					seed: 0,
-					temperature: 0,
-					maxOutputTokens: 16384,
-
-					systemInstruction: await getResource(".sys.md", import.meta.url),
-
-					responseMimeType: "application/json",
-					responseJsonSchema: schema(Reported)
-
-				}
-
-			}))];
+			return [json<Reported>(await request(document, Seeds))];
 
 		} catch ( error ) {
 
@@ -220,6 +208,42 @@ export function extract(pipeline: string): Task<Page, Entry> {
 			return [];
 
 		}
+	}
+
+	async function request(
+		document: string, [seed, ...rest]: readonly number[]
+	): Promise<GenerateContentResponse> {
+
+		const response = await ai.models.generateContent({
+
+			model: "gemini-3.8-flash",
+
+			contents: document,
+
+			config: {
+
+				labels: { pipe: pipeline },
+
+				seed,
+				temperature: 0,
+				maxOutputTokens: budget(Budget, [document]),
+
+				systemInstruction: await getResource(".sys.md", import.meta.url),
+
+				responseMimeType: "application/json",
+				responseJsonSchema: schema(Reported)
+
+			}
+
+		});
+
+		// an answer the model reasoned itself out of room for is asked for again under a fresh seed, which is what
+		// makes the next attempt reason differently; the answer itself is the same whichever regime returns it
+
+		return response.candidates?.[0]?.finishReason === FinishReason.MAX_TOKENS && rest.length > 0
+			? request(document, rest)
+			: response;
+
 	}
 
 }

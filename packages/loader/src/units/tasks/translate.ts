@@ -26,14 +26,20 @@ import { items } from "@grafctory/flow/feeds";
 import { flat, map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { getResource } from "@grafctory/gear/space";
-import { createGoogleAI, json, ThinkingLevel } from "@grafctory/llms-google";
+import { createGoogleAI, FinishReason, type GenerateContentResponse, json, ThinkingLevel } from "@grafctory/llms-google";
 import { validate } from "@grafctory/mime-jsonld";
 import { log, report } from "@grafctory/tape";
+import { budget, type Limits } from "../../budget.js";
 import type { Entry } from "../sinks/sync.js";
 
 
-const Reserve = 1024; // output tokens left for reasoning and the JSON frame
-const Density = 3 / 4; // output tokens per source character, as link-heavy markdown runs to ~1.6 characters a token
+const Budget: Limits = {
+	reserve: 1024, // the frame of the answer alone, as the lowest thinking level leaves no reasoning to cover
+	density: 3/4, // output tokens a character of source text runs to, as a translation restates what it is given
+	ceiling: 32768 // the longest description a unit page states, which no translation of it may be cut short of
+};
+
+const Seeds = [0, 1, 2]; // the stable one first, then the resampling a truncated answer is asked for again under
 
 
 const logger = log(import.meta.url);
@@ -141,33 +147,7 @@ export function translate(university: Partner, pipeline: string): Task<Entry, En
 	}): Promise<readonly State<typeof Reported>[]> {
 		try {
 
-			return [json<State<typeof Reported>>(await ai.models.generateContent({
-
-				model: "gemini-3.8-flash",
-
-				contents: markdown`
-					- language: ${locale}
-					- name: ${name ?? ""}
-					- description: ${description ?? ""}
-				`,
-
-				config: {
-
-					labels: { pipe: pipeline },
-
-					seed: 0,
-					temperature: 0,
-					maxOutputTokens: Reserve + Math.ceil(Density * ((name?.length ?? 0) + (description?.length ?? 0))),
-					thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }, // the lowest the model accepts
-
-					systemInstruction: await getResource(".sys.md", import.meta.url),
-
-					responseMimeType: "application/json",
-					responseJsonSchema: schema(Reported)
-
-				}
-
-			}))];
+			return [json<State<typeof Reported>>(await request(name, description, Seeds))];
 
 		} catch ( error ) {
 
@@ -176,6 +156,47 @@ export function translate(university: Partner, pipeline: string): Task<Entry, En
 			return [];
 
 		}
+	}
+
+	async function request(
+		name: undefined | string, description: undefined | string, [seed, ...rest]: readonly number[]
+	): Promise<GenerateContentResponse> {
+
+		const response = await ai.models.generateContent({
+
+			model: "gemini-3.8-flash",
+
+			contents: markdown`
+				- language: ${locale}
+				- name: ${name ?? ""}
+				- description: ${description ?? ""}
+			`,
+
+			config: {
+
+				labels: { pipe: pipeline },
+
+				seed,
+				temperature: 0,
+				maxOutputTokens: budget(Budget, [name, description]),
+				thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }, // the lowest the model accepts
+
+				systemInstruction: await getResource(".sys.md", import.meta.url),
+
+				responseMimeType: "application/json",
+				responseJsonSchema: schema(Reported)
+
+			}
+
+		});
+
+		// an answer cut short is asked for again under a fresh seed, as the fixed sampling would make a plain retry
+		// repeat it and a weaker model would leave more out, not less
+
+		return response.candidates?.[0]?.finishReason === FinishReason.MAX_TOKENS && rest.length > 0
+			? request(name, description, rest)
+			: response;
+
 	}
 
 }

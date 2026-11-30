@@ -31,6 +31,7 @@ import { createGoogleAI, FinishReason, type GenerateContentResponse, json } from
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { log } from "@grafctory/tape";
+import { budget, type Limits } from "../../budget.js";
 
 
 const logger = log(import.meta.url);
@@ -39,6 +40,12 @@ const models = [ // tried in order: a page the light model loops on is retried w
 	"gemini-3.5-flash-lite",
 	"gemini-3.8-flash"
 ];
+
+const Budget: Limits = {
+	reserve: 1024, // the frame of the answer, as the light model the chain opens on does not reason at all
+	density: 3/4, // output tokens a character of page runs to, against 0.651 at the densest page measured
+	ceiling: 32768 // the longest answer a page yields, well above the 4,096 the light model was cut off at
+};
 
 
 /**
@@ -288,7 +295,7 @@ export function extract(pipeline: string): Task<Retrieved, State<typeof Extracte
 
 				seed: 0,
 				temperature: 0,
-				maxOutputTokens: 4096, // above any genuine extraction, so a degenerate repetition loop fails cheaply
+				maxOutputTokens: budget(Budget, [document]),
 
 				systemInstruction: await getResource(".sys.md", import.meta.url),
 
@@ -299,9 +306,17 @@ export function extract(pipeline: string): Task<Retrieved, State<typeof Extracte
 
 		});
 
-		return response.candidates?.[0]?.finishReason === FinishReason.MAX_TOKENS && fallbacks.length > 0
-			? generate(document, fallbacks)
-			: response;
+		if ( response.candidates?.[0]?.finishReason === FinishReason.MAX_TOKENS && fallbacks.length > 0 ) {
+
+			logger.warning`cut-off extraction by <${model}>: retrying with <${fallbacks[0]}>`;
+
+			return generate(document, fallbacks);
+
+		} else {
+
+			return response;
+
+		}
 
 	}
 

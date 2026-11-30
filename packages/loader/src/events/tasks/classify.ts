@@ -25,7 +25,7 @@ import { items } from "@grafctory/flow/feeds";
 import { flat, map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { getResource } from "@grafctory/gear/space";
-import { createGoogleAI, json } from "@grafctory/llms-google";
+import { createGoogleAI, FinishReason, json } from "@grafctory/llms-google";
 import { validate } from "@grafctory/mime-jsonld";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
@@ -135,7 +135,8 @@ export function classify(pipeline: string): Task<State<typeof Extracted>, State<
 
 
 		async function generate(): Promise<State<typeof Reported>> {
-			return json<State<typeof Reported>>(await ai.models.generateContent({
+
+			const response = await ai.models.generateContent({
 
 				model: "gemini-3.8-flash",
 
@@ -157,7 +158,7 @@ export function classify(pipeline: string): Task<State<typeof Extracted>, State<
 					tools,
 
 					automaticFunctionCalling: {
-						maximumRemoteCalls: 50
+						maximumRemoteCalls: 15 // half as much headroom again over the ten turns the longest classification took
 					},
 
 					responseMimeType: "application/json",
@@ -165,7 +166,21 @@ export function classify(pipeline: string): Task<State<typeof Extracted>, State<
 
 				}
 
-			}));
+			});
+
+			// a turn that reasoned itself out of room carries no usable answer, and reports as malformed JSON unless
+			// the finish reason is read before the payload
+
+			if ( response.candidates?.[0]?.finishReason === FinishReason.MAX_TOKENS ) {
+
+				throw new Error("truncated answer");
+
+			} else {
+
+				return json<State<typeof Reported>>(response);
+
+			}
+
 		}
 
 	}

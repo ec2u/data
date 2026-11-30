@@ -26,18 +26,22 @@ import { items } from "@grafctory/flow/feeds";
 import { flat, map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { getResource } from "@grafctory/gear/space";
-import { createGoogleAI, FinishReason, json } from "@grafctory/llms-google";
+import { createGoogleAI, FinishReason, json, ThinkingLevel } from "@grafctory/llms-google";
 import { validate } from "@grafctory/mime-jsonld";
 import { log, report } from "@grafctory/tape";
+import { budget, type Limits } from "../../budget.js";
 import type { Agency, Dictionary, Draft, Entry } from "../sinks/sync.js";
 
 
 const logger = log(import.meta.url);
 
-const models = [ // tried in order: a text the first model loops on is retried with the next
-	"gemini-3.8-flash",
-	"gemini-3.5-flash-lite"
-];
+const Budget: Limits = {
+	reserve: 1024, // the frame of the answer alone, as the lowest thinking level leaves no reasoning to cover
+	density: 3/4, // output tokens a character of source text runs to, as a translation restates what it is given
+	ceiling: 32768 // the longest set of texts an offering states, which no translation of it may be cut short of
+};
+
+const Seeds = [0, 1, 2]; // the stable one first, then the resampling an unusable answer is asked for again under
 
 
 export type Texts = State<typeof Reported>;
@@ -155,7 +159,7 @@ export function translate(pipeline: string): Task<Entry, Entry> {
 	async function generate(key: string, locale: string, source: Texts): Promise<readonly Texts[]> {
 		try {
 
-			return [await request(locale, source, models)];
+			return [await request(locale, source, Seeds)];
 
 		} catch ( error ) {
 
@@ -167,12 +171,12 @@ export function translate(pipeline: string): Task<Entry, Entry> {
 	}
 
 	async function request(
-		locale: string, source: Texts, [model, ...fallbacks]: readonly string[]
+		locale: string, source: Texts, [seed, ...rest]: readonly number[]
 	): Promise<Texts> {
 
 		const response = await ai.models.generateContent({
 
-			model,
+			model: "gemini-3.8-flash",
 
 			contents: markdown`
 				- language: ${locale}
@@ -192,9 +196,14 @@ export function translate(pipeline: string): Task<Entry, Entry> {
 
 				labels: { pipe: pipeline },
 
-				seed: 0,
+				seed,
 				temperature: 0,
-				maxOutputTokens: 8192, // above any genuine translation, so a degenerate repetition loop fails in seconds
+				maxOutputTokens: budget(Budget, [
+					source.name, source.description, source.summary, source.contents, source.outcomes,
+					source.requirements, source.prerequisites, source.educationalCredential,
+					source.occupationalCredential, source.provider
+				]),
+				thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }, // the lowest the model accepts
 
 				systemInstruction: await getResource(".sys.md", import.meta.url),
 
@@ -205,8 +214,8 @@ export function translate(pipeline: string): Task<Entry, Entry> {
 
 		});
 
-		// an answer the model loops on or leaves incomplete is retried with the next model, as the fixed settings would
-		// make a plain retry repeat it
+		// an answer the model loops on or leaves incomplete is asked for again under a fresh seed, as the fixed
+		// sampling would make a plain retry repeat it and a weaker model would leave more out, not less
 
 		const translated = response.candidates?.[0]?.finishReason === FinishReason.MAX_TOKENS
 			? undefined
@@ -218,9 +227,9 @@ export function translate(pipeline: string): Task<Entry, Entry> {
 
 			return translated;
 
-		} else if ( fallbacks.length > 0 ) {
+		} else if ( rest.length > 0 ) {
 
-			return request(locale, source, fallbacks);
+			return request(locale, source, rest);
 
 		} else {
 
