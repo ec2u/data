@@ -45,9 +45,9 @@ connected; they cover Chrome only, and leave Firefox, Safari and Edge in the dar
    start the client alone from `packages/client` with `npx vite`, bound to `localhost` (never `--host`), and read the
    port it prints, as `5173` may already be taken by the user's own server
 2. **Pin the scheme** (dark pass only): add `data-scheme="dark"` to `<html>` in `packages/client/src/index.html`; Skin
-   then renders every page in the dark scheme, whatever the system setting. This is the only sanctioned way to force
-   the scheme: never through the address, whose query string holds catalogue state and breaks on a stray parameter,
-   and never through a script run in the page
+   then renders every page in the dark scheme, whatever the system setting. Besides the dark frames of
+   [Framed Passes](#framed-passes), this is the only sanctioned way to force the scheme: never through the address,
+   whose query string holds catalogue state and breaks on a stray parameter, and never through a script run in the page
 3. **Desktop width**: open each page in a fresh tab and take a screenshot once the list or content has settled
 4. **Phone width**: the browser window cannot shrink below ~1230px, so write a host page into a tab holding three
    390x780 `<iframe>` frames on same-origin addresses, and set the `src` of each frame in turn to cover every page,
@@ -59,6 +59,20 @@ connected; they cover Chrome only, and leave Firefox, Safari and Edge in the dar
 
 Anything styled by `prefers-color-scheme` rather than by Skin tokens ignores the pin, as the home page funding logo
 does: record it as a defect, since a theme switch would pin the scheme the same way.
+
+# Framed Passes
+
+Edge sends no framing restrictions, so BrowserStack sessions reach narrow widths and the dark scheme on
+`edge.data.ec2u.cc` itself, through the frames of `browser-tester:emulate`, with no dev server, tunnel or source edit:
+
+- **Narrow widths**: a `data:text/html,…` host page with an 800px and a 390px frame side by side, one screenshot per
+  page, as the Windows narrow check (#115) ran on Firefox
+- **Dark scheme**: frames styled `color-scheme: dark`, beside a `light` one for comparison; Skin follows the framed
+  page's preference, so the whole page switches as the `data-scheme` pin does. It works in Chrome and Firefox; Safari
+  keeps the page light while the funding banner, chosen by media query, turns to its dark version, and Edge leaves
+  framed pages empty, so Safari dark stays not covered and Chrome stands in for Edge
+- **Limits**: the host page cannot reach into frames on another origin, so these passes give screenshots only, and
+  overflow measurements still run locally on same-origin frames
 
 # Parity Scripts
 
