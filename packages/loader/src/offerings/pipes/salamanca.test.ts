@@ -85,18 +85,18 @@ describe("course", () => {
 			name: { en: "Documentation and Scientific Methodology", es: "INFORMACIÓN Y METODOLOGIA CIENTÍFICA" },
 			url: ["https://guias.usal.es/node/468"],
 			numberOfCredits: 3,
-			timeRequired: "P180D",
+			timeRequired: "P6M",
 			inProgram: [{ key: "200" }, { key: "253" }]
 		});
 	});
 
 	it("maps teaching periods to the time required", async () => {
 		expect(course({ ...courseRecord, field_guias_asig_tdu_value: "A" }, memberships))
-			.toMatchObject({ timeRequired: "P365D" });
+			.toMatchObject({ timeRequired: "P1Y" });
 		expect(course({ ...courseRecord, field_guias_asig_tdu_value: "Q" }, memberships))
-			.toMatchObject({ timeRequired: "P120D" });
+			.toMatchObject({ timeRequired: "P4M" });
 		expect(course({ ...courseRecord, field_guias_asig_tdu_value: "T" }, memberships))
-			.toMatchObject({ timeRequired: "P90D" });
+			.toMatchObject({ timeRequired: "P3M" });
 		expect(course({ ...courseRecord, field_guias_asig_tdu_value: "I" }, memberships))
 			.not.toHaveProperty("timeRequired");
 	});

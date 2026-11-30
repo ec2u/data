@@ -19,13 +19,19 @@ costs a run rather than the catalogue, and pruning below that share requires a f
 | https://guias.usal.es/ | guías USAL [es] | programs, courses and memberships held in GCP Secret Manager as `offerings-salamanca-{programs,courses,programs-courses}-url` |
 
 A program is keyed by its `programCode` and named in Spanish; a course is keyed by its `code`, named in English and
-Spanish where the API states each, with its `ects` as credits and its teaching period (`A`, `S`, `Q`, `T`) as the time
-it requires. The APIs state no academic year or term: offerings are dated with the academic year current at retrieval,
-switching in August, while terms are left unstated. The memberships listing repeats some pairs and names courses the
-courses listing omits: each course links to the listed programs it is taught in, once, and memberships are read before
-any course. A memberships listing that fails to load or comes back empty is logged, and courses are stated unlinked.
-Values are stripped of the stray quotes some reach the APIs wrapped in, which would otherwise surface in the labels.
+Spanish where the API states each, with its `ects` as credits and its teaching period as the time it requires. The
+period codes name academic terms, and are read as the calendar spans those terms run for, so that a span the guides
+share with another source is stated the same way on both. `A` runs a year, `S` six months, `Q` four and `T` three, as
+the original integration read them; `I`, carried by a handful of courses, is left unmapped and states no duration.
 
+The APIs state no academic year or term: offerings are dated with the academic year current at retrieval, switching in
+August, while terms are left unstated. The memberships listing repeats some pairs and names courses the courses listing
+omits: each course links to the listed programs it is taught in, once, and memberships are read before any course. A
+memberships listing that fails to load or comes back empty is logged, and courses are stated unlinked. Values are
+stripped of the stray quotes some reach the APIs wrapped in, which would otherwise surface in the labels.
+
+- **2026-11-30** – restore the teaching period spans of the original integration, in place of the day counts the
+	port to the TypeScript loader put in their stead, which stated a semester differently from every other source
 - **2026-10-29** – ported to the TypeScript loader: offerings stated one at a time with unchanged records skipped and a
 	retraction floor; course memberships read up front, logged and left unlinked when they are missing
 - **2026-09-21** – strip matching leading/trailing quotes from source values

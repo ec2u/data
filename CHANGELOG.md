@@ -95,6 +95,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Program and course durations are stated in one form per span, so the Duration facets of the catalogues no longer
+  list the same length of time twice and count each entry short: equivalent calendar spans are written alike, teaching
+  and study hours are rounded to the whole hour, and the Salamanca teaching periods are read as the calendar terms
+  their codes name rather than as counts of days
 - Cloud runs of the loader log the source pages they are refused, with the status the site answered, and the mass
   retractions the safety floor blocks, so a pipe a site shuts out no longer ends quietly with nothing harvested
 - Harvested pages embedding a large inline image, such as a photo pasted into a Umeå research group page, are read

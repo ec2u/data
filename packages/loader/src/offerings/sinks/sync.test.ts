@@ -198,6 +198,39 @@ describe("state", () => {
 
 	});
 
+	describe("durations", () => {
+
+		it("states the time to complete of a program in a single form", async () => {
+			expect(state(source, attached({ ...program, timeToComplete: "P24M" })))
+				.toMatchObject({ timeToComplete: "P2Y" });
+		});
+
+		it("states the time required and the workload of a course in a single form", async () => {
+			expect(state(source, attached({ ...course, timeRequired: "P1Y6M", courseWorkload: "P57DT12H" })))
+				.toMatchObject({ timeRequired: "P18M", courseWorkload: "PT1380H" });
+		});
+
+		it("leaves an offering stating no duration alone", async () => {
+
+			const stated = state(source, attached(course));
+
+			expect(stated).not.toHaveProperty("timeRequired");
+			expect(stated).not.toHaveProperty("courseWorkload");
+
+		});
+
+		it("keeps the digest the entry carries", async () => {
+			expect(state(source, attached({ ...program, timeToComplete: "P24M" })))
+				.toMatchObject({ digest: "digest" });
+		});
+
+		it("states no duration it cannot read", async () => {
+			expect(state(source, attached({ ...program, timeToComplete: "3 years" })))
+				.not.toHaveProperty("timeToComplete");
+		});
+
+	});
+
 	describe("label", () => {
 
 		it("labels the offering with its names", async () => {

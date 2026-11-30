@@ -96,7 +96,7 @@ describe("row", () => {
 				isAccessibleForFree: true,
 				numberOfCredits: 3.5,
 				timeRequired: "PT94H",
-				courseWorkload: "PT40H30M",
+				courseWorkload: "PT41H",
 
 				educationalLevel: [getConceptId(isced2011, "6"), getConceptId(isced2011, "7")],
 				about: [

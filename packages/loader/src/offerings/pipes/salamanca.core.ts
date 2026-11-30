@@ -22,11 +22,18 @@ import { immutable } from "@grafctory/core/values";
 import type { CourseDraft, ProgramDraft } from "../sinks/sync.js";
 
 
+/**
+ * The spans the teaching period codes of the study guides stand for.
+ *
+ * The codes name academic terms, and are read as the calendar spans those terms run for, so that a span the guides
+ * share with another source is stated the same way on both. A code this map leaves out, such as the `I` a handful of
+ * courses carry, leaves the course with no duration at all, rather than one guessed from the codes around it.
+ */
 const Periods: { readonly [code: string]: string } = {
-	A: "P365D",
-	S: "P180D",
-	Q: "P120D",
-	T: "P90D"
+	A: "P1Y", // full academic year
+	S: "P6M", // semester
+	Q: "P4M", // four-month term
+	T: "P3M" // three-month term
 };
 
 

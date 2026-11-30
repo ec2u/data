@@ -35,6 +35,8 @@ every offering in it, while terms are left unstated. Only offerings with a cours
 as the time a course requires, in days or hours, decimal hours included. The teaching languages of a course are read
 from the English names `linguasAprendizagem` states, the words naming no language being ignored.
 
+- **2026-11-30** – state teaching and study hours rounded to the whole hour, so that a span written as a fraction
+	no longer stands apart from the same span written whole; a positive amount states at least one hour
 - **2026-10-29** – ported to the TypeScript loader: offerings stated one at a time with unchanged records skipped and a
 	retraction floor; the academic year requested and stated is the one current at retrieval, switching in August, as the
 	API answers for the first year posted only; ISCED levels mapped for every category in the table above

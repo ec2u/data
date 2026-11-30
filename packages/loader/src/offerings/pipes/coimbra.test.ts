@@ -149,7 +149,7 @@ describe("offering", () => {
 			const time = (duracaoEN: string) => offering({ ...course, duracaoEN });
 
 			expect(time("3 days")).toMatchObject({ timeRequired: "P3D" });
-			expect(time("121.5 hours")).toMatchObject({ timeRequired: "PT121H30M" });
+			expect(time("121.5 hours")).toMatchObject({ timeRequired: "PT122H" });
 			expect(time("1 semester")).not.toHaveProperty("timeRequired");
 
 		});

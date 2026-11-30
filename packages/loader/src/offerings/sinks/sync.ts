@@ -40,6 +40,7 @@ import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
+import { normalize } from "@kxta/core/temporal.js";
 import { classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 
@@ -87,46 +88,6 @@ export type CourseDraft = Omit<Course, Derived | "instructor" | "inProgram"> & D
 	readonly inProgram?: readonly Listing[]
 
 }
-
-/**
- * The facts every draft states in its own terms, in place of the ones the sink derives.
- */
-type Drafted = {
-
-	/**
-	 * The university delivering the offering, supplying the language its local texts are written in.
-	 */
-	readonly university: Partner
-
-	readonly key: string
-
-	readonly name: Dictionary
-
-	readonly provider?: Agency
-
-	/**
-	 * The educational level and field the source states in its own words, as cues for the classification.
-	 */
-	readonly cues?: {
-		readonly level?: string
-		readonly field?: string
-	}
-
-}
-
-/**
- * The members of a stored offering derived by the sink rather than read from the source.
- */
-type Derived =
-	| "id"
-	| "label"
-	| "comment"
-	| "dataset"
-	| "university"
-	| "name"
-	| "provider"
-	| "source"
-	| "digest"
 
 /**
  * An offering as listed by a source, named by its key and the academic year it is delivered in.
@@ -613,10 +574,12 @@ export function identify(draft: Draft): Optional<Reference> {
  * States the offering an attached entry describes.
  *
  * Derives the identifier, the dataset, source and university links and the digest, and labels the offering with its
- * name and comments it with its summary, falling back to its description and to its contents, each clipped to fit. A
- * course is linked to the programs of its university it belongs to, named by the identity rule programs are stated
- * under and leaving out the ones that cannot be named, and to the instructors among `people`; the provider is linked
- * where it was settled, so that no offering links a provider or instructor that failed validation.
+ * name and comments it with its summary, falling back to its description and to its contents, each clipped to fit.
+ * Durations are restated in one form per span, so that the catalogue counts equal spans together, and a value that
+ * cannot be read as a duration is logged and left unstated. A course is linked to the programs of its university it
+ * belongs to, named by the identity rule programs are stated under and leaving out the ones that cannot be named, and
+ * to the instructors among `people`; the provider is linked where it was settled, so that no offering is left pointing
+ * at a provider or an instructor whose own state failed validation and never reached the store.
  *
  * @param source The identifier of the source listing the offering
  * @param attached The entry to state, along with the provider and people settled for it
@@ -661,9 +624,18 @@ export function state(source: Reference, {
 
 		if ( draft.kind === "program" ) {
 
-			const { kind, university: delivering, key, provider: agency, cues, ...program } = draft;
+			const { kind, university: delivering, key, provider: agency, cues, timeToComplete, ...program } = draft;
 
-			return immutable({ ...program, ...derived, dataset: programs.id });
+			return immutable({
+
+				...program,
+				...derived,
+
+				...opt(spanned(id, "timeToComplete", timeToComplete), timeToComplete => ({ timeToComplete })),
+
+				dataset: programs.id
+
+			});
 
 		} else {
 
@@ -675,6 +647,8 @@ export function state(source: Reference, {
 				cues,
 				instructor = [],
 				inProgram = [],
+				timeRequired,
+				courseWorkload,
 				...course
 			} = draft;
 
@@ -684,6 +658,9 @@ export function state(source: Reference, {
 
 				...course,
 				...derived,
+
+				...opt(spanned(id, "timeRequired", timeRequired), timeRequired => ({ timeRequired })),
+				...opt(spanned(id, "courseWorkload", courseWorkload), courseWorkload => ({ courseWorkload })),
 
 				dataset: courses.id,
 
@@ -772,6 +749,76 @@ export function person(source: Reference, university: Partner, name: Name): Stat
 	});
 }
 
+
+/**
+ * The facts every draft states in its own terms, in place of the ones the sink derives.
+ */
+type Drafted = {
+
+	/**
+	 * The university delivering the offering, supplying the language its local texts are written in.
+	 */
+	readonly university: Partner
+
+	readonly key: string
+
+	readonly name: Dictionary
+
+	readonly provider?: Agency
+
+	/**
+	 * The educational level and field the source states in its own words, as cues for the classification.
+	 */
+	readonly cues?: {
+		readonly level?: string
+		readonly field?: string
+	}
+
+}
+
+/**
+ * The members of a stored offering derived by the sink rather than read from the source.
+ */
+type Derived =
+	| "id"
+	| "label"
+	| "comment"
+	| "dataset"
+	| "university"
+	| "name"
+	| "provider"
+	| "source"
+	| "digest"
+
+
+/**
+ * States a duration of an offering in the one form the catalogue counts it under.
+ *
+ * Sources state the same span in whatever units they please, and the catalogue facets count durations by the text of
+ * their values, so a span written two ways splits its count across two entries. A value that is no duration is logged
+ * and left unstated, rather than stopping the run or standing in the catalogue as a form of its own.
+ *
+ * @param offering The identifier of the offering stating the duration
+ * @param property The name of the property stating the duration
+ * @param duration The duration as the source or the model stated it
+ *
+ * @returns `duration` in its minimal form, or `undefined` if `duration` is unstated or cannot be read
+ */
+function spanned(offering: Reference, property: string, duration: Optional<string>): Optional<string> {
+	return opt(duration, duration => {
+		try {
+
+			return normalize(duration, { form: "minimal" });
+
+		} catch ( error ) {
+
+			logger.warning`malformed ${property} <${duration}> of <${offering}>: ${report(error)}`;
+
+			return undefined;
+
+		}
+	});
+}
 
 /**
  * Names an offering, absorbing the rejection of a blank key or a malformed year.

@@ -27,6 +27,8 @@ a row. A program named in `Program (English)` is stated as a program of its own,
 the course links to it. Closed-set columns (`Term`, `Mode`, `Fee`, `Test`, `Grade`, `Scale`) leave out values they do
 not recognise rather than guess them.
 
+- **2026-11-30** – state teaching and study hours rounded to the whole hour, so that a span written as a fraction
+	no longer stands apart from the same span written whole; a positive amount states at least one hour
 - **2026-10-29** – ported to the TypeScript loader: courses stated one at a time with unchanged rows skipped and a
 	retraction floor; courses named by key, academic year and terms, `each semester` ones dated at retrieval
 - **2026-07-22** – map the `Badge` column to the awarded educational credential (`schema:educationalCredentialAwarded`),

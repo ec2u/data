@@ -182,7 +182,7 @@ describe("courses", () => {
 			competencyRequired: { en: "Oral exam." },
 
 			timeRequired: "PT24H",
-			courseWorkload: "PT45H30M",
+			courseWorkload: "PT46H",
 			inLanguage: ["it"],
 			courseMode: "OfflineEventAttendanceMode",
 
