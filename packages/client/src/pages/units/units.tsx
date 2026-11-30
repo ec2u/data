@@ -21,7 +21,7 @@ import { Empty } from "@grafctory/clay-widgets/empty";
 import { Icon } from "@grafctory/clay-widgets/icon";
 import { Link } from "@grafctory/clay-widgets/link";
 import { More } from "@grafctory/clay-widgets/more";
-import { Pill } from "@grafctory/clay-widgets/pill";
+import { Tag } from "@grafctory/clay-widgets/tag";
 import { useRoute, useRouter } from "@grafctory/clay/router";
 import { Clear } from "@grafctory/tile-widgets/clear";
 import { Facets } from "@grafctory/tile-widgets/facets";
@@ -122,7 +122,7 @@ export function UnitsPage() {
 			{state.map(({ id, label, comment, university }) => <Card key={id} lines={3}
 
 				title={<Link href={id}>{label}</Link>}
-				badge={<Pill color={color(university?.id)}>{university?.altLabel ?? "EC2U Alliance"}</Pill>}
+				badge={<Tag color={color(university?.id)} look={"subtle"}>{university?.altLabel ?? "EC2U Alliance"}</Tag>}
 				image={comment && <Empty><units.glyph/></Empty>}
 
 			>{comment}</Card>)}

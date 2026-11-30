@@ -22,7 +22,7 @@ import { Icon } from "@grafctory/clay-widgets/icon";
 import { Image } from "@grafctory/clay-widgets/image";
 import { Link } from "@grafctory/clay-widgets/link";
 import { More } from "@grafctory/clay-widgets/more";
-import { Pill } from "@grafctory/clay-widgets/pill";
+import { Tag } from "@grafctory/clay-widgets/tag";
 import { useRoute, useRouter } from "@grafctory/clay/router";
 import { opt } from "@grafctory/core";
 import { Clear } from "@grafctory/tile-widgets/clear";
@@ -140,7 +140,7 @@ export function EventsPage() {
 				<Card key={id} lines={3}
 
 					title={<Link href={id}>{`${schedule(startDate, endDate)} / ${label}`}</Link>}
-					badge={opt(university?.altLabel, label => <Pill color={color(university?.id)}>{label}</Pill>)}
+					badge={opt(university?.altLabel, label => <Tag color={color(university?.id)} look={"subtle"}>{label}</Tag>)}
 					image={opt(image, ({ url }) => <Image src={url[0]}/>)
 						?? (disambiguatingDescription && <Empty><events.glyph/></Empty>)}
 

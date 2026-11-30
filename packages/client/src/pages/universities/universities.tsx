@@ -21,7 +21,7 @@ import { Empty } from "@grafctory/clay-widgets/empty";
 import { Icon } from "@grafctory/clay-widgets/icon";
 import { Image } from "@grafctory/clay-widgets/image";
 import { Link } from "@grafctory/clay-widgets/link";
-import { Pill } from "@grafctory/clay-widgets/pill";
+import { Tag } from "@grafctory/clay-widgets/tag";
 import { useRoute, useRouter } from "@grafctory/clay/router";
 import { opt } from "@grafctory/core";
 import { by, locale } from "@grafctory/core/order";
@@ -121,7 +121,7 @@ export function UniversitiesPage() {
 			.map(({ id, label, comment, depiction, country }) => <Card key={id} lines={5}
 
 				title={<Link href={id}>{label}</Link>}
-				badge={<Pill color={color(id)}>{country.label}</Pill>}
+				badge={<Tag color={color(id)} look={"subtle"}>{country.label}</Tag>}
 				image={opt(depiction[0], src => <Image src={src}/>) ?? (comment && <Empty><universities.glyph/></Empty>)}
 
 			>{comment}</Card>)

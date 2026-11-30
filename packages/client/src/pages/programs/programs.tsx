@@ -21,7 +21,7 @@ import { Empty } from "@grafctory/clay-widgets/empty";
 import { Icon } from "@grafctory/clay-widgets/icon";
 import { Link } from "@grafctory/clay-widgets/link";
 import { More } from "@grafctory/clay-widgets/more";
-import { Pill } from "@grafctory/clay-widgets/pill";
+import { Tag } from "@grafctory/clay-widgets/tag";
 import { useRoute, useRouter } from "@grafctory/clay/router";
 import { opt } from "@grafctory/core";
 import { Clear } from "@grafctory/tile-widgets/clear";
@@ -128,7 +128,7 @@ export function ProgramsPage() {
 			{state.map(({ id, label, comment, university }) => <Card key={id} lines={3}
 
 				title={<Link href={id}>{label}</Link>}
-				badge={opt(university?.altLabel, label => <Pill color={color(university?.id)}>{label}</Pill>)}
+				badge={opt(university?.altLabel, label => <Tag color={color(university?.id)} look={"subtle"}>{label}</Tag>)}
 				image={comment && <Empty><programs.glyph/></Empty>}
 
 			>{comment}</Card>)}

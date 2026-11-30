@@ -20,7 +20,7 @@ import { Card } from "@grafctory/clay-widgets/card";
 import { Empty } from "@grafctory/clay-widgets/empty";
 import { Icon } from "@grafctory/clay-widgets/icon";
 import { Link } from "@grafctory/clay-widgets/link";
-import { Pill } from "@grafctory/clay-widgets/pill";
+import { Tag } from "@grafctory/clay-widgets/tag";
 import { Stack } from "@grafctory/clay-widgets/stack";
 import { useRoute, useRouter } from "@grafctory/clay/router";
 import { by, locale } from "@grafctory/core/order";
@@ -151,7 +151,7 @@ function cards(rows: readonly TaxonomyRow[]) {
 				: title
 			}</Link>}
 
-			badge={<Pill>{`${integer.format(size)} concepts`}</Pill>}
+			badge={<Tag look={"subtle"}>{`${integer.format(size)} concepts`}</Tag>}
 			image={description && <Empty><taxonomies.glyph/></Empty>}
 
 		>{description}</Card>)
