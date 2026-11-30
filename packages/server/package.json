@@ -9,8 +9,8 @@
   },
   "dependencies": {
     "@ec2u/data-shared": "*",
-    "@grafctory/data-store": "^0.16.0",
-    "@grafctory/gate": "^0.15.0",
+    "@grafctory/data-store": "^0.16.1",
+    "@grafctory/gate": "^0.15.1",
     "@grafctory/gear": "^0.6.2",
     "@grafctory/gear-gcp": "^0.6.2",
     "@grafctory/http": "^0.6.2",
