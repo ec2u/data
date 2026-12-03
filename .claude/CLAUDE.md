@@ -263,6 +263,19 @@ server does, so the store refuses any write that escapes it. It runs on the work
 `360.uaic.ro` does, cannot be probed, and a source serving the cloud differently shows on the first deployed runs,
 where the loader reports it by itself.
 
+Two limits to keep in mind when reading a report. Where the deployed loader has written no record for a page yet, a page
+whose key differs from the one stored with its entry is counted among those the run would extract but not listed: the
+comparison has something to show only once a deployed run has kept its copies. And a clean report minutes apart says
+nothing of what varies over days or in the cloud: the comparison with the kept copies is the one that finds it.
+
+### Running a Deployed Pipe by Hand
+
+Every run of a source spends the same daily limit, so a pipe run by hand several times in a day ends by answering `500`
+with `exceeded extraction allowance`, which is the limit doing its work and no new fault. Read the account the run logs
+before its status, and call the endpoint once with `allowance=lifted` where the pages left out have to be settled the
+same day. A run started while a deployment is still rolling out is served by the old revision: check which revision
+answered before reading its result as the verdict on a fix, as `deployment-manager` shows.
+
 ### Repairing the Store
 
 Where a change to a pipe reading source records would complete most of its source again, bring the store in line in

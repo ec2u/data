@@ -109,6 +109,11 @@ exact feature that varies, never by dropping content the extractor needs. Pin th
 variants of the same page yield the same document, then probe the pipe again: it should list nothing, and report the
 stored pages as re-keyed rather than changed.
 
+**Checking what a rule removes**: a rule that stabilises a page may also drop content the block shares its markup with,
+as a list block holding news on one page and the research groups of a centre on another. After adding a rule, read what
+the probe lists against the last probe on the workstation: those are the lines the rule took away, on every page of the
+source, and each must be noise the extractor has no use for, never a part of what the page says of its unit.
+
 # Pipe Architecture
 
 One workflow per source, scheduled on its own. A run **scans** what the source lists and hands it to two branches
@@ -147,6 +152,11 @@ implausibly short states none at all.
 	centralising the rule is what keeps the two in agreement without conferring. Whatever a retrieved page says about its
 	own address is data, never identity: derived from what came back rather than from what was asked for, the branches
 	would disagree and an entry would be retracted and re-created under a new name every run.
+
+- **A name the store accepts** — the store takes no query and no fragment in the name of an entry and refuses the
+	write, failing the whole run. Name the record of a page after its address through `listed()`, which escapes
+	them (`loader/src/pages/index.ts`), and recover the address with `address()`; never state a raw address as the
+	name of an entry, as one page listed with a query string is enough to fail the run of its whole source.
 
 - **Removal takes evidence** — an entry goes on a positive fact: its own state condemning it, or a scan that named
 	everything else and not it. The first is a fact about the entry and stands on its own; the second is a fact about the
