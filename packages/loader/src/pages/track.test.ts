@@ -181,6 +181,17 @@ describe("tracker()", () => {
 
 		describe("pages never recorded", () => {
 
+			it("names the record of a page whose address carries a query without it", async () => {
+
+				const { deltas: [[id]] } = await tracking(undefined, () => track().judge({
+					url: "https://example.org/page.aspx?id=1",
+					failure: { outcome: "unavailable", status: 503, reason: "Service Unavailable" }
+				}));
+
+				expect(id).toBe("https://example.org/page.aspx%3Fid=1");
+
+			});
+
 			it("hands the page over for extraction, stating nothing yet", async () => {
 
 				const read = await page("first");
@@ -850,6 +861,12 @@ describe("delist()", () => {
 	it("retracts nothing on a scan leaving in place less than half of the records", async () => {
 
 		expect(await delisting(["a", "b", "c", "d", "e"], ["a", "b"])).toEqual([]);
+
+	});
+
+	it("keeps the record of a scanned address carrying a query", async () => {
+
+		expect(await delisting(["a%3Fid=1", "b", "c"], ["a?id=1", "b"])).toEqual([["c", Page, null]]);
 
 	});
 

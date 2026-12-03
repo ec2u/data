@@ -23,7 +23,7 @@ import { toMap } from "@grafctory/flow/sinks";
 import { flat, map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { log } from "@grafctory/tape";
-import { Page, pages, Pages, Request } from "./index.js";
+import { listed, Page, pages, Pages, Request } from "./index.js";
 import { type Cleaner, type Failed, isRead, type Read, restore } from "./read.js";
 import { pack, unpack } from "./snapshot.js";
 import { createWitness } from "./witness.js";
@@ -114,7 +114,7 @@ export type Tracker<P extends Read> = {
 	 * and nothing is extracted.
 	 *
 	 * @param page The page as read, or the failure of its request
-	 * @param id The identifier of the record of the page; defaults to the address the scan listed the page under
+	 * @param id The identifier of the record of the page; defaults to the one named after its address
 	 *
 	 * @returns A promise resolving to the record changes the reading calls for and, if its content is to be extracted,
 	 * the page itself
@@ -125,7 +125,7 @@ export type Tracker<P extends Read> = {
 	 * Records a request the source failed to serve.
 	 *
 	 * @param failed The page asked for and the failure of its request
-	 * @param id The identifier of the record of the page; defaults to the address the scan listed the page under
+	 * @param id The identifier of the record of the page; defaults to the one named after its address
 	 *
 	 * @returns The change stating the failed request on the record of the page, leaving the rest of it alone
 	 */
@@ -136,7 +136,7 @@ export type Tracker<P extends Read> = {
 	 *
 	 * @param page The page content was extracted from
 	 * @param succeeded Whether the extraction yielded what was expected of it
-	 * @param id The identifier of the record of the page; defaults to the address the scan listed the page under
+	 * @param id The identifier of the record of the page; defaults to the one named after its address
 	 *
 	 * @returns The change stating the attempt on the record of the page
 	 */
@@ -237,13 +237,13 @@ export function tracker<P extends Read>({
 
 		held,
 
-		async judge(page, id = page.url) {
+		async judge(page, id = listed(page.url)) {
 			return isRead(page) ? reading(page, id) : { deltas: [failed(page, id)] };
 		},
 
 		failed,
 
-		attempted(page, succeeded, id = page.url) {
+		attempted(page, succeeded, id = listed(page.url)) {
 
 			const { key: current, changes, failures, crawled } = admitted.get(id) ?? { key: key(page), changes: 0, failures: 0 };
 
@@ -347,7 +347,7 @@ export function tracker<P extends Read>({
 
 	}
 
-	function failed({ url, failure: { outcome, status } }: Failed, id = url): Delta {
+	function failed({ url, failure: { outcome, status } }: Failed, id = listed(url)): Delta {
 
 		counts.failed++;
 
@@ -457,8 +457,9 @@ export function tracker<P extends Read>({
  * @param along The deltas retracting what a page no longer listed takes with it, given the identifier of its record;
  * defaults to none
  *
- * @returns A task converting the feed of the record identifiers scanned into a feed of deltas retracting stale
- * records, each followed by the deltas `along` states for it
+ * @returns A task converting the feed of the record identifiers scanned, or of the addresses their records are
+ * {@link listed | named after}, into a feed of deltas retracting stale records, each followed by the deltas `along`
+ * states for it
  */
 export function delist(source: string, along: (id: string) => readonly Delta[] = () => []): Task<string, Delta> {
 
@@ -480,6 +481,7 @@ export function delist(source: string, along: (id: string) => readonly Delta[] =
 
 		return pipe(
 			(items(urls))
+			(map(listed)) // scanned addresses name their records as the tracker does
 			(retire({ survival: Survival, existing }))
 			(flat(map(url => items([delta(url, Page, null), ...along(url)]))))
 		);

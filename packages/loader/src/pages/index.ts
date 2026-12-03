@@ -72,6 +72,32 @@ export function filed(pipeline: string): string {
 	return resolve(pages.id, pipeline.replace(/^\/+/, ""));
 }
 
+/**
+ * Names the record of a page after its address.
+ *
+ * The store takes no query and no fragment in the name of an entry, so those of the address are escaped. An address
+ * with neither names its record as it stands, and a name is left as it is when named again.
+ *
+ * @param url The address of the page
+ *
+ * @returns The identifier of the record of the page at `url`
+ */
+export function listed(url: string): string {
+	return url.replace(/[?#]/g, mark => encodeURIComponent(mark));
+}
+
+/**
+ * Recovers the address of a page from the name of its record.
+ *
+ * @param id The identifier of a record {@link listed | named after the address} of its page
+ *
+ * @returns The address of the page; an address that itself spells out an escaped `?` or `#` comes back with it
+ * unescaped
+ */
+export function address(id: string): string {
+	return id.replace(/%3F/g, "?").replace(/%23/g, "#");
+}
+
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

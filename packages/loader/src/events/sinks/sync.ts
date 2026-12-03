@@ -28,6 +28,7 @@ import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, settle, type Tally } from "@grafctory/data-store";
 import { type Allowance, allowance } from "../../allowance.js";
 import { type Read, read } from "../../pages/read.js";
+import { address } from "../../pages/index.js";
 import { delist, type Tracker, tracker } from "../../pages/track.js";
 import { classify } from "../tasks/classify.js";
 import { convert } from "../tasks/convert.js";
@@ -259,8 +260,8 @@ export function sync({
 		return urls => pipe(
 			(items(urls))
 			(map(String))
-			(delist(publisher.id, url => [ // a page the source no longer lists takes its event with it
-				delta(getEventId(url), Event, null)
+			(delist(publisher.id, id => [ // a page the source no longer lists takes its event with it
+				delta(getEventId(address(id)), Event, null)
 			]))
 		);
 	}

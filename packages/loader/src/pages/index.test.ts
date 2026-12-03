@@ -18,7 +18,7 @@ import { base, ec2u } from "@ec2u/data-shared";
 import { date, iri, string } from "@grafctory/blue/string";
 import { resolve } from "@grafctory/core/resource";
 import { describe, expect, it } from "vitest";
-import { filed, Page, pages, Pages, Request } from "./index.js";
+import { address, filed, listed, Page, pages, Pages, Request } from "./index.js";
 
 
 describe("pages", () => {
@@ -37,6 +37,42 @@ describe("filed()", () => {
 
 	it("files a pipe named with or without its leading slash under the same source", async () => {
 		expect(filed("/units/test")).toBe(filed("units/test"));
+	});
+
+});
+
+describe("listed()", () => {
+
+	it("names the record of a page after its address", () => {
+
+		expect(listed("https://example.org/page")).toBe("https://example.org/page");
+
+	});
+
+	it("escapes the query and the fragment the store takes in no name", () => {
+
+		expect(listed("https://example.org/page.aspx?id=1&x=2#top")).toBe("https://example.org/page.aspx%3Fid=1&x=2%23top");
+
+	});
+
+	it("leaves a name as it is when named again", () => {
+
+		const id = listed("https://example.org/page.aspx?id=1#top");
+
+		expect(listed(id)).toBe(id);
+
+	});
+
+});
+
+describe("address()", () => {
+
+	it("recovers the address a record is named after", () => {
+
+		const url = "https://example.org/page.aspx?id=1&x=2#top";
+
+		expect(address(listed(url))).toBe(url);
+
 	});
 
 });
