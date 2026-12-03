@@ -16,7 +16,7 @@
 
 
 import type { Optional } from "@grafctory/core";
-import type { Stored } from "./records.js";
+import type { Stored } from "./index.core.js";
 
 
 /**

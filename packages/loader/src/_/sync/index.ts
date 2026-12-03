@@ -51,6 +51,6 @@
 export { unlimited } from "./allowance.js";
 export { difference } from "./difference.js";
 export { type Entry, roster } from "./entries.js";
+export { filed } from "./index.core.js";
 export { job } from "./jobs.js";
-export { filed } from "./records.js";
 export { createWitness, type Reading, type Witness } from "./witness.js";

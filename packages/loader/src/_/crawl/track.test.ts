@@ -24,7 +24,7 @@ import { configureSync, resetSync } from "@grafctory/tape";
 import { describe, expect, it } from "vitest";
 import { main } from "../clean.js";
 import { type Failed, type Read, restore } from "./read.js";
-import { directory } from "../sync/records.js";
+import { directory } from "../sync/index.core.js";
 import { type Kept, Page, Unserved } from "./index.core.js";
 import { pack, type Snapshot } from "./snapshot.js";
 import { tracker } from "./track.js";

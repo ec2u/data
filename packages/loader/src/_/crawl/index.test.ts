@@ -17,7 +17,7 @@
 import { base, ec2u } from "@ec2u/data-shared";
 import { resolve } from "@grafctory/core/resource";
 import { describe, expect, it } from "vitest";
-import { Memory } from "../sync/records.js";
+import { Memory } from "../sync/index.core.js";
 import { address, listed, Page, Pages, Unserved } from "./index.core.js";
 import * as crawl from "./index.js";
 

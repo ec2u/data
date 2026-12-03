@@ -29,11 +29,7 @@ import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
 import { date, iri, string } from "@grafctory/blue/string";
 import { createNamespace, resolve } from "@grafctory/core/resource";
-import { immutable } from "@grafctory/core/values";
-import { delta, type Delta, lookup } from "@grafctory/data-store";
-import type { Feed } from "@grafctory/flow";
-import { directory, Memory, stated, type Stored } from "../sync/records.js";
-import { pack, type Snapshot } from "./snapshot.js";
+import { type directory, Memory, type Stored } from "../sync/index.core.js";
 
 
 /**
@@ -212,70 +208,6 @@ export function Unserved() {
 			description: "What the last failed request said about the page."
 
 		})
-
-	});
-}
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * States the record of a page.
- *
- * @param id The identifier of the record
- * @param source The identifier of the source the record is filed under
- * @param key The key of the page as read
- * @param stored What the record states about the readings so far
- * @param snapshot The page as received, kept packed on its record
- *
- * @returns The change stating the record
- */
-export function record(id: string, source: string, key: string, stored: Stored, { location, media, body }: Snapshot): Delta {
-
-	const content = pack(body);
-
-	return delta(id, Page, immutable({
-
-		...stated(id, source, key, stored),
-
-		content,
-		size: content.length,
-
-		location,
-		...(media === undefined ? {} : { media })
-
-	}));
-
-}
-
-/**
- * Lists the page records the store holds for a source.
- *
- * @param source The identifier of the source the records are filed under
- *
- * @returns A feed of what each record states, along with its identifier
- */
-export function listing(source: string): Feed<Kept & { readonly id: string }> {
-	return lookup({
-
-		virtual: true, // records are listed by no stored directory
-
-		entry: directory.id,
-		shape: Pages,
-
-		model: {
-			resources: {
-				id: {},
-				digest: {},
-				tried: {},
-				succeeded: {},
-				changes: {},
-				failures: {},
-				size: {},
-				outcome: {},
-				"?source": [source] // !!! DSL
-			}
-		}
 
 	});
 }

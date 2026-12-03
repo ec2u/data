@@ -25,7 +25,7 @@ import { configureSync, resetSync } from "@grafctory/tape";
 import { describe, expect, it } from "vitest";
 import type { Allowance, Extraction } from "./allowance.js";
 import { attend, type Entry, register, roster } from "./entries.js";
-import { directory, Memory } from "./records.js";
+import { directory, Memory } from "./index.core.js";
 import { createWitness, type Reading, type Witness } from "./witness.js";
 
 

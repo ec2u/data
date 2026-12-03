@@ -16,15 +16,13 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { base } from "@ec2u/data-shared";
-import { integer } from "@grafctory/blue/number";
-import { id, required, resource } from "@grafctory/blue/resource";
-import { date } from "@grafctory/blue/string";
-import { createNamespace, resolve } from "@grafctory/core/resource";
+import { resolve } from "@grafctory/core/resource";
 import { createStore } from "@grafctory/data-store";
 import type { Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { service } from "@grafctory/gear";
 import { log } from "@grafctory/tape";
+import { Spending } from "./index.core.js";
 import { day } from "./records.js";
 
 
@@ -37,18 +35,6 @@ const Floor = 10;
  * The share of the entries held for a source that may be extracted in a day.
  */
 const Share = 0.05;
-
-
-/**
- * The terms spending records are stated with.
- *
- * Declared here rather than among the shared vocabularies, as nothing a record states is published.
- */
-const terms = createNamespace(resolve(base, "terms#"), [
-	"Spending",
-	"day",
-	"spent"
-]);
 
 
 const logger = log(import.meta.url);
@@ -249,41 +235,6 @@ export function allowance({
 
 	};
 
-}
-
-/**
- * The record of what a source had extracted on a day.
- *
- * Private bookkeeping of the loader, like the records of its entries: it belongs to no dataset and is no resource of the hub.
- */
-function Spending() {
-	return resource({
-
-		space: terms,
-		class: terms.Spending,
-
-		name: "Extraction Spending",
-		description: "The record the loader keeps of the entries it extracted from a source on a day."
-
-	}, {
-
-		id: id(),
-
-		day: required(date, {
-
-			name: "Spending Day",
-			description: "The day the entries were extracted."
-
-		}),
-
-		spent: required(integer({ minInclusive: 0 }), {
-
-			name: "Spending Count",
-			description: "The number of entries extracted on the day."
-
-		})
-
-	});
 }
 
 /**

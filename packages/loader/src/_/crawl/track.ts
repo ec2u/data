@@ -24,11 +24,13 @@ import { service } from "@grafctory/gear";
 import { log } from "@grafctory/tape";
 import { allowance } from "../sync/allowance.js";
 import { difference } from "../sync/difference.js";
-import { day, delist, filed, recall } from "../sync/records.js";
+import { filed } from "../sync/index.core.js";
+import { day, delist, recall } from "../sync/records.js";
 import { assess, attempted, type Standing, standing } from "../sync/verdict.js";
 import { createWitness } from "../sync/witness.js";
-import { address, listed, listing, Page, record, Unserved } from "./index.core.js";
+import { address, listed, Page, Unserved } from "./index.core.js";
 import { type Cleaner, type Failed, isRead, type Read, restore } from "./read.js";
+import { listing, record } from "./records.js";
 import { unpack } from "./snapshot.js";
 
 

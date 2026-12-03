@@ -23,7 +23,8 @@ import { find } from "@grafctory/flow/sinks";
 import { map, trim, when } from "@grafctory/flow/tasks";
 import { log } from "@grafctory/tape";
 import { failure } from "./failure.js";
-import { day, entered, filed, listing, recall, record } from "../sync/records.js";
+import { entered, filed } from "../sync/index.core.js";
+import { day, listing, recall, record } from "../sync/records.js";
 
 
 const logger = log(import.meta.url);

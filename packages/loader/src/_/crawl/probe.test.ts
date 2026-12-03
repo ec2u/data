@@ -24,7 +24,7 @@ import type { Store } from "@grafctory/keep";
 import { digest } from "@grafctory/mime-json";
 import { configureSync, resetSync } from "@grafctory/tape";
 import { describe, expect, it } from "vitest";
-import { directory } from "../sync/records.js";
+import { directory } from "../sync/index.core.js";
 import { prober } from "./probe.js";
 
 
