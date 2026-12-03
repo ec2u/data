@@ -21,15 +21,27 @@ import { id, multiple, optional, required, resource } from "@grafctory/blue/reso
 import { date, iri, string } from "@grafctory/blue/string";
 import { createNamespace, resolve } from "@grafctory/core/resource";
 import { immutable } from "@grafctory/core/values";
+import { delta, type Delta, lookup, retire } from "@grafctory/data-store";
+import { pipe, type Task } from "@grafctory/flow";
+import { items } from "@grafctory/flow/feeds";
+import { toMap } from "@grafctory/flow/sinks";
+import { flat, map } from "@grafctory/flow/tasks";
+import { pack, type Snapshot } from "./snapshot.js";
 
 
 /**
- * The terms page records are stated with.
+ * The smallest fraction of the records of a source a single run must leave in place.
+ */
+const Survival = 0.5;
+
+/**
+ * The terms records are stated with.
  *
  * Declared here rather than among the shared vocabularies, as nothing a record states is published.
  */
 const terms = createNamespace(resolve(base, "terms#"), [
 	"Page",
+	"Spending",
 	"source",
 	"digest",
 	"fetched",
@@ -41,7 +53,9 @@ const terms = createNamespace(resolve(base, "terms#"), [
 	"location",
 	"media",
 	"asked",
-	"outcome"
+	"outcome",
+	"day",
+	"spent"
 ]);
 
 
@@ -57,6 +71,31 @@ export const pages = immutable({
 
 });
 
+
+/**
+ * What the record of a page, or of an entry read from a source record, states about its past readings.
+ */
+export type Stored = {
+
+	readonly digest?: string
+	readonly fetched?: string
+	readonly crawled?: string
+	readonly changes?: number
+	readonly failures?: number
+	readonly size?: number
+	readonly outcome?: string
+
+}
+
+
+/**
+ * Retrieves the day records are dated with.
+ *
+ * @returns The current day, as an ISO date
+ */
+export function day(): string {
+	return new Date().toISOString().slice(0, 10);
+}
 
 /**
  * Names the source the pages read by a pipe are filed under.
@@ -84,6 +123,17 @@ export function filed(pipeline: string): string {
  */
 export function listed(url: string): string {
 	return url.replace(/[?#]/g, mark => encodeURIComponent(mark));
+}
+
+/**
+ * Names the record of what a source had extracted on a day.
+ *
+ * @param source The source the record is kept for
+ *
+ * @returns The identifier of the spending record of `source`
+ */
+export function charged(source: string): string {
+	return resolve(base, `/allowances/${encodeURIComponent(source)}`);
 }
 
 /**
@@ -269,4 +319,211 @@ export function Request() {
 		})
 
 	});
+}
+
+/**
+ * The record of what a source had extracted on a day.
+ *
+ * Private bookkeeping of the loader, like the page records: it belongs to no dataset and is no resource of the hub.
+ */
+export function Spending() {
+	return resource({
+
+		space: terms,
+		class: terms.Spending,
+
+		name: "Extraction Spending",
+		description: "The record the loader keeps of the entries it extracted from a source on a day."
+
+	}, {
+
+		id: id(),
+
+		day: required(date, {
+
+			name: "Spending Day",
+			description: "The day the entries were extracted."
+
+		}),
+
+		spent: required(integer({ minInclusive: 0 }), {
+
+			name: "Spending Count",
+			description: "The number of entries extracted on the day."
+
+		})
+
+	});
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * States the record of a page, or of an entry read from a source record.
+ *
+ * @param id The identifier of the record
+ * @param source The identifier of the source the record is filed under
+ * @param key The key of the page or entry as read
+ * @param stored What the record states about the readings so far, with no count of changes standing for zero and a
+ * zero count of failures for none
+ * @param snapshot The page as received, kept packed on its record; absent for an entry of a source record
+ *
+ * @returns The change stating the record
+ */
+export function record(
+	id: string,
+	source: string,
+	key: string,
+	{ changes, failures, fetched, crawled }: Stored,
+	snapshot?: Snapshot
+): Delta {
+	return delta(id, Page, immutable({
+
+		id,
+		source,
+
+		digest: key,
+
+		...(fetched === undefined ? {} : { fetched }),
+		...(crawled === undefined ? {} : { crawled }),
+
+		changes: changes ?? 0,
+		...(failures === undefined || failures === 0 ? {} : { failures }),
+
+		...(snapshot === undefined ? {} : kept(snapshot))
+
+	}));
+}
+
+/**
+ * Recalls what the store holds about the readings of a source.
+ *
+ * @param options The options governing what is recalled
+ * @param options.source The identifier of the source the records are filed under
+ * @param options.force Whether past readings are ignored, recalling nothing; defaults to `false`
+ * @param options.known The keys recorded with what was extracted before records were kept; defaults to none
+ *
+ * @returns The records of the source keyed by identifier, the `known` keys, and the number of readings the store
+ * holds, whether as records or as known keys, whichever is more; all empty under `force`
+ *
+ * @throws {@link !Error Error} If no execution is running and `force` is not set, as the records are looked up at once
+ */
+export function recall({
+
+	source,
+	force = false,
+	known = new Set<string>()
+
+}: {
+
+	readonly source: string
+	readonly force?: boolean
+	readonly known?: ReadonlySet<string> | Promise<ReadonlySet<string>>
+
+}): Readonly<{
+
+	records: Promise<ReadonlyMap<string, Stored>>
+	legacy: Promise<ReadonlySet<string>>
+	held: Promise<number>
+
+}> {
+
+	const records: Promise<ReadonlyMap<string, Stored>> = Promise.resolve(force ? new Map() : pipe(
+		(lookup({
+
+			virtual: true, // records are listed by no stored directory
+
+			entry: pages.id,
+			shape: Pages,
+
+			model: {
+				resources: {
+					id: {},
+					digest: {},
+					fetched: {},
+					crawled: {},
+					changes: {},
+					failures: {},
+					size: {},
+					outcome: {},
+					"?source": [source] // !!! DSL
+				}
+			}
+
+		}))
+		(toMap(record => record.id))
+	));
+
+	const legacy = Promise.resolve(force ? new Set<string>() : known);
+
+	return {
+		records,
+		legacy,
+		held: Promise.all([records, legacy]).then(([records, legacy]) => Math.max(records.size, legacy.size))
+	};
+
+}
+
+/**
+ * Creates a task retiring the records of the pages or entries a source no longer lists.
+ *
+ * Watches the whole scan go by and, once it is over, retracts the records the store holds for the source that the
+ * scan never named. A scan naming fewer than half as many records as the store holds retracts nothing and logs a
+ * warning. The rest of the run still goes through, so a broken index costs neither the records nor the run.
+ *
+ * @param source The identifier of the source the records are filed under
+ * @param along The deltas retracting what a page no longer listed takes with it, given the identifier of its record;
+ * defaults to none
+ *
+ * @returns A task converting the feed of the record identifiers scanned, or of the addresses their records are
+ * {@link listed | named after}, into a feed of deltas retracting stale records, each followed by the deltas `along`
+ * states for it
+ */
+export function delist(source: string, along: (id: string) => readonly Delta[] = () => []): Task<string, Delta> {
+
+	return urls => {
+
+		const existing = pipe(
+			(lookup({
+
+				virtual: true, // page records are listed by no stored directory
+
+				entry: pages.id,
+				shape: Pages,
+
+				model: { resources: { id: {}, "?source": [source] } } // !!! DSL
+
+			}))
+			(map(page => page.id))
+		);
+
+		return pipe(
+			(items(urls))
+			(map(listed)) // scanned addresses name their records as the tracker does
+			(retire({ survival: Survival, existing }))
+			(flat(map(url => items([delta(url, Page, null), ...along(url)]))))
+		);
+
+	};
+
+}
+
+/**
+ * Packs what a record keeps of a page as received.
+ */
+function kept({ location, media, body }: Snapshot) {
+
+	const content = pack(body);
+
+	return {
+
+		content,
+		size: content.length,
+
+		location,
+		...(media === undefined ? {} : { media })
+
+	};
+
 }

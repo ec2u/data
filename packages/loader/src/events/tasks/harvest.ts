@@ -32,8 +32,9 @@ import { pipe } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { coalesce, map, trim } from "@grafctory/flow/tasks";
 import { denoise, focus, html, untag, unwrap } from "@grafctory/mime-xml";
-import type { Cleaner } from "../../_/read.js";
-import { Embedded } from "../../_/render.js";
+import type { Cleaner } from "../../_/sync/read.js";
+import { Embedded } from "../../_/clean.js";
+import { unsign } from "../../_/facebook.js";
 import { unbust } from "../../_/umea.js";
 
 
@@ -98,7 +99,7 @@ export function harvest(): Cleaner {
 	return location => responses => pipe(
 		(items(responses))
 		(html(location))
-		(denoise(unbust))
+		(denoise(unbust, unsign))
 		(coalesce(
 			trees => pipe(
 				items(trees)

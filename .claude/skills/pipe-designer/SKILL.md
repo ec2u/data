@@ -155,7 +155,7 @@ implausibly short states none at all.
 
 - **A name the store accepts** — the store takes no query and no fragment in the name of an entry and refuses the
 	write, failing the whole run. Name the record of a page after its address through `listed()`, which escapes
-	them (`loader/src/_/index.ts`), and recover the address with `address()`; never state a raw address as the
+	them (`loader/src/_/sync/records.ts`), and recover the address with `address()`; never state a raw address as the
 	name of an entry, as one page listed with a query string is enough to fail the run of its whole source.
 
 - **An entry is handled once a run, however often the source lists it** — indexes repeat themselves as a matter of
@@ -223,7 +223,7 @@ an atomic source there is nothing left to read, and the branch only converts and
 	`remove` keeps up on the cost of a set insertion.
 
 - **A failed request is reported, and is never content, a change or an absence** — `fetch()` hands on every response,
-	so the read of an entry page routes the unsuccessful ones through `failure()` (`loader/src/_/failure.ts`) and
+	so the read of an entry page routes the unsuccessful ones through `failure()` (`loader/src/_/sync/failure.ts`) and
 	the sink is told whether the source no longer has the page (`missing`: `404`, `410`) or may still have it
 	(`unavailable`: an error, a refusal, a rate limit, no answer at all). The entry is left as it stands either way:
 	nothing here retires an entry the index still lists, and delisting rests on the scan alone.
@@ -233,7 +233,7 @@ an atomic source there is nothing left to read, and the branch only converts and
 	reader hands error pages to the reader, and through it to the model.
 
 - **Every page read is remembered, as received** — a sink reading entry pages goes through `tracker()`
-	(`loader/src/_/track.ts`), which keeps one record per source page: its key, one compressed copy of the page as
+	(`loader/src/_/sync/track.ts`), which keeps one record per source page: its key, one compressed copy of the page as
 	served, before any cleaning, the count of changes in a row, and the day of the last attempt (`fetched`) and of the
 	last success (`crawled`). The skip is thus a property of the page, not of the entry drawn from it, and a page
 	already current costs one comparison and no write, however many entries the run goes on to read.
@@ -246,36 +246,36 @@ an atomic source there is nothing left to read, and the branch only converts and
 - **A cleaning change re-keys, it never re-extracts** — when a key moves and the kept copy, read again by the current
 	code, gives the new key, the page did not change and the code did: the key is replaced and nothing is sent to the
 	model. A page with no record whose key the store already holds for its entry gets its record the same way. Both
-	rest on the sink reading arriving pages and kept copies through one `Cleaner` (`loader/src/_/read.ts`).
+	rest on the sink reading arriving pages and kept copies through one `Cleaner` (`loader/src/_/sync/read.ts`).
 
 - **A failed request is recorded, and changes nothing else** — the outcome and the day it was asked are written on the
 	record, leaving key, copy and count as they were, so an outage never reads as a change.
 
 - **An entry read from a source record is remembered too** — a sink fed by rows rather than pages goes through
-	`roster()` (`loader/src/_/entries.ts`), which keeps the same record per entry, with no copy: an entry dropped by
-	translation, classification or validation is recorded as tried, named in the log and left waiting between 1 and 30
-	days, instead of costing a model call on every run. Keys stored with entries are carried over by the first run.
+	`roster()` (`loader/src/_/sync/entries.ts`), which keeps the same record per entry, with no copy: an entry dropped
+	by translation, classification or validation is recorded as tried, named in the log and left waiting between 1 and
+	30 days, instead of costing a model call on every run. Keys stored with entries are carried over by the first run.
 
 - **Every run accounts for its pages** — on closing, the tracker logs one line per source: read, repeated, unchanged,
 	carried, re-keyed, waiting, changed, failed, extracted and dropped. A page the scan lists more than once is judged
 	once and counted as repeated from then on. A run that cannot be explained from that line is a defect.
 
-- **Page records are private state of the loader** — defined in `loader/src/_`, never among the shared models: a
-	record belongs to no dataset, carries no label and is no resource of the hub, so nothing it holds is published.
-	No stored directory lists the records, so they are read through a virtual lookup narrowed on their source.
+- **Page records are private state of the loader** — defined in `loader/src/_/sync`, never among the shared models: a
+	record belongs to no dataset, carries no label and is no resource of the hub, so nothing it holds is published. No
+	stored directory lists the records, so they are read through a virtual lookup narrowed on their source.
 
 - **An allowance over the extraction** — the sink admits to the model only what `allowance()`
-	(`loader/src/_/allowance.ts`) lets through, placed right after the skip and before any model call: the larger of 10
-	entries and 5% of what the store holds for the source, per day. Each admitted entry is logged with its keys and
-	entered in the day's account before it is extracted, so a retry, a rerun or a run cut short spends nothing more;
-	the account is read anew for each entry, so overlapping runs share one allowance, save for entries entered at the
-	very same moment. Entries past the allowance are left for a later day, the run commits the rest and then fails on
-	closing the allowance, raising the failed-run alert.
+	(`loader/src/_/sync/allowance.ts`) lets through, placed right after the skip and before any model call: the
+	larger of 10 entries and 5% of what the store holds for the source, per day. Each admitted entry is logged with
+	its keys and entered in the day's account before it is extracted, so a retry, a rerun or a run cut short spends
+	nothing more; the account is read anew for each entry, so overlapping runs share one allowance, save for
+	entries entered at the very same moment. Entries past the allowance are left for a later day, the run commits
+	the rest and then fails on closing the allowance, raising the failed-run alert.
 
 - **Three runs are not limited, and keep no account** — a first harvest, as the store holds nothing for the source; a
 	run under `force`, which ignores the stored digests and so counts as one; and the one run an operator lifts by
 	calling the endpoint with `allowance=lifted`. Endpoints running a pipe that extracts with a model go through
-	`job()` (`loader/src/_/jobs.ts`), which reads that parameter, never through a bare `worker()`.
+	`job()` (`loader/src/_/sync/jobs.ts`), which reads that parameter, never through a bare `worker()`.
 
 - **The digest covers what the source authored, and nothing that varies per fetch** — a skip is only as good as the
 	equality of two fetches of an unchanged page; anything the site redraws on every request is stripped before the

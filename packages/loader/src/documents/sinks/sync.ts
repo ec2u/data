@@ -31,9 +31,9 @@ import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
-import { type Allowance, allowance } from "../../_/allowance.js";
-import { attend, type Roster, roster } from "../../_/entries.js";
-import { delist } from "../../_/track.js";
+import { type Allowance, allowance } from "../../_/sync/allowance.js";
+import { attend, type Roster, roster } from "../../_/sync/entries.js";
+import { delist } from "../../_/sync/records.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 

@@ -14,279 +14,106 @@
  * limitations under the License.
  */
 
-import type { Optional } from "@grafctory/core";
-import { createStore, type Delta } from "@grafctory/data-store";
-import { pipe } from "@grafctory/flow";
-import { toArray } from "@grafctory/flow/sinks";
-import { bind, executor } from "@grafctory/gear";
-import { createFetch } from "@grafctory/http";
-import type { Store } from "@grafctory/keep";
-import { digest } from "@grafctory/mime-json";
-import { configureSync, resetSync } from "@grafctory/tape";
 import { describe, expect, it } from "vitest";
-import { pages } from "./index.js";
-import { prober } from "./probe.js";
+import { type Probed, report, variations } from "./probe.js";
 
 
-const today = "2026-11-24";
-
-const pipeline = "/offerings/test";
-const source = "https://data.ec2u.eu/pages/offerings/test/probes";
-const url = "https://example.com/api/page?code=1";
-
-const id = `${source}/${digest(url)}`;
+const id = "https://data.ec2u.eu/pages/units/test/page";
+const url = "https://example.com/page";
 
 
 /**
- * The statuses a source answers with for a page it does not have.
+ * Creates the readings of a run reading the single page {@link url} as `document`, keyed by its document.
  */
-const Absent = [404, 410];
-
-/**
- * The statuses a source answers with when it fails to say whether it has a page, `undefined` standing for no answer.
- */
-const Unknown = [429, 500, 503, undefined];
-
-
-/**
- * Runs `task` against a stand-in for the store listing the answers `stored` and a source answering successive requests
- * with `statuses` in turn, giving no answer at all for an undefined status or once the statuses run out.
- */
-async function probing<V>(
-	stored: Readonly<Record<string, object>>,
-	statuses: readonly Optional<number>[],
-	task: () => Promise<V>
-): Promise<V> {
-
-	// ;(cast) a stand-in for the store, answering only the listing of records the prober takes
-
-	const store = {
-
-		lookup: async ({ shape }: { shape: () => unknown }) => (shape(), {
-			id: pages.id,
-			resources: Object.entries(stored).map(([id, record]) => ({ id, ...record }))
-		})
-
-	} as unknown as Store;
-
-	const replies = statuses.values(); // drawn from as requests are served
-
-	return executor(
-		bind(createStore, () => store),
-		bind(createFetch, () => async () => {
-
-			const { value: status } = replies.next();
-
-			if ( status === undefined ) {
-				throw new TypeError("fetch failed");
-			} else {
-				return new Response(null, { status });
-			}
-
-		})
-	)(task);
-
-}
-
-function state([, , state]: Delta): object {
-	return state ?? {};
-}
-
-/**
- * Asks once about {@link url} in a run starting from the answers `stored`, the source answering with `status`.
- */
-async function asking(stored: Readonly<Record<string, object>>, status: Optional<number>) {
-	return probing(stored, [status], async () => {
-
-		const probes = prober(pipeline, { today });
-
-		const answer = await probes.resolves(url);
-		const deltas = await pipe((probes.deltas())(toArray()));
-
-		return { answer, deltas: deltas.map(state) };
-
-	});
+function reading(document: string, extra: Partial<Probed> = {}): ReadonlyMap<string, Probed> {
+	return new Map([[id, { name: url, key: document, document, ...extra }]]);
 }
 
 
-describe("prober()", () => {
+describe("report()", () => {
 
-	describe("on an answer", () => {
+	const stable = reading("same");
 
-		it("records a page the source confirms", async () => {
+	/**
+	 * Finds the section of `report` headed by `title`, after the count of its readings.
+	 */
+	function section(report: string, title: string): string | undefined {
+		return report.split("\n\n").find(block => block.split("\n")[0]?.replace(/^\d+ /, "") === title);
+	}
 
-			expect(await asking({}, 200)).toEqual({
-				answer: true,
-				deltas: [{ id, source, digest: "present", fetched: today, changes: 0 }]
-			});
-
-		});
-
-		it.each(Absent)("records a page the source answers %d for as absent", async status => {
-
-			expect(await asking({}, status)).toEqual({
-				answer: false,
-				deltas: [{ id, source, digest: "absent", fetched: today, changes: 0 }]
-			});
-
-		});
-
-		it.each([
-			["present", 200, true],
-			["absent", 404, false]
-		] as const)("states nothing for a %s answer already kept", async (kept, status, answer) => {
-
-			expect(await asking({ [id]: { digest: kept } }, status)).toEqual({ answer, deltas: [] });
-
-		});
-
-		it.each([
-			["present", 410, "absent", false],
-			["absent", 200, "present", true]
-		] as const)("replaces a kept %s answer with a different one", async (kept, status, digest, answer) => {
-
-			expect(await asking({ [id]: { digest: kept } }, status)).toEqual({
-				answer,
-				deltas: [{ id, source, digest, fetched: today, changes: 0 }]
-			});
-
-		});
-
+	it("counts the readings of each section, stating when there is no earlier probe", async () => {
+		expect(report(stable, stable, undefined)).toBe([
+			"probe: 1 read",
+			"0 reading differently minutes apart",
+			"0 reading differently from what the deployed loader kept",
+			"0 with a key other than the one the deployed loader recorded, and no kept page to compare",
+			"no earlier probe on this workstation"
+		].join("\n\n"));
 	});
 
-	describe("on a failed request", () => {
-
-		/**
-		 * Runs `task`, returning what it resolved to and the messages logged about {@link pipeline} meanwhile.
-		 */
-		async function logged<V>(task: () => Promise<V>): Promise<readonly [V, readonly string[]]> {
-
-			const messages: string[] = []; // filled by the capture sink as records are logged
-
-			configureSync({
-				reset: true,
-				sinks: { capture: ({ message }) => messages.push(message.map(String).join("")) },
-				loggers: [
-					{ category: ["logtape", "meta"], lowestLevel: "warning", sinks: [] },
-					{ category: ["/"], lowestLevel: "trace", sinks: ["capture"] }
-				]
-			});
-
-			try {
-
-				const value = await task();
-
-				return [value, messages.filter(message => message.includes(`<${pipeline}>`))];
-
-			} finally {
-
-				resetSync();
-
-			}
-
-		}
-
-
-		it.each(Unknown)("gives no answer on status %s for a page the source never answered about", async status => {
-
-			expect(await asking({}, status)).toEqual({ answer: undefined, deltas: [] });
-
-		});
-
-		it.each(Unknown.flatMap(status => [["present", status, true], ["absent", status, false]] as const))(
-			"keeps a %s answer on status %s, stating nothing",
-			async (kept, status, answer) => {
-
-				expect(await asking({ [id]: { digest: kept } }, status)).toEqual({ answer, deltas: [] });
-
-			}
+	it("lists a page reading differently minutes apart, with the difference indented under its name", async () => {
+		expect(section(report(reading("one"), reading("two"), undefined), "reading differently minutes apart")).toBe(
+			`1 reading differently minutes apart\n  ${url}\n    - one\n    + two`
 		);
+	});
 
-		it("logs the failure along with the answer kept", async () => {
+	it("lists a page reading differently from the kept page", async () => {
 
-			const [, messages] = await logged(() => asking({ [id]: { digest: "present" } }, 503));
+		const second = reading("now", { kept: { key: "then", document: "then" } });
+		const title = "reading differently from what the deployed loader kept";
 
-			expect(messages).toEqual([expect.stringContaining(`<${url}>`)]);
-			expect(messages[0]).toContain("<present>");
-
-		});
+		expect(section(report(second, second, undefined), title)).toBe(`1 ${title}\n  ${url}\n    - then\n    + now`);
 
 	});
 
-	describe("over a run", () => {
+	it("lists a key other than the recorded one only for pages with no kept page, with no difference", async () => {
 
-		it("asks about an address once, giving everything naming it the same answer", async () => {
+		const second = new Map<string, Probed>([
+			[id, { name: url, key: "now", document: "now", recorded: "then" }],
+			[`${id}/kept`, { name: `${url}/kept`, key: "now", recorded: "then", kept: { key: "now", document: "now" } }]
+		]);
 
-			const replies = await probing({}, [200, 503], async () => {
+		const title = "with a key other than the one the deployed loader recorded, and no kept page to compare";
 
-				const probes = prober(pipeline, { today });
-
-				const answers = [
-					...await Promise.all([probes.resolves(url), probes.resolves(url)]),
-					await probes.resolves(url)
-				];
-
-				return { answers, deltas: (await pipe((probes.deltas())(toArray()))).map(state) };
-
-			});
-
-			expect(replies).toEqual({
-				answers: [true, true, true],
-				deltas: [{ id, source, digest: "present", fetched: today, changes: 0 }]
-			});
-
-		});
-
-		it("leaves the answers to questions the run did not ask alone", async () => {
-
-			const other = `${source}/other`;
-
-			expect(await asking({ [id]: { digest: "present" }, [other]: { digest: "absent" } }, 200)).toEqual({
-				answer: true,
-				deltas: []
-			});
-
-		});
+		expect(section(report(second, second, undefined), title)).toBe(`1 ${title}\n  ${url}`);
 
 	});
 
-	describe("over successive runs", () => {
+	it("lists a page reading differently from the last probe on this workstation", async () => {
 
-		/**
-		 * Asks about {@link url} once a run, starting from no answer kept, the source answering each run with the
-		 * matching status, and lists what each run answered and stated.
-		 */
-		async function runs(...statuses: readonly Optional<number>[]) {
+		const stated = report(stable, stable, reading("earlier"));
 
-			const { results } = await statuses.reduce<Promise<{
-				readonly stored: Readonly<Record<string, object>>
-				readonly results: readonly Readonly<{ answer: Optional<boolean>, deltas: readonly object[] }>[]
-			}>>(async (previous, status) => {
+		expect(section(stated, "reading differently from the last probe on this workstation")).toBe(
+			`1 reading differently from the last probe on this workstation\n  ${url}\n    - earlier\n    + same`
+		);
+		expect(stated).not.toContain("no earlier probe");
 
-				const { stored, results } = await previous;
-				const result = await asking(stored, status);
+	});
 
-				return {
-					stored: { ...stored, ...Object.fromEntries(result.deltas.map(delta => [id, delta])) }, // only url is asked
-					results: [...results, result]
-				};
+});
 
-			}, Promise.resolve({ stored: {}, results: [] }));
+describe("variations()", () => {
 
-			return results;
+	it("names the readings whose key differs, with the lines found in one document only", async () => {
+		expect(variations(reading("one\nkept"), reading("two\nkept"))).toEqual([
+			{ name: url, difference: "- one\n+ two" }
+		]);
+	});
 
-		}
+	it("leaves out readings with the same key, whatever their documents", async () => {
+		expect(variations(reading("one", { key: "key" }), reading("two", { key: "key" }))).toEqual([]);
+	});
 
+	it("leaves out readings with no earlier counterpart", async () => {
+		expect(variations(new Map(), reading("one"))).toEqual([]);
+	});
 
-		it("keeps an answer through a run the source fails, stating it only once", async () => {
+	it("states no difference where either reading has no document", async () => {
 
-			expect(await runs(200, 503, 200)).toEqual([
-				{ answer: true, deltas: [{ id, source, digest: "present", fetched: today, changes: 0 }] },
-				{ answer: true, deltas: [] },
-				{ answer: true, deltas: [] }
-			]);
+		const entry = new Map([[id, { name: "unit-1", key: "two" }]]);
 
-		});
+		expect(variations(new Map([[id, { key: "one" }]]), reading("two"))).toEqual([{ name: url }]);
+		expect(variations(reading("one"), entry)).toEqual([{ name: "unit-1" }]);
 
 	});
 

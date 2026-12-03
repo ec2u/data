@@ -25,10 +25,11 @@ import { digest } from "@grafctory/mime-json";
 import { type Delta, settle, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { allowance } from "../../_/allowance.js";
-import { filed } from "../../_/index.js";
-import { type Failed, isRead, main, type Read, read } from "../../_/read.js";
-import { delist, tracker } from "../../_/track.js";
+import { allowance } from "../../_/sync/allowance.js";
+import { delist, filed } from "../../_/sync/records.js";
+import { main } from "../../_/clean.js";
+import { type Failed, isRead, type Read, read } from "../../_/sync/read.js";
+import { tracker } from "../../_/sync/track.js";
 import { extract } from "../tasks/extract.js";
 import { complete, date, type Draft, identify, named, retract, stated } from "./sync.js";
 

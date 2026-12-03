@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-import { immutable } from "@grafctory/core/values";
-import { delta, type Delta } from "@grafctory/data-store";
+import type { Delta } from "@grafctory/data-store";
 import { pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toArray } from "@grafctory/flow/sinks";
@@ -24,8 +23,8 @@ import { service } from "@grafctory/gear";
 import { digest } from "@grafctory/mime-json";
 import { log } from "@grafctory/tape";
 import type { Allowance } from "./allowance.js";
-import { filed, Page } from "./index.js";
-import { assess, recall, type Stored, streak } from "./track.js";
+import { day, filed, recall, record } from "./records.js";
+import { assess, attempted, type Standing, standing } from "./verdict.js";
 import { createWitness } from "./witness.js";
 
 
@@ -159,7 +158,7 @@ export function roster({
 
 	known = new Set<string>(),
 
-	today = new Date().toISOString().slice(0, 10)
+	today = day()
 
 }: {
 
@@ -177,7 +176,7 @@ export function roster({
 
 	const { records, legacy, held } = recall({ source, force, known });
 
-	const admitted = new Map<string, { readonly changes: number, readonly failures: number, readonly crawled?: string }>();
+	const admitted = new Map<string, Standing>();
 
 	const judged = new Map<string, string>(); // filled as entries go by: a source may list an entry more than once
 
@@ -221,7 +220,7 @@ export function roster({
 		attempted(entry, key, succeeded) {
 
 			const id = filing(entry);
-			const { changes, failures, crawled } = admitted.get(id) ?? { changes: 0, failures: 0 };
+			const carried = admitted.get(id) ?? { changes: 0, failures: 0 };
 
 			if ( succeeded ) {
 
@@ -235,11 +234,7 @@ export function roster({
 
 			}
 
-			// a dropped entry keeps the day of its last success, so it waits before it is completed again
-
-			return record(id, key, {
-				changes, fetched: today, crawled: succeeded ? today : crawled, failures: succeeded ? 0 : failures+1
-			});
+			return record(id, source, key, attempted(carried, succeeded, today));
 
 		},
 
@@ -278,28 +273,28 @@ export function roster({
 
 			// written only to clear a count of changes the reading disproves
 
-			return { deltas: (stored?.changes ?? 0) > 0 ? [record(id, key, { ...stored, changes: 0 })] : [], due: false };
+			return {
+				deltas: (stored?.changes ?? 0) > 0 ? [record(id, source, key, { ...stored, changes: 0 })] : [],
+				due: false
+			};
 
 		} else if ( verdict === "new" && (await legacy).has(key) ) {
 
 			counts.carried++;
 
-			return { deltas: [record(id, key, { changes: 0 })], due: false };
+			return { deltas: [record(id, source, key, { changes: 0 })], due: false };
 
 		} else {
 
-			const changes = streak(verdict, stored);
+			const carried = standing(verdict, stored);
 
-			if ( verdict === "changed" && changes === 2 ) { // no copy of an entry is kept to tell what changed
+			if ( verdict === "changed" && carried.changes === 2 ) { // no copy of an entry is kept to tell what changed
 				logger.warning`entry <${entry}> of <${pipeline}> changed twice in a row`;
 			}
 
 			if ( verdict === "changed" ) { counts.changed++; }
 
-			admitted.set(id, {
-				changes, failures: stored?.failures ?? 0,
-				...(stored?.crawled === undefined ? {} : { crawled: stored.crawled })
-			});
+			admitted.set(id, carried);
 
 			return { deltas: [], due: true };
 
@@ -310,23 +305,6 @@ export function roster({
 
 	function filing(entry: string): string {
 		return `${source}/${digest(entry)}`;
-	}
-
-	function record(id: string, key: string, { changes, failures, fetched, crawled }: Stored): Delta {
-		return delta(id, Page, immutable({
-
-			id,
-			source,
-
-			digest: key,
-
-			...(fetched === undefined ? {} : { fetched }),
-			...(crawled === undefined ? {} : { crawled }),
-
-			changes: changes ?? 0,
-			...(failures === undefined || failures === 0 ? {} : { failures })
-
-		}));
 	}
 
 }

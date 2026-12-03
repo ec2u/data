@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc -b tsconfig.build.json && ush cp lib 'src/**/*.sys.md' 'src/**/*.ql'",
-    "probe": "tsx --import @grafctory/rack/node src/_probe.ts"
+    "probe": "tsx --import @grafctory/rack/node src/_/probe.ts"
   },
   "dependencies": {
     "@ec2u/data-shared": "*",

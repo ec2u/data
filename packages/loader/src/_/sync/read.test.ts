@@ -21,7 +21,7 @@ import { filter, map } from "@grafctory/flow/tasks";
 import { bind, executor } from "@grafctory/gear";
 import { createFetch, type Fetch } from "@grafctory/http";
 import { describe, expect, it } from "vitest";
-import { type Cleaner, type Failed, isRead, main, type Read, read, restore } from "./read.js";
+import { type Cleaner, type Failed, isRead, type Read, read, restore } from "./read.js";
 import type { Snapshot } from "./snapshot.js";
 
 
@@ -44,31 +44,6 @@ const blank: Cleaner = () => responses => pipe(
 	(filter(() => false))
 );
 
-
-describe("main()", () => {
-
-	async function clean(html: string, location = url) {
-		return restore(main(), { location, body: new TextEncoder().encode(html) });
-	}
-
-	it("reads the main content of a page, leaving navigation out", async () => {
-
-		const document = await clean("<html><body><nav><a href='/'>Home</a></nav><main><h1>Title</h1><p>Text</p></main></body></html>");
-
-		expect(document).toContain("# Title");
-		expect(document).toContain("Text");
-		expect(document).not.toContain("Home");
-
-	});
-
-	it("resolves references against the address the page was served from", async () => {
-
-		expect(await clean("<html><body><main><p><a href='other'>Other</a></p></main></body></html>", "https://example.com/dir/page"))
-			.toContain("(https://example.com/dir/other)");
-
-	});
-
-});
 
 describe("read()", () => {
 

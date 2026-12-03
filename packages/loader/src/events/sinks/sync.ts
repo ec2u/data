@@ -26,10 +26,10 @@ import { distinct, filter, flat, fork, map, mix, tee, trim, when } from "@grafct
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, settle, type Tally } from "@grafctory/data-store";
-import { type Allowance, allowance } from "../../_/allowance.js";
-import { type Read, read } from "../../_/read.js";
-import { address } from "../../_/index.js";
-import { delist, type Tracker, tracker } from "../../_/track.js";
+import { type Allowance, allowance } from "../../_/sync/allowance.js";
+import { type Read, read } from "../../_/sync/read.js";
+import { address, delist } from "../../_/sync/records.js";
+import { type Tracker, tracker } from "../../_/sync/track.js";
 import { classify } from "../tasks/classify.js";
 import { convert } from "../tasks/convert.js";
 import { extract } from "../tasks/extract.js";

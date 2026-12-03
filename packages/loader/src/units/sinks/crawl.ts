@@ -22,10 +22,11 @@ import { toArray } from "@grafctory/flow/sinks";
 import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { type Delta, settle, type Tally } from "@grafctory/data-store";
-import { allowance } from "../../_/allowance.js";
-import { filed } from "../../_/index.js";
-import { main, type Read, read } from "../../_/read.js";
-import { delist, tracker } from "../../_/track.js";
+import { allowance } from "../../_/sync/allowance.js";
+import { delist, filed } from "../../_/sync/records.js";
+import { main } from "../../_/clean.js";
+import { type Read, read } from "../../_/sync/read.js";
+import { tracker } from "../../_/sync/track.js";
 import { extract } from "../tasks/extract.js";
 import { complete, retract, stated } from "./sync.js";
 

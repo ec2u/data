@@ -22,11 +22,8 @@ import { pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { find } from "@grafctory/flow/sinks";
 import { map, trim, when } from "@grafctory/flow/tasks";
-import { denoise, focus, html, untag } from "@grafctory/mime-xml";
 import { type Failure, failure } from "./failure.js";
-import { Embedded } from "./render.js";
 import { replay, type Snapshot, snapshot } from "./snapshot.js";
-import { unbust, unfeed } from "./umea.js";
 
 
 /**
@@ -60,24 +57,6 @@ export type Failed = {
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * Creates a cleaner reading the main content of a page.
- *
- * Clears the page of the noise that changes on every request, drops navigation and listings, and renders what is left
- * as markdown, with oversized inline assets reduced to placeholders.
- *
- * @returns A cleaner converting a served page into the markdown rendering of its main content
- */
-export function main(): Cleaner {
-	return location => responses => pipe(
-		(items(responses))
-		(html(location))
-		(denoise(unbust, unfeed))
-		(focus())
-		(untag({ embedded: Embedded }))
-	);
-}
 
 /**
  * Creates a source page reader.

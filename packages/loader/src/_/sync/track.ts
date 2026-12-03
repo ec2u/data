@@ -16,68 +16,19 @@
 
 import { opt, type Optional } from "@grafctory/core";
 import { immutable } from "@grafctory/core/values";
-import { createStore, delta, type Delta, lookup, retire } from "@grafctory/data-store";
-import { pipe, type Task } from "@grafctory/flow";
-import { items } from "@grafctory/flow/feeds";
-import { toMap } from "@grafctory/flow/sinks";
-import { flat, map } from "@grafctory/flow/tasks";
+import { createStore, delta, type Delta } from "@grafctory/data-store";
 import { service } from "@grafctory/gear";
 import { log } from "@grafctory/tape";
-import { listed, Page, pages, Pages, Request } from "./index.js";
+import { difference } from "./difference.js";
 import { type Cleaner, type Failed, isRead, type Read, restore } from "./read.js";
-import { pack, unpack } from "./snapshot.js";
+import { day, listed, Page, recall, record, Request } from "./records.js";
+import { unpack } from "./snapshot.js";
+import { assess, attempted, type Standing, standing } from "./verdict.js";
 import { createWitness } from "./witness.js";
 
 
 const logger = log(import.meta.url);
 
-
-/**
- * The most days a page waits before content is extracted from it again.
- */
-const Limit = 30;
-
-/**
- * The smallest fraction of the page records of a source a single run must leave in place.
- */
-const Survival = 0.5;
-
-/**
- * The most lines of each side a reported difference states.
- */
-const Lines = 20;
-
-/**
- * The most characters of a line a reported difference states.
- */
-const Width = 200;
-
-
-/**
- * What the record of a page, or of an entry read from a source record, states about its past readings.
- */
-export type Stored = {
-
-	readonly digest?: string
-	readonly fetched?: string
-	readonly crawled?: string
-	readonly changes?: number
-	readonly failures?: number
-	readonly size?: number
-	readonly outcome?: string
-
-}
-
-/**
- * What a reading of a page calls for, given its record.
- *
- * - `new`: the page was never read, so its content is extracted
- * - `current`: the page reads as it did when its content was last extracted, so nothing is extracted
- * - `retry`: the page reads the same, but its last extraction failed long enough ago to be tried again
- * - `changed`: the page reads differently, and may be extracted again by now
- * - `waiting`: the page is to be left alone for now, as its extraction keeps failing or it keeps changing
- */
-export type Verdict = "new" | "current" | "retry" | "changed" | "waiting";
 
 /**
  * What became of a page once judged against its record.
@@ -201,7 +152,7 @@ export function tracker<P extends Read>({
 
 	known = new Set<string>(),
 
-	today = new Date().toISOString().slice(0, 10)
+	today = day()
 
 }: {
 
@@ -224,9 +175,7 @@ export function tracker<P extends Read>({
 
 	const { records, legacy, held } = recall({ source, force, known });
 
-	const admitted = new Map<string, {
-		readonly key: string, readonly changes: number, readonly failures: number, readonly crawled?: string
-	}>();
+	const admitted = new Map<string, Standing & { readonly key: string }>();
 
 	const judged = new Set<string>(); // filled as pages go by: a scan may list a page more than once
 
@@ -261,7 +210,7 @@ export function tracker<P extends Read>({
 
 		attempted(page, succeeded, id = listed(page.url)) {
 
-			const { key: current, changes, failures, crawled } = admitted.get(id) ?? { key: key(page), changes: 0, failures: 0 };
+			const { key: current, ...carried } = admitted.get(id) ?? { key: key(page), changes: 0, failures: 0 };
 
 			if ( succeeded ) {
 
@@ -275,12 +224,7 @@ export function tracker<P extends Read>({
 
 			}
 
-			// a page yielding nothing keeps the day of its last success and counts the failure, so it waits before it is
-			// extracted again
-
-			return record(id, page, current, {
-				changes, fetched: today, crawled: succeeded ? today : crawled, failures: succeeded ? 0 : failures+1
-			});
+			return record(id, source, current, attempted(carried, succeeded, today), page.snapshot);
 
 		},
 
@@ -328,13 +272,13 @@ export function tracker<P extends Read>({
 
 			const stale = stored?.size === undefined || (stored.changes ?? 0) > 0 || stored.outcome !== undefined;
 
-			return { deltas: stale ? [record(id, page, current, { ...stored, changes: 0 })] : [] };
+			return { deltas: stale ? [record(id, source, current, { ...stored, changes: 0 }, page.snapshot)] : [] };
 
 		} else if ( verdict === "new" && (await legacy).has(current) ) {
 
 			counts.carried++;
 
-			return { deltas: [record(id, page, current, { changes: 0 })] };
+			return { deltas: [record(id, source, current, { changes: 0 }, page.snapshot)] };
 
 		} else if ( verdict === "changed" && await rekeyed(id, page, current) ) {
 
@@ -342,20 +286,17 @@ export function tracker<P extends Read>({
 
 			// the changes counted so far were the cleaning's, not the page's
 
-			return { deltas: [record(id, page, current, { ...stored, changes: 0 })] };
+			return { deltas: [record(id, source, current, { ...stored, changes: 0 }, page.snapshot)] };
 
 		} else {
 
-			const changes = streak(verdict, stored);
+			const carried = standing(verdict, stored);
 
 			if ( verdict === "changed" ) { counts.changed++; }
 
-			if ( verdict === "changed" && changes === 2 ) { await report(id, page); }
+			if ( verdict === "changed" && carried.changes === 2 ) { await report(id, page); }
 
-			admitted.set(id, {
-				key: current, changes, failures: stored?.failures ?? 0,
-				...(stored?.crawled === undefined ? {} : { crawled: stored.crawled })
-			});
+			admitted.set(id, { key: current, ...carried });
 
 			return { deltas: [], page };
 
@@ -372,33 +313,6 @@ export function tracker<P extends Read>({
 			source,
 			asked: today,
 			outcome: status === undefined ? outcome : `${outcome} ${status}`
-		}));
-
-	}
-
-	function record(id: string, page: P, key: string, { changes, failures, fetched, crawled }: Stored): Delta {
-
-		const content = pack(page.snapshot.body);
-
-		return delta(id, Page, immutable({
-
-			id,
-			source,
-
-			digest: key,
-
-			...(fetched === undefined ? {} : { fetched }),
-			...(crawled === undefined ? {} : { crawled }),
-
-			changes: changes ?? 0,
-			...(failures === undefined || failures === 0 ? {} : { failures }),
-
-			content,
-			size: content.length,
-
-			location: page.snapshot.location,
-			...(page.snapshot.media === undefined ? {} : { media: page.snapshot.media })
-
 		}));
 
 	}
@@ -462,223 +376,3 @@ export function tracker<P extends Read>({
 
 }
 
-/**
- * Creates a task retiring the records of the pages or entries a source no longer lists.
- *
- * Watches the whole scan go by and, once it is over, retracts the records the store holds for the source that the
- * scan never named. A scan naming fewer than half as many records as the store holds retracts nothing and logs a
- * warning. The rest of the run still goes through, so a broken index costs neither the records nor the run.
- *
- * @param source The identifier of the source the records are filed under
- * @param along The deltas retracting what a page no longer listed takes with it, given the identifier of its record;
- * defaults to none
- *
- * @returns A task converting the feed of the record identifiers scanned, or of the addresses their records are
- * {@link listed | named after}, into a feed of deltas retracting stale records, each followed by the deltas `along`
- * states for it
- */
-export function delist(source: string, along: (id: string) => readonly Delta[] = () => []): Task<string, Delta> {
-
-	return urls => {
-
-		const existing = pipe(
-			(lookup({
-
-				virtual: true, // page records are listed by no stored directory
-
-				entry: pages.id,
-				shape: Pages,
-
-				model: { resources: { id: {}, "?source": [source] } } // !!! DSL
-
-			}))
-			(map(page => page.id))
-		);
-
-		return pipe(
-			(items(urls))
-			(map(listed)) // scanned addresses name their records as the tracker does
-			(retire({ survival: Survival, existing }))
-			(flat(map(url => items([delta(url, Page, null), ...along(url)]))))
-		);
-
-	};
-
-}
-
-/**
- * Recalls what the store holds about the readings of a source.
- *
- * @param options The options governing what is recalled
- * @param options.source The identifier of the source the records are filed under
- * @param options.force Whether past readings are ignored, recalling nothing
- * @param options.known The keys recorded with what was extracted before records were kept
- *
- * @returns The records of the source keyed by identifier, the `known` keys, and the number of readings the store
- * holds, whether as records or as known keys, whichever is more; all empty under `force`
- *
- * @throws {@link !Error Error} If no execution is running and `force` is not set, as the records are looked up at once
- */
-export function recall({
-
-	source,
-	force,
-	known
-
-}: {
-
-	readonly source: string
-	readonly force: boolean
-	readonly known: ReadonlySet<string> | Promise<ReadonlySet<string>>
-
-}): Readonly<{
-
-	records: Promise<ReadonlyMap<string, Stored>>
-	legacy: Promise<ReadonlySet<string>>
-	held: Promise<number>
-
-}> {
-
-	const records: Promise<ReadonlyMap<string, Stored>> = Promise.resolve(force ? new Map() : pipe(
-		(lookup({
-
-			virtual: true, // records are listed by no stored directory
-
-			entry: pages.id,
-			shape: Pages,
-
-			model: {
-				resources: {
-					id: {},
-					digest: {},
-					fetched: {},
-					crawled: {},
-					changes: {},
-					failures: {},
-					size: {},
-					outcome: {},
-					"?source": [source] // !!! DSL
-				}
-			}
-
-		}))
-		(toMap(record => record.id))
-	));
-
-	const legacy = Promise.resolve(force ? new Set<string>() : known);
-
-	return {
-		records,
-		legacy,
-		held: Promise.all([records, legacy]).then(([records, legacy]) => Math.max(records.size, legacy.size))
-	};
-
-}
-
-/**
- * Judges a reading of a page against its record.
- *
- * @param stored What the record of the page states, if it has one
- * @param key The key of the page as read now
- * @param today The day of the run, as an ISO date
- *
- * @returns What the reading calls for
- */
-export function assess(stored: Optional<Stored>, key: string, today: string): Verdict {
-
-	if ( stored?.digest === undefined ) {
-
-		return "new";
-
-	} else if ( stored.fetched !== undefined && stored.fetched !== stored.crawled ) { // the last extraction failed
-
-		return days(stored.fetched, today) < pause(stored.failures ?? 1) ? "waiting"
-			: stored.digest === key ? "retry"
-				: "changed";
-
-	} else if ( stored.digest === key ) {
-
-		return "current";
-
-	} else {
-
-		return stored.fetched === undefined || days(stored.fetched, today) >= delay((stored.changes ?? 0)+1) ? "changed"
-			: "waiting";
-
-	}
-
-}
-
-/**
- * Counts the extractions in a row finding a page changed, once a reading is admitted to extraction.
- *
- * @param verdict What the reading calls for
- * @param stored What the record of the page states, if it has one
- *
- * @returns One more than the count recorded for a changed page, the count recorded for a page tried again, and zero
- * otherwise
- */
-export function streak(verdict: Verdict, stored: Optional<Stored>): number {
-	return verdict === "changed" ? (stored?.changes ?? 0)+1 : verdict === "retry" ? stored?.changes ?? 0 : 0;
-}
-
-/**
- * Computes the days a page waits before it is extracted again on a change.
- *
- * @param changes The number of extractions in a row finding the page changed, the one being decided included
- *
- * @returns No days for the first two changes; then 1, 2, 4 … up to 30
- */
-export function delay(changes: number): number {
-	return changes <= 2 ? 0 : Math.min(2**(changes-3), Limit);
-}
-
-/**
- * Computes the days a page waits before it is extracted again after an extraction that yielded nothing.
- *
- * @param failures The number of extractions in a row that yielded nothing
- *
- * @returns 1, 2, 4 … up to 30 days, so a passing failure clears on the next run and a lasting one is tried ever
- * more rarely
- */
-export function pause(failures: number): number {
-	return Math.min(2**(Math.max(failures, 1)-1), Limit);
-}
-
-/**
- * Describes how two readings of a page differ.
- *
- * @param before The earlier reading
- * @param after The later reading
- *
- * @returns The lines found in one reading only, the earlier ones marked `-` and the later ones `+`, each side cut to
- * its first lines and each line to its first characters
- */
-export function difference(before: string, after: string): string {
-
-	const earlier = before.split("\n");
-	const later = after.split("\n");
-
-	return [
-		...side("-", earlier, new Set(later)),
-		...side("+", later, new Set(earlier))
-	].join("\n");
-
-
-	function side(mark: string, lines: readonly string[], others: ReadonlySet<string>): readonly string[] {
-
-		const own = lines.filter(line => !others.has(line));
-
-		return [
-			...own.slice(0, Lines).map(line => `${mark} ${line.slice(0, Width)}`),
-			...(own.length > Lines ? [`${mark} … ${own.length-Lines} more`] : [])
-		];
-
-	}
-
-}
-
-
-function days(from: string, to: string): number {
-	return Math.round((Date.parse(to)-Date.parse(from))/(24*60*60*1000));
-}

@@ -16,17 +16,13 @@
 
 import { type AnyNode, cloneNode, type Element, isTag } from "domhandler";
 import { findAll, removeElement } from "domutils";
+import { base } from "./base.js";
 
 
 /**
  * Image addresses of sites that state a version drawn anew for each page view as their `v` query parameter.
  */
 const CacheBusted = /^https:\/\/www\.umu\.se\//;
-
-/**
- * Image addresses of hosts that sign each address anew, stating the signature and its expiry as query parameters.
- */
-const Signed = /^https:\/\/[^/]+\.fbcdn\.net\//;
 
 /**
  * The site whose pages embed news feeds and state the departments of a group under either of two addresses.
@@ -49,6 +45,8 @@ const EnglishNews = /^https:\/\/www\.umu\.se\/en\/news\//;
 const News = /^https:\/\/www\.umu\.se\/(en\/)?(nyheter|news)\//;
 
 
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 /**
  * Drops the cache busters known sites rotate on image addresses.
  *
@@ -56,9 +54,6 @@ const News = /^https:\/\/www\.umu\.se\/(en\/)?(nyheter|news)\//;
  * carrying a version the site draws anew for each page view would otherwise make an unchanged page look changed on
  * every run. Addresses stated relative to the page are matched against the site the page belongs to and returned
  * resolved against it. Images of other sites, and query parameters other than the version, are kept as stated.
- *
- * Images served by hosts that sign each address anew, as the Facebook content network does for the profile pictures
- * unit sites embed, lose their whole query, which states nothing but the signature and its expiry.
  *
  * @param tree The parsed page
  *
@@ -82,10 +77,8 @@ export function unbust(tree: AnyNode): AnyNode {
 
 		const src = resolved(element);
 
-		return element.name === "img" && src !== undefined && (
-			CacheBusted.test(src) && URL.parse(src)?.searchParams.has("v") === true
-			|| Signed.test(src) && URL.parse(src)?.search !== ""
-		);
+		return element.name === "img" && src !== undefined
+			&& CacheBusted.test(src) && URL.parse(src)?.searchParams.has("v") === true;
 
 	}
 
@@ -97,7 +90,7 @@ export function unbust(tree: AnyNode): AnyNode {
 
 		const url = new URL(src);
 
-		if ( Signed.test(src) ) { url.search = ""; } else { url.searchParams.delete("v"); }
+		url.searchParams.delete("v");
 
 		return url.href;
 
@@ -171,16 +164,4 @@ export function unfeed(tree: AnyNode): AnyNode {
 		return (element.attribs["class"] ?? "").split(/\s+/).includes(name);
 	}
 
-}
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * Finds the address a page states its relative addresses against.
- */
-function base(node: null | AnyNode): undefined | string {
-	return node === null ? undefined
-		: isTag(node) && node.attribs["xml:base"] !== undefined ? node.attribs["xml:base"]
-			: base(node.parent);
 }

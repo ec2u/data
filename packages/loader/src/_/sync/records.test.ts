@@ -17,8 +17,43 @@
 import { base, ec2u } from "@ec2u/data-shared";
 import { date, iri, string } from "@grafctory/blue/string";
 import { resolve } from "@grafctory/core/resource";
+import { createStore, type Delta } from "@grafctory/data-store";
+import { pipe } from "@grafctory/flow";
+import { items } from "@grafctory/flow/feeds";
+import { toArray } from "@grafctory/flow/sinks";
+import { bind, executor } from "@grafctory/gear";
+import type { Store } from "@grafctory/keep";
 import { describe, expect, it } from "vitest";
-import { address, filed, listed, Page, pages, Pages, Request } from "./index.js";
+import { address, delist, filed, listed, Page, pages, Pages, recall, Request } from "./records.js";
+
+
+const source = "https://data.ec2u.eu/pages/units/test";
+const url = "https://example.com/page";
+
+
+/**
+ * Runs `task` against a stand-in for the store holding the records `stored`, answering both the listing of the records
+ * of {@link source} and the retrieval of a single record.
+ */
+async function storing<V>(
+	stored: Readonly<Record<string, object>>,
+	task: () => Promise<V>
+): Promise<V> {
+
+	// ;(cast) a stand-in for the store, answering only the two retrievals the page records take
+
+	const store = {
+
+		lookup: async ({ entry, shape }: { entry: string, shape: () => unknown }) => (shape(), entry === pages.id
+				? { id: pages.id, resources: Object.entries(stored).map(([id, record]) => ({ id, ...record })) }
+				: { id: entry, ...stored[entry] }
+		)
+
+	} as unknown as Store;
+
+	return executor(bind(createStore, () => store))(task);
+
+}
 
 
 describe("pages", () => {
@@ -170,6 +205,90 @@ describe("Request()", () => {
 
 		expect([source.forward, asked.forward, outcome.forward])
 			.toEqual([page.source.forward, page.asked.forward, page.outcome.forward]);
+
+	});
+
+});
+
+describe("delist()", () => {
+
+	async function delisting(stored: readonly string[], scanned: readonly string[], along?: (id: string) => readonly Delta[]) {
+		return storing(Object.fromEntries(stored.map(id => [id, { source }])), () => pipe(
+			(items(scanned))
+			(delist(source, along))
+			(toArray())
+		));
+	}
+
+	it("retracts the records of the pages the scan no longer names", async () => {
+
+		expect(await delisting(["a", "b", "c"], ["a", "b"])).toEqual([["c", Page, null]]);
+
+	});
+
+	it("follows each retraction with what the page takes with it", async () => {
+
+		expect(await delisting(["a", "b", "c"], ["a", "b"], id => [[`${id}/event`, Page, null]]))
+			.toEqual([["c", Page, null], ["c/event", Page, null]]);
+
+	});
+
+	it("retracts nothing on a scan leaving in place less than half of the records", async () => {
+
+		expect(await delisting(["a", "b", "c", "d", "e"], ["a", "b"])).toEqual([]);
+
+	});
+
+	it("keeps the record of a scanned address carrying a query", async () => {
+
+		expect(await delisting(["a%3Fid=1", "b", "c"], ["a?id=1", "b"])).toEqual([["c", Page, null]]);
+
+	});
+
+});
+
+describe("recall()", () => {
+
+	it("recalls the records of the source by identifier", async () => {
+
+		const records = await storing({ [url]: { digest: "a", fetched: "2026-11-01", changes: 2 } }, () =>
+			recall({ source, force: false, known: new Set() }).records
+		);
+
+		expect(records).toEqual(new Map([
+			[url, { id: url, digest: "a", fetched: "2026-11-01", changes: 2 }]
+		]));
+
+	});
+
+	it("recalls the keys carried over, once known", async () => {
+
+		const known = Promise.resolve(new Set(["a"]));
+
+		expect(await storing({}, () => recall({ source, force: false, known }).legacy)).toEqual(new Set(["a"]));
+
+	});
+
+	it("counts the readings held as records or as carried keys, whichever is more", async () => {
+
+		const stored = { [url]: { digest: "a" }, [`${url}/2`]: { digest: "b" } };
+
+		expect(await storing(stored, () => recall({ source, force: false, known: new Set(["a", "b", "c"]) }).held)).toBe(3);
+		expect(await storing(stored, () => recall({ source, force: false, known: new Set(["a"]) }).held)).toBe(2);
+
+	});
+
+	it("recalls nothing under force", async () => {
+
+		const recalled = await storing({ [url]: { digest: "a" } }, async () => {
+
+			const { records, legacy, held } = recall({ source, force: true, known: new Set(["a"]) });
+
+			return [await records, await legacy, await held];
+
+		});
+
+		expect(recalled).toEqual([new Map(), new Set(), 0]);
 
 	});
 

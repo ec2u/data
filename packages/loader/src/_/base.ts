@@ -14,12 +14,18 @@
  * limitations under the License.
  */
 
+import { type AnyNode, isTag } from "domhandler";
+
+
 /**
- * The longest `data:` target, in characters, that the page renderings handed to the model keep as stated.
+ * Finds the address a parsed page states its relative addresses against.
  *
- * Meant as the `embedded` option of `untag()` wherever a rendering is extracted or digested: small inline assets such
- * as icons and spacers stay as they are, while larger ones are reduced to a placeholder, as their payload is unreadable
- * to the model and costs tokens on every extraction, and a picture pasted into a page, megabytes in size, would exhaust
- * the memory of the loader on its own while the page is being rendered for the model.
+ * @param node The node whose addresses are to be resolved
+ *
+ * @returns The address stated by the nearest `xml:base` in scope of `node`; `undefined` if none is
  */
-export const Embedded = 2048;
+export function base(node: null | AnyNode): undefined | string {
+	return node === null ? undefined
+		: isTag(node) && node.attribs["xml:base"] !== undefined ? node.attribs["xml:base"]
+			: base(node.parent);
+}
