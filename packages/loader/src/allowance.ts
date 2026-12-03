@@ -260,6 +260,8 @@ export function allowance({
 
 					state.refused++;
 
+					logger.info`leaving out <${name}> of <${source}>: over the allowance of the day`;
+
 				}
 
 			}
