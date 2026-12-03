@@ -25,12 +25,14 @@ import { immutable } from "@grafctory/core/values";
 import { type Feed, pipe, type Sink, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toArray, toSet } from "@grafctory/flow/sinks";
-import { distinct, filter, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
+import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
 import { allowance } from "../../allowance.js";
+import { attend, roster } from "../../pages/entries.js";
+import { delist } from "../../pages/track.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 
@@ -128,31 +130,35 @@ export type Staffed = Classified & {
  * Creates a sink keeping the units listed by a university in line with the listing, one unit at a time.
  *
  * Every unit is stated as it is drawn, each in a store operation of its own, so a run cut short keeps what it has
- * stated and the next one carries on from there. A draft whose digest matches the one recorded with the unit the store
- * already holds is dropped before it is completed, so an unchanged sheet costs a retrieval and a comparison per row.
+ * stated and the next one carries on from there. Each draft is judged against a record of its own, kept apart from the
+ * unit as {@link roster} describes, and a draft reading as its record states is not completed again: an unchanged
+ * sheet costs a comparison per row. The first run keeping records takes over the digests stored with the units, so it
+ * completes none of the rows an earlier run had already stated, as long as they still read the same.
  *
  * The remaining drafts are admitted to completion through the day's {@link allowance} of the source, then translated,
  * classified and stated along with their heads, as {@link complete} describes. Drafts past the allowance are left as
  * they stand for a later day: the run states everything else and then fails, so it is reported like any other failed
- * run. Under `force` the stored digests are ignored, so the source counts as not held yet: every draft is completed
- * and stated afresh, without limit and with no account kept of what is extracted.
+ * run. Every attempt is recorded, whatever its outcome, and a draft dropped on the way is named in the log. It then
+ * waits before it is tried again, so a draft the model keeps failing on does not cost a model call on every run.
  *
- * The units the store holds for the university and the feed never named are retracted once it has been drawn whole,
- * so nothing is retired on the strength of a partial reading. A feed listing fewer than three quarters of the stored
- * units retracts nothing and fails, so a truncated or unreachable sheet costs a run rather than the listing, while
- * the units the run already stated are kept as they were written, since each was committed on its own.
+ * Under `force` the records are ignored, so the source counts as not held yet: every draft is completed and stated
+ * afresh, without limit and with no account kept of what is extracted, while every attempt is still recorded.
+ *
+ * The units the store holds for the university and the feed never named are retracted along with their records once the
+ * feed has been drawn whole, so nothing is retired on the strength of a partial reading. A feed listing fewer than
+ * three quarters of the stored units retracts nothing and logs a warning, and the rest of the run goes through all the
+ * same: a truncated or unreachable sheet costs neither the units nor the run.
  *
  * @param university The university the units are attributed to
  *
  * @param options The options governing how drafts are stated
- * @param options.force Whether every draft is stated afresh, ignoring the digests of stored units and the extraction
- * allowance of the source; defaults to `false`
- * @param options.pipeline The name of the pipe running the sink, labelling its model calls so their cost is charged to it
+ * @param options.force Whether every draft is stated afresh, ignoring its record and the extraction allowance of the
+ * source; defaults to `false`
+ * @param options.pipeline The name of the pipe running the sink, labelling its model calls to charge their cost to it
  *
  * @returns A sink drawing a feed of unit drafts and resolving to a tally of what it did
  *
- * @throws {@link !RangeError RangeError} While the feed is consumed, if the run would leave in place less than three
- * quarters of the stored units, or if the store rejects a unit as invalid, with the units already stated kept
+ * @throws {@link !RangeError RangeError} If the store rejects a unit as invalid, with the units already stated kept
  *
  * @throws {@link !RangeError RangeError} After stating everything else, if the extraction allowance of the source
  * refused any draft, leaving it for a later day
@@ -171,9 +177,13 @@ export function sync(university: Partner, {
 
 	return async drafts => {
 
-		const digests = Promise.resolve(force ? new Set<string>() : stated(university));
+		const entries = roster({
+			pipeline,
+			force,
+			known: force ? new Set<string>() : stated(university) // units completed before records were kept
+		});
 
-		const quota = allowance({ source: pipeline, stored: digests.then(digests => digests.size) });
+		const quota = allowance({ source: pipeline, stored: entries.held });
 
 		const tally = await pipe(
 			(items(drafts))
@@ -181,19 +191,28 @@ export function sync(university: Partner, {
 				drafts => pipe(
 					(items(drafts))
 					(map((draft): Entry => ({ hash: digest(draft), draft })))
-					(filter(async ({ hash }) => !(await digests).has(hash)))
-					(quota.admit(({ hash, draft }) => ({ entry: draft.id, current: hash })))
-					(complete(university, pipeline))
+					(attend(entries, quota, {
+						concurrency: analysis,
+						name: ({ id }) => id,
+						id: ({ id }) => getUnitId(university.id, id),
+						complete: complete(university, pipeline)
+					}))
 				),
 				drafts => pipe(
 					(items(drafts))
 					(map(({ id }) => id))
 					(retract(university))
+				),
+				drafts => pipe(
+					(items(drafts))
+					(map(({ id }) => entries.filing(id)))
+					(delist(entries.source))
 				)
 			))
 			(settle())
 		);
 
+		entries.close();
 		quota.close(); // what the run was admitted to state is committed: a refused entry now fails it
 
 		return tally;
@@ -232,8 +251,8 @@ export function stated(university: Partner): Promise<ReadonlySet<string>> {
  * Completes each entry into the deltas stating its unit and heads, recording the entry digest with the unit. Completing
  * a draft translates its name and description to English where the source states them only in the local language, and
  * tags the unit with its type from the EC2U organisation taxonomy and with up to three research subjects from
- * EuroSciVoc. A draft the model fails on is dropped and records no digest, so it is completed again on the next run,
- * while the unit the store holds for it, if any, is left in place exactly as the last successful run stated it.
+ * EuroSciVoc. A draft the model fails on is dropped, leaving the unit the store holds for it, if any, exactly as the
+ * last successful run stated it. {@link sync} records the failure, so the draft is not completed again at once.
  *
  * The heads a unit names are stated alongside it, so the names they are shown with are held wherever the unit is; they
  * are never retracted along with it, as other resources, such as the documents of the same university, may name the
@@ -388,14 +407,11 @@ export function complete(university: Partner, pipeline: string): Task<Entry, Del
  *
  * Watches the keys a scan names and, once it has been drawn whole, retracts the units the store holds for the
  * university and the scan never named, so nothing is retired on the strength of a partial reading. A scan naming fewer
- * than three quarters of the stored units retracts nothing and fails, so a broken source costs a run, not the units.
+ * than three quarters of the stored units retracts nothing and logs a warning, while the rest of the run goes through.
  *
  * @param university The university the units are attributed to
  *
  * @returns A task converting a feed of unit keys into a feed of deltas retracting the units the feed never named
- *
- * @throws {@link !RangeError RangeError} While the feed is consumed, if the run would leave in place less than three
- * quarters of the stored units of `university`, with nothing retracted by the run
  */
 export function retract(university: Partner): Task<string, Delta> {
 

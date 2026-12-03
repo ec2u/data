@@ -53,7 +53,7 @@ const Width = 200;
 
 
 /**
- * What the record of a page states about its past readings.
+ * What the record of a page, or of an entry read from a source record, states about its past readings.
  */
 export type Stored = {
 
@@ -61,6 +61,7 @@ export type Stored = {
 	readonly fetched?: string
 	readonly crawled?: string
 	readonly changes?: number
+	readonly failures?: number
 	readonly size?: number
 	readonly outcome?: string
 
@@ -161,8 +162,8 @@ export type Tracker<P extends Read> = {
  * differently is extracted again, at once for the first two changes in a row, as pages do get edited on consecutive
  * days, and at growing intervals from the third, as a page that never reads the same twice is unstable rather than
  * edited: 1, 2, 4 … 30 days. The second change in a row is logged with the difference between the two readings. A
- * page whose extraction failed waits as many days as the failure has lasted, between 1 and 30, and one that never
- * succeeded waits 30. A request the source fails to serve leaves the key and the kept page as they were.
+ * page whose extraction yielded nothing waits 1, 2, 4 … 30 days, doubling with every failure in a row, so a passing
+ * failure clears on the next run. A request the source fails to serve leaves the key and the kept page as they were.
  *
  * A page may read differently only because the way pages are read changed. In that case the kept page, read again
  * with `clean`, yields the new key: the record takes the new key, its count of changes starts again from zero, and
@@ -217,34 +218,11 @@ export function tracker<P extends Read>({
 
 	const store = service(createStore);
 
-	const records: Promise<ReadonlyMap<string, Stored>> = Promise.resolve(force ? new Map() : pipe(
-		(lookup({
+	const { records, legacy, held } = recall({ source, force, known });
 
-			virtual: true, // page records are listed by no stored directory
-
-			entry: pages.id,
-			shape: Pages,
-
-			model: {
-				resources: {
-					id: {},
-					digest: {},
-					fetched: {},
-					crawled: {},
-					changes: {},
-					size: {},
-					outcome: {},
-					"?source": [source] // !!! DSL
-				}
-			}
-
-		}))
-		(toMap(page => page.id))
-	));
-
-	const legacy = Promise.resolve(force ? new Set<string>() : known);
-
-	const admitted = new Map<string, { readonly key: string, readonly changes: number, readonly crawled?: string }>();
+	const admitted = new Map<string, {
+		readonly key: string, readonly changes: number, readonly failures: number, readonly crawled?: string
+	}>();
 
 	const counts = { // mutated as pages go by, to account for the run when it closes
 		read: 0, unchanged: 0, carried: 0, rekeyed: 0, waiting: 0, changed: 0, failed: 0, extracted: 0, dropped: 0
@@ -253,7 +231,7 @@ export function tracker<P extends Read>({
 
 	return {
 
-		held: Promise.all([records, legacy]).then(([records, legacy]) => Math.max(records.size, legacy.size)),
+		held,
 
 		async judge(page, id = page.url) {
 			return isRead(page) ? reading(page, id) : { deltas: [failed(page, id)] };
@@ -263,7 +241,7 @@ export function tracker<P extends Read>({
 
 		attempted(page, succeeded, id = page.url) {
 
-			const { key: current, changes, crawled } = admitted.get(id) ?? { key: key(page), changes: 0 };
+			const { key: current, changes, failures, crawled } = admitted.get(id) ?? { key: key(page), changes: 0, failures: 0 };
 
 			if ( succeeded ) {
 
@@ -277,9 +255,12 @@ export function tracker<P extends Read>({
 
 			}
 
-			// a page yielding nothing keeps the day of its last success, so it waits before it is extracted again
+			// a page yielding nothing keeps the day of its last success and counts the failure, so it waits before it is
+			// extracted again
 
-			return record(id, page, current, { changes, fetched: today, crawled: succeeded ? today : crawled });
+			return record(id, page, current, {
+				changes, fetched: today, crawled: succeeded ? today : crawled, failures: succeeded ? 0 : failures+1
+			});
 
 		},
 
@@ -330,13 +311,16 @@ export function tracker<P extends Read>({
 
 		} else {
 
-			const changes = verdict === "changed" ? (stored?.changes ?? 0)+1 : verdict === "retry" ? stored?.changes ?? 0 : 0;
+			const changes = streak(verdict, stored);
 
 			if ( verdict === "changed" ) { counts.changed++; }
 
 			if ( verdict === "changed" && changes === 2 ) { await report(id, page); }
 
-			admitted.set(id, { key: current, changes, ...(stored?.crawled === undefined ? {} : { crawled: stored.crawled }) });
+			admitted.set(id, {
+				key: current, changes, failures: stored?.failures ?? 0,
+				...(stored?.crawled === undefined ? {} : { crawled: stored.crawled })
+			});
 
 			return { deltas: [], page };
 
@@ -357,7 +341,7 @@ export function tracker<P extends Read>({
 
 	}
 
-	function record(id: string, page: P, key: string, { changes, fetched, crawled }: Stored): Delta {
+	function record(id: string, page: P, key: string, { changes, failures, fetched, crawled }: Stored): Delta {
 
 		const content = pack(page.snapshot.body);
 
@@ -372,6 +356,7 @@ export function tracker<P extends Read>({
 			...(crawled === undefined ? {} : { crawled }),
 
 			changes: changes ?? 0,
+			...(failures === undefined || failures === 0 ? {} : { failures }),
 
 			content,
 			size: content.length,
@@ -443,18 +428,18 @@ export function tracker<P extends Read>({
 }
 
 /**
- * Creates a task retiring the records of the pages a source no longer lists.
+ * Creates a task retiring the records of the pages or entries a source no longer lists.
  *
- * Watches the whole scan go by and, once it is over, retracts the records the store holds for the source whose pages
- * the scan never named. A scan naming fewer than half as many pages as there are records retracts nothing and logs a
+ * Watches the whole scan go by and, once it is over, retracts the records the store holds for the source that the
+ * scan never named. A scan naming fewer than half as many records as the store holds retracts nothing and logs a
  * warning. The rest of the run still goes through, so a broken index costs neither the records nor the run.
  *
- * @param source The identifier of the source listing the pages
+ * @param source The identifier of the source the records are filed under
  * @param along The deltas retracting what a page no longer listed takes with it, given the identifier of its record;
  * defaults to none
  *
- * @returns A task converting the feed of the record identifiers of the pages scanned into a feed of deltas retracting
- * stale records, each followed by the deltas `along` states for it
+ * @returns A task converting the feed of the record identifiers scanned into a feed of deltas retracting stale
+ * records, each followed by the deltas `along` states for it
  */
 export function delist(source: string, along: (id: string) => readonly Delta[] = () => []): Task<string, Delta> {
 
@@ -485,6 +470,75 @@ export function delist(source: string, along: (id: string) => readonly Delta[] =
 }
 
 /**
+ * Recalls what the store holds about the readings of a source.
+ *
+ * @param options The options governing what is recalled
+ * @param options.source The identifier of the source the records are filed under
+ * @param options.force Whether past readings are ignored, recalling nothing
+ * @param options.known The keys recorded with what was extracted before records were kept
+ *
+ * @returns The records of the source keyed by identifier, the `known` keys, and the number of readings the store
+ * holds, whether as records or as known keys, whichever is more; all empty under `force`
+ *
+ * @throws {@link !Error Error} If no execution is running and `force` is not set, as the records are looked up at once
+ */
+export function recall({
+
+	source,
+	force,
+	known
+
+}: {
+
+	readonly source: string
+	readonly force: boolean
+	readonly known: ReadonlySet<string> | Promise<ReadonlySet<string>>
+
+}): Readonly<{
+
+	records: Promise<ReadonlyMap<string, Stored>>
+	legacy: Promise<ReadonlySet<string>>
+	held: Promise<number>
+
+}> {
+
+	const records: Promise<ReadonlyMap<string, Stored>> = Promise.resolve(force ? new Map() : pipe(
+		(lookup({
+
+			virtual: true, // records are listed by no stored directory
+
+			entry: pages.id,
+			shape: Pages,
+
+			model: {
+				resources: {
+					id: {},
+					digest: {},
+					fetched: {},
+					crawled: {},
+					changes: {},
+					failures: {},
+					size: {},
+					outcome: {},
+					"?source": [source] // !!! DSL
+				}
+			}
+
+		}))
+		(toMap(record => record.id))
+	));
+
+	const legacy = Promise.resolve(force ? new Set<string>() : known);
+
+	return {
+		records,
+		legacy,
+		held: Promise.all([records, legacy]).then(([records, legacy]) => Math.max(records.size, legacy.size))
+	};
+
+}
+
+/**
  * Judges a reading of a page against its record.
  *
  * @param stored What the record of the page states, if it has one
@@ -501,9 +555,7 @@ export function assess(stored: Optional<Stored>, key: string, today: string): Ve
 
 	} else if ( stored.fetched !== undefined && stored.fetched !== stored.crawled ) { // the last extraction failed
 
-		const lasted = stored.crawled === undefined ? Limit : days(stored.crawled, stored.fetched);
-
-		return days(stored.fetched, today) < Math.min(Math.max(lasted, 1), Limit) ? "waiting"
+		return days(stored.fetched, today) < pause(stored.failures ?? 1) ? "waiting"
 			: stored.digest === key ? "retry"
 				: "changed";
 
@@ -521,6 +573,19 @@ export function assess(stored: Optional<Stored>, key: string, today: string): Ve
 }
 
 /**
+ * Counts the extractions in a row finding a page changed, once a reading is admitted to extraction.
+ *
+ * @param verdict What the reading calls for
+ * @param stored What the record of the page states, if it has one
+ *
+ * @returns One more than the count recorded for a changed page, the count recorded for a page tried again, and zero
+ * otherwise
+ */
+export function streak(verdict: Verdict, stored: Optional<Stored>): number {
+	return verdict === "changed" ? (stored?.changes ?? 0)+1 : verdict === "retry" ? stored?.changes ?? 0 : 0;
+}
+
+/**
  * Computes the days a page waits before it is extracted again on a change.
  *
  * @param changes The number of extractions in a row finding the page changed, the one being decided included
@@ -529,6 +594,18 @@ export function assess(stored: Optional<Stored>, key: string, today: string): Ve
  */
 export function delay(changes: number): number {
 	return changes <= 2 ? 0 : Math.min(2**(changes-3), Limit);
+}
+
+/**
+ * Computes the days a page waits before it is extracted again after an extraction that yielded nothing.
+ *
+ * @param failures The number of extractions in a row that yielded nothing
+ *
+ * @returns 1, 2, 4 … up to 30 days, so a passing failure clears on the next run and a lasting one is tried ever
+ * more rarely
+ */
+export function pause(failures: number): number {
+	return Math.min(2**(Math.max(failures, 1)-1), Limit);
 }
 
 /**

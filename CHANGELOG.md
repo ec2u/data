@@ -97,6 +97,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 	changing on every read is reported with what changed and waits between 1 and 30 days from its third change in a row,
 	a change in how pages are cleaned re-keys stored pages without extracting them again, failed requests are recorded,
 	and each run logs how many pages it read, skipped, re-keyed, left waiting, extracted and dropped
+- The loader remembers every unit, offering and document it reads from source records as well: an entry dropped on
+	the way to the store is named in the log and no longer completed with the model again on every run
+- A page or entry that yields nothing waits 1, 2, 4 and up to 30 days, doubling with each failure in a row, before it
+	is tried again; one that never succeeded no longer waits a month after its first failure
 
 ### Removed
 

@@ -69,7 +69,8 @@ describe("Page()", () => {
 
 	it("states no dataset membership and no label", async () => {
 		expect(Object.keys(Page().members)).toEqual([
-			"id", "source", "digest", "fetched", "crawled", "changes", "content", "size", "location", "media", "asked", "outcome"
+			"id", "source", "digest", "fetched", "crawled", "changes", "failures", "content", "size", "location", "media",
+			"asked", "outcome"
 		]);
 	});
 

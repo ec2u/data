@@ -35,6 +35,7 @@ const terms = createNamespace(resolve(base, "terms#"), [
 	"fetched",
 	"crawled",
 	"changes",
+	"failures",
 	"content",
 	"size",
 	"location",
@@ -146,6 +147,13 @@ export function Page() {
 
 			name: "Page Changes",
 			description: "The number of extractions in a row that found the page changed since the one before."
+
+		}),
+
+		failures: optional(integer({ minInclusive: 0 }), {
+
+			name: "Page Failures",
+			description: "The number of extractions in a row that yielded nothing; absent if the last one succeeded."
 
 		}),
 

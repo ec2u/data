@@ -219,6 +219,11 @@ an atomic source there is nothing left to read, and the branch only converts and
 - **A failed request is recorded, and changes nothing else** — the outcome and the day it was asked are written on the
 	record, leaving key, copy and count as they were, so an outage never reads as a change.
 
+- **An entry read from a source record is remembered too** — a sink fed by rows rather than pages goes through
+	`roster()` (`loader/src/pages/entries.ts`), which keeps the same record per entry, with no copy: an entry dropped by
+	translation, classification or validation is recorded as tried, named in the log and left waiting between 1 and 30
+	days, instead of costing a model call on every run. Keys stored with entries are carried over by the first run.
+
 - **Every run accounts for its pages** — on closing, the tracker logs one line per source: read, unchanged, carried,
 	re-keyed, waiting, changed, failed, extracted and dropped. A run that cannot be explained from that line is a defect.
 

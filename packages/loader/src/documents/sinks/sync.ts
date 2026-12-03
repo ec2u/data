@@ -24,14 +24,16 @@ import { opt } from "@grafctory/core";
 import { multiple, required } from "@grafctory/core/arrays";
 import { clip } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
-import { pipe, type Sink, type Task } from "@grafctory/flow";
+import { type Feed, pipe, type Sink, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toArray, toSet } from "@grafctory/flow/sinks";
-import { distinct, filter, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
+import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
 import { type Allowance, allowance } from "../../allowance.js";
+import { attend, type Roster, roster } from "../../pages/entries.js";
+import { delist } from "../../pages/track.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 
@@ -129,21 +131,29 @@ type Attached = Classified & {
  *
  * The feed of drafts is drawn and its documents committed under a single store transaction, so a listing is never half
  * published: a failing write, a refused retraction or a parse dying part way leaves the store exactly as it was and
- * the next run simply starts over. A draft whose digest matches the one recorded with the document the store already
- * holds is dropped before it is completed, so an unchanged sheet costs a retrieval and a comparison per row.
+ * the next run simply starts over. The records of the drafts are committed in the same transaction, so a failed run
+ * keeps no record of its attempts and the next run tries the same drafts again.
+ *
+ * Each draft is judged against a record of its own, kept apart from the document as {@link roster} describes, and a
+ * draft reading as its record states is not completed again: an unchanged sheet costs a comparison per row. The first
+ * run keeping records takes over the digests stored with the documents, so it completes none of the rows an earlier run
+ * had already stated, as long as they still read the same. The records of the rows a sheet no longer lists are retired.
  *
  * The remaining drafts are admitted to completion through the day's {@link allowance} of the source. Drafts past the
  * allowance are left as they stand for a later day: the run commits everything else and then fails, so it is reported
- * like any other failed run. Under `force` the stored digests are ignored, so the source counts as not held yet: every
- * draft is completed and stated afresh, without limit and with no account kept of what is extracted.
+ * like any other failed run. Every attempt is recorded, whatever its outcome, and a draft dropped on the way is named
+ * in the log. It then waits before it is tried again, instead of costing a model call on every run.
+ *
+ * Under `force` the records are ignored, so the source counts as not held yet: every draft is completed and stated
+ * afresh, without limit and with no account kept of what is extracted, while every attempt is still recorded.
  *
  * Completing a draft translates its title and description to English where the source states them only in the local
  * language, and tags the document with its types and audience from the EC2U document and stakeholder taxonomies.
- * A draft the model fails on is dropped and records no digest, so it is completed again on the next run, while the
- * document the store holds for it, if any, is left in place. The people, publisher and license a document names are
- * stated alongside it, so the names they are shown with are held wherever the document is; they are never retracted
- * along with it, as other resources may name them as well. One whose state fails validation is logged and left out,
- * and the document is stated without linking it, so no document links a resource the store doesn't hold.
+ * A draft the model fails on is dropped, and the document the store holds for it, if any, is left in place. The people,
+ * publisher and license a document names are stated alongside it, so the names they are shown with are held wherever
+ * the document is; they are never retracted along with it, as other resources may name them as well. One whose state
+ * fails validation is logged and left out, and the document is stated without linking it, so that no document ever
+ * links a resource the store does not hold.
  *
  * Documents are stated as they are drawn. The ones the store holds for the university and the feed never named are
  * retracted once it has been drawn whole, so nothing is retired on the strength of a partial reading. A feed listing
@@ -153,9 +163,9 @@ type Attached = Classified & {
  * @param university The university the documents are attributed to
  *
  * @param options The options governing how drafts are stated
- * @param options.force Whether every draft is stated afresh, ignoring the digests of stored documents and the
- * extraction allowance of the source; defaults to `false`
- * @param options.pipeline The name of the pipe running the sink, labelling its model calls so their cost is charged to it
+ * @param options.force Whether every draft is stated afresh, ignoring its record and the extraction allowance of the
+ * source; defaults to `false`
+ * @param options.pipeline The name of the pipe running the sink, labelling its model calls to charge their cost to it
  *
  * @returns A sink drawing a feed of document drafts and resolving to a tally of what it did
  *
@@ -181,19 +191,29 @@ export function sync(university: Partner, {
 
 	return async drafts => {
 
-		const digests = Promise.resolve(force ? new Set<string>() : stated());
+		const entries = roster({
+			pipeline,
+			force,
+			known: force ? new Set<string>() : stated() // documents completed before records were kept
+		});
 
-		const quota = allowance({ source: pipeline, stored: digests.then(digests => digests.size) });
+		const quota = allowance({ source: pipeline, stored: entries.held });
 
 		const tally = await pipe(
 			(items(drafts))
 			(tee(
-				insert(digests, quota),
-				remove()
+				insert(entries, quota),
+				remove(),
+				drafts => pipe(
+					(items(drafts))
+					(map(({ id }) => entries.filing(id)))
+					(delist(entries.source))
+				)
 			))
 			(settle({ atomic: true }))
 		);
 
+		entries.close();
 		quota.close(); // what the run was admitted to state is committed: a refused document now fails it
 
 		return tally;
@@ -216,26 +236,37 @@ export function sync(university: Partner, {
 		);
 	}
 
-	function insert(digests: Promise<ReadonlySet<string>>, quota: Allowance): Task<Draft, Delta> {
+	function insert(entries: Roster, quota: Allowance): Task<Draft, Delta> {
 
 		return drafts => pipe(
 			(items(drafts))
 			(map((draft): Entry => ({ hash: digest(draft), draft })))
-			(filter(async ({ hash }) => !(await digests).has(hash)))
-			(quota.admit(({ hash, draft }) => ({ entry: draft.id, current: hash })))
-			(fork(analysis, drafts => pipe(
-				(items(drafts))
-				(translate(university, pipeline))
-				(classify(pipeline))
-			)))
-			(map(attach))
-			(tee(
-				define(),
-				people(),
-				publishers(),
-				licenses()
-			))
+			(attend(entries, quota, {
+				concurrency: analysis,
+				name: ({ id }) => id,
+				id: ({ id }) => getDocumentId(university.id, id),
+				complete: finish
+			}))
 		);
+
+
+		function finish(entries: Feed<Entry>): Feed<Delta> {
+			return pipe(
+				(items(entries))
+				(fork(analysis, drafts => pipe(
+					(items(drafts))
+					(translate(university, pipeline))
+					(classify(pipeline))
+				)))
+				(map(attach))
+				(tee(
+					define(),
+					people(),
+					publishers(),
+					licenses()
+				))
+			);
+		}
 
 
 		/**

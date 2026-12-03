@@ -42,6 +42,8 @@ import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { normalize } from "@kxta/core/temporal.js";
 import { allowance } from "../../allowance.js";
+import { attend, roster } from "../../pages/entries.js";
+import { delist } from "../../pages/track.js";
 import { classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 
@@ -165,31 +167,36 @@ export type Attached = Entry & {
  * rollover a source stating no years lists a new set of offerings, retracting the previous ones past the floor only.
  *
  * Every offering is stated as it is drawn, each in a store operation of its own, so a run cut short keeps what it has
- * stated and the next one carries on from there. A draft whose digest matches the one recorded with the offering the
- * store already holds is dropped before it is completed, so an unchanged listing costs a retrieval and a comparison
- * per entry. The remaining drafts are admitted to completion through the day's {@link allowance} of the source, then
- * completed and stated along with their provider and instructors, as {@link complete} describes.
+ * stated and the next one carries on from there. Each draft is judged against a record of its own, kept apart from the
+ * offering as {@link roster} describes, and a draft reading as its record states is not completed again: an unchanged
+ * listing costs a comparison per entry. The first run keeping records takes over the digests stored with the offerings,
+ * so it completes none of the entries an earlier run had already stated, as long as they still read the same.
  *
- * Drafts past the allowance are left as they stand for a later day: the run states everything else and then fails, so
- * it is reported like any other failed run. Under `force` the stored digests are ignored, so the source counts as not
- * held yet: every draft is completed and stated afresh, without limit and with no account kept of what is extracted.
+ * The remaining drafts are admitted to completion through the day's {@link allowance} of the source, then completed and
+ * stated along with their provider and instructors, as {@link complete} describes. Drafts past the allowance are left
+ * as they stand for a later day: the run states everything else and then fails, so it is reported like any other failed
+ * run. Every attempt is recorded, whatever its outcome, and a draft dropped on the way is named in the log. It then
+ * waits before it is tried again, so a draft the model keeps failing on does not cost a model call on every run.
  *
- * The programs and courses the store holds for the source and the feed never named are retracted once it has been drawn
- * whole, as {@link retract} describes, so nothing is retired on the strength of a partial reading. A draft that cannot
- * be named, as its key is blank or its year malformed, is logged and dropped, and counts as unlisted.
+ * Under `force` the records are ignored, so the source counts as not held yet: every draft is completed and stated
+ * afresh, without limit and with no account kept of what is extracted, while every attempt is still recorded.
+ *
+ * The programs and courses the store holds for the source and the feed never named are retracted along with their
+ * records once the feed has been drawn whole, as {@link retract} describes, so nothing is retired on the strength of a
+ * partial reading. A draft that cannot be named, as its key is blank or its year malformed, is logged and dropped, and
+ * counts as unlisted. A short listing retracts nothing, and the rest of the run goes through all the same.
  *
  * @param source The identifier of the source listing the offerings
  *
  * @param options The options governing how drafts are stated
- * @param options.force Whether every draft is stated afresh, ignoring stored digests and the extraction allowance of
- * the source; defaults to `false`
- * @param options.pipeline The name of the pipe running the sink, labelling its model calls so their cost is charged to it
+ * @param options.force Whether every draft is stated afresh, ignoring its record and the extraction allowance of the
+ * source; defaults to `false`
+ * @param options.pipeline The name of the pipe running the sink, labelling its model calls to charge their cost to it
  *
  * @returns A sink drawing a feed of offering drafts and resolving to a tally of what it did
  *
- * @throws {@link !RangeError RangeError} While the feed is consumed, if the run would leave in place less than three
- * quarters of the stored offerings, or if the store rejects an offering as invalid, with the offerings the run stated
- * before the failure kept in the store exactly as they were written, each committed on its own
+ * @throws {@link !RangeError RangeError} If the store rejects an offering as invalid, with the offerings already stated
+ * kept in the store exactly as they were written, each committed on its own
  *
  * @throws {@link !RangeError RangeError} After stating everything else, if the extraction allowance of the source
  * refused any draft, leaving it for a later day
@@ -210,9 +217,13 @@ export function sync(source: Reference, {
 
 	return async drafts => {
 
-		const digests = Promise.resolve(force ? new Set<string>() : stated(source));
+		const entries = roster({
+			pipeline,
+			force,
+			known: force ? new Set<string>() : stated(source) // offerings completed before records were kept
+		});
 
-		const quota = allowance({ source: pipeline, stored: digests.then(digests => digests.size) });
+		const quota = allowance({ source: pipeline, stored: entries.held });
 
 		const tally = await pipe(
 			(items(drafts))
@@ -222,25 +233,40 @@ export function sync(source: Reference, {
 					(items(drafts))
 					(filter(identified))
 					(map((draft): Entry => ({ hash: digest(draft), draft })))
-					(filter(async ({ hash }) => !(await digests).has(hash)))
-					(quota.admit(({ hash, draft }) => ({ entry: identify(draft) ?? draft.key, current: hash })))
-					(complete(source, pipeline))
+					(attend(entries, quota, {
+						concurrency: analysis,
+						name,
+						id: name,
+						complete: complete(source, pipeline)
+					}))
 				),
 				drafts => pipe(
 					(items(drafts))
 					(flat(map(draft => named(source, draft))))
 					(retract(source))
+				),
+				drafts => pipe(
+					(items(drafts))
+					(map(identify))
+					(trim())
+					(map(id => entries.filing(id)))
+					(delist(entries.source))
 				)
 			))
 			(settle())
 		);
 
+		entries.close();
 		quota.close(); // what the run was admitted to state is committed: a refused entry now fails it
 
 		return tally;
 
 	};
 
+
+	function name(draft: Draft): string {
+		return identify(draft) ?? draft.key;
+	}
 
 	function identified(draft: Draft): boolean {
 
@@ -311,8 +337,8 @@ export async function stated(source: Reference): Promise<ReadonlySet<string>> {
  * Completes each entry into the deltas stating its program or course, provider and instructors, recording the entry
  * digest with the offering. Completing a draft translates its texts to English where the source states them only in
  * the local language, and tags the offering with an ISCED 2011 educational level and an ISCED-F 2013 field where the
- * source states none. A draft the model fails on is dropped and records no digest, so it is completed again on the
- * next run, while the offering the store holds for it, if any, is left in place as the last successful run stated it.
+ * source states none. A draft the model fails on is dropped, leaving the offering the store holds for it, if any, as
+ * the last successful run stated it. {@link sync} records the failure, so the draft is not completed again at once.
  *
  * The provider and instructors an offering names are stated alongside it as resources owned by the source, so the names
  * they are shown with are held wherever the offering is, and they are retracted once the source no longer names them,
@@ -420,15 +446,12 @@ export function complete(source: Reference, pipeline: string): Task<Entry, Delta
  *
  * Watches the identifiers a scan names and, once it has been drawn whole, retracts the programs, courses, providers and
  * instructors the store holds for the source and the scan never named, so nothing is retired on the strength of a
- * partial reading. A scan naming fewer than three quarters of them retracts nothing and fails, so that a broken source
- * costs a single run rather than its whole catalogue, providers and instructors included.
+ * partial reading. A scan naming fewer than three quarters of them retracts nothing and logs a warning, and the rest of
+ * the run goes through all the same: a broken source costs neither its catalogue nor the run.
  *
  * @param source The identifier of the source listing the offerings
  *
  * @returns A task converting a feed of identifiers, as {@link named} lists them, into retracting deltas for the rest
- *
- * @throws {@link !RangeError RangeError} While the feed is consumed, if the run would leave in place less than three
- * quarters of the resources owned by `source`, with nothing retracted by the run
  */
 export function retract(source: Reference): Task<Reference, Delta> {
 

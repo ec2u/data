@@ -25,7 +25,18 @@ import { describe, expect, it } from "vitest";
 import { Page, pages, Request } from "./index.js";
 import { main, type Read, restore } from "./read.js";
 import { pack, type Snapshot } from "./snapshot.js";
-import { assess, delay, delist, difference, type Stored, tracker } from "./track.js";
+import {
+	assess,
+	delay,
+	delist,
+	difference,
+	pause,
+	recall,
+	type Stored,
+	streak,
+	tracker,
+	type Verdict
+} from "./track.js";
 
 
 const today = "2026-11-24";
@@ -482,8 +493,47 @@ describe("tracker()", () => {
 
 			});
 
-			expect(state(attempt)).toMatchObject({ digest: read.document, fetched: today, changes: 0 });
+			expect(state(attempt)).toMatchObject({ digest: read.document, fetched: today, changes: 0, failures: 1 });
 			expect(state(attempt)).not.toHaveProperty("crawled");
+
+		});
+
+		it("counts one more failure in a row when the extraction yields nothing again", async () => {
+
+			const read = await page("same");
+			const stored = { digest: read.document, fetched: "2026-11-20", crawled: "2026-11-01", failures: 2, size: 1 };
+
+			const attempt = await tracking(recorded("same", stored), async () => {
+
+				const pages = track();
+
+				await pages.judge(read);
+
+				return pages.attempted(read, false);
+
+			});
+
+			expect(state(attempt)).toMatchObject({ fetched: today, crawled: "2026-11-01", failures: 3 });
+
+		});
+
+		it("clears the count of failures when the extraction succeeds", async () => {
+
+			const read = await page("same");
+			const stored = { digest: read.document, fetched: "2026-11-20", crawled: "2026-11-01", failures: 2, size: 1 };
+
+			const attempt = await tracking(recorded("same", stored), async () => {
+
+				const pages = track();
+
+				await pages.judge(read);
+
+				return pages.attempted(read, true);
+
+			});
+
+			expect(state(attempt)).toMatchObject({ fetched: today, crawled: today });
+			expect(state(attempt)).not.toHaveProperty("failures");
 
 		});
 
@@ -616,12 +666,23 @@ describe("tracker()", () => {
 			return recorded("v0", { digest: (await page("v0")).document, fetched: "2026-11-01", crawled: "2026-11-01", size: 1 });
 		}
 
-		it("leaves a page whose entry was dropped alone on the next run", async () => {
+		it("leaves a page whose entry was dropped alone the same day and extracts it again from the next", async () => {
 
 			expect(await runs(undefined,
 				["2026-11-02", "dropped"],
-				["2026-11-03", "dropped"]
-			)).toEqual(["2026-11-02"]);
+				["2026-11-02", "dropped"],
+				["2026-11-03", "v1"]
+			)).toEqual(["2026-11-02", "2026-11-03"]);
+
+		});
+
+		it("extracts a page whose entry is dropped night after night at growing intervals", async () => {
+
+			expect(await runs(undefined,
+				...Array.from({ length: 29 }, (_, index): readonly [string, string] => [
+					`2026-11-${String(index+2).padStart(2, "0")}`, "dropped"
+				])
+			)).toEqual(["2026-11-02", "2026-11-03", "2026-11-05", "2026-11-09", "2026-11-17"]);
 
 		});
 
@@ -697,6 +758,53 @@ describe("delist()", () => {
 
 });
 
+describe("recall()", () => {
+
+	it("recalls the records of the source by identifier", async () => {
+
+		const records = await storing({ [url]: { digest: "a", fetched: "2026-11-01", changes: 2 } }, () =>
+			recall({ source, force: false, known: new Set() }).records
+		);
+
+		expect(records).toEqual(new Map([
+			[url, { id: url, digest: "a", fetched: "2026-11-01", changes: 2 }]
+		]));
+
+	});
+
+	it("recalls the keys carried over, once known", async () => {
+
+		const known = Promise.resolve(new Set(["a"]));
+
+		expect(await storing({}, () => recall({ source, force: false, known }).legacy)).toEqual(new Set(["a"]));
+
+	});
+
+	it("counts the readings held as records or as carried keys, whichever is more", async () => {
+
+		const stored = { [url]: { digest: "a" }, [`${url}/2`]: { digest: "b" } };
+
+		expect(await storing(stored, () => recall({ source, force: false, known: new Set(["a", "b", "c"]) }).held)).toBe(3);
+		expect(await storing(stored, () => recall({ source, force: false, known: new Set(["a"]) }).held)).toBe(2);
+
+	});
+
+	it("recalls nothing under force", async () => {
+
+		const recalled = await storing({ [url]: { digest: "a" } }, async () => {
+
+			const { records, legacy, held } = recall({ source, force: true, known: new Set(["a"]) });
+
+			return [await records, await legacy, await held];
+
+		});
+
+		expect(recalled).toEqual([new Map(), new Set(), 0]);
+
+	});
+
+});
+
 describe("assess()", () => {
 
 	describe("unknown pages", () => {
@@ -759,27 +867,45 @@ describe("assess()", () => {
 
 	describe("failing pages", () => {
 
-		it("extracts a page again the day after a failure following a recent success", async () => {
+		it("waits until the next day after a first failure", async () => {
+			expect(assess({ digest: "a", fetched: today, crawled: "2026-11-22", failures: 1 }, "a", today))
+				.toBe("waiting");
+			expect(assess({ digest: "a", fetched: "2026-11-23", crawled: "2026-11-22", failures: 1 }, "a", today))
+				.toBe("retry");
+		});
+
+		it("waits a day after a failure recorded without a count", async () => {
+			expect(assess({ digest: "a", fetched: today, crawled: "2026-11-22" }, "a", today)).toBe("waiting");
 			expect(assess({ digest: "a", fetched: "2026-11-23", crawled: "2026-11-22" }, "a", today)).toBe("retry");
 		});
 
-		it("waits as many days as the failure has lasted", async () => {
-			expect(assess({ digest: "a", fetched: "2026-11-21", crawled: "2026-11-17" }, "a", today)).toBe("waiting");
-			expect(assess({ digest: "a", fetched: "2026-11-20", crawled: "2026-11-16" }, "a", today)).toBe("retry");
+		it("waits twice as long after each further failure in a row", async () => {
+			expect(assess({ digest: "a", fetched: "2026-11-23", crawled: "2026-11-01", failures: 2 }, "a", today))
+				.toBe("waiting");
+			expect(assess({ digest: "a", fetched: "2026-11-22", crawled: "2026-11-01", failures: 2 }, "a", today))
+				.toBe("retry");
+			expect(assess({ digest: "a", fetched: "2026-11-21", crawled: "2026-11-01", failures: 3 }, "a", today))
+				.toBe("waiting");
+			expect(assess({ digest: "a", fetched: "2026-11-20", crawled: "2026-11-01", failures: 3 }, "a", today))
+				.toBe("retry");
 		});
 
 		it("waits at most 30 days", async () => {
-			expect(assess({ digest: "a", fetched: "2026-10-26", crawled: "2026-08-01" }, "a", today)).toBe("waiting");
-			expect(assess({ digest: "a", fetched: "2026-10-25", crawled: "2026-08-01" }, "a", today)).toBe("retry");
+			expect(assess({ digest: "a", fetched: "2026-10-26", crawled: "2026-08-01", failures: 9 }, "a", today))
+				.toBe("waiting");
+			expect(assess({ digest: "a", fetched: "2026-10-25", crawled: "2026-08-01", failures: 9 }, "a", today))
+				.toBe("retry");
 		});
 
-		it("waits 30 days for a page that never succeeded", async () => {
-			expect(assess({ digest: "a", fetched: "2026-10-26" }, "a", today)).toBe("waiting");
-			expect(assess({ digest: "a", fetched: "2026-10-25" }, "a", today)).toBe("retry");
+		it("waits as long for a page that never succeeded", async () => {
+			expect(assess({ digest: "a", fetched: today, failures: 1 }, "a", today)).toBe("waiting");
+			expect(assess({ digest: "a", fetched: "2026-11-23", failures: 1 }, "a", today)).toBe("retry");
 		});
 
 		it("waits whether or not the page changed", async () => {
-			expect(assess({ digest: "a", fetched: "2026-11-23" }, "b", today)).toBe("waiting");
+			expect(assess({ digest: "a", fetched: today, failures: 1 }, "b", today)).toBe("waiting");
+			expect(assess({ digest: "a", fetched: "2026-11-23", crawled: "2026-11-01", failures: 2 }, "b", today))
+				.toBe("waiting");
 		});
 
 		it("counts a change found once the wait is over", async () => {
@@ -790,10 +916,40 @@ describe("assess()", () => {
 
 });
 
+describe("streak()", () => {
+
+	it("counts one more change for a changed page", async () => {
+		expect(streak("changed", { digest: "a", changes: 2 })).toBe(3);
+		expect(streak("changed", { digest: "a" })).toBe(1);
+	});
+
+	it("keeps the count of a page tried again", async () => {
+		expect(streak("retry", { digest: "a", changes: 2 })).toBe(2);
+		expect(streak("retry", { digest: "a" })).toBe(0);
+	});
+
+	it.each<Verdict>(["new", "current", "waiting"])("counts no change for a %s page", async verdict => {
+		expect(streak(verdict, { digest: "a", changes: 2 })).toBe(0);
+	});
+
+});
+
 describe("delay()", () => {
 
 	it("grows from the third change in a row, up to 30 days", async () => {
 		expect([1, 2, 3, 4, 5, 6, 7, 8, 9].map(delay)).toEqual([0, 0, 1, 2, 4, 8, 16, 30, 30]);
+	});
+
+});
+
+describe("pause()", () => {
+
+	it("doubles from a day with every failure in a row, up to 30 days", async () => {
+		expect([1, 2, 3, 4, 5, 6, 7].map(pause)).toEqual([1, 2, 4, 8, 16, 30, 30]);
+	});
+
+	it("waits a day for a failure never counted", async () => {
+		expect(pause(0)).toBe(1);
 	});
 
 });

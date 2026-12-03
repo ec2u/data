@@ -155,7 +155,9 @@ export function crawl(source: Reference, {
 				(toArray())
 			);
 
-			return [pages.attempted(page, deltas.length > 0, filing(page.lead)), ...deltas];
+			// recorded last, so a run cut short never leaves a record claiming an offering that was not stated
+
+			return [...deltas, pages.attempted(page, deltas.length > 0, filing(page.lead))];
 
 		}
 

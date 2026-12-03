@@ -129,7 +129,9 @@ export function crawl(university: Partner, {
 				(toArray())
 			);
 
-			return [pages.attempted(page, deltas.length > 0), ...deltas];
+			// recorded last, so a run cut short never leaves a record claiming a unit that was not stated
+
+			return [...deltas, pages.attempted(page, deltas.length > 0)];
 
 		}
 
