@@ -22,12 +22,11 @@ import { date, iri, string } from "@grafctory/blue/string";
 import { createNamespace, resolve } from "@grafctory/core/resource";
 import { immutable } from "@grafctory/core/values";
 import { delta, type Delta, lookup, retire } from "@grafctory/data-store";
-import { pipe, type Task } from "@grafctory/flow";
+import { type Feed, pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toMap } from "@grafctory/flow/sinks";
 import { flat, map } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
-import { pack, type Snapshot } from "./snapshot.js";
 
 
 /**
@@ -38,7 +37,8 @@ const Survival = 0.5;
 /**
  * The terms records are stated with.
  *
- * Declared here rather than among the shared vocabularies, as nothing a record states is published.
+ * Declared here rather than among the shared vocabularies, as nothing a record states is published. The names are
+ * those of the first records kept, which were all of web pages: records already stored must keep reading.
  */
 const terms = createNamespace(resolve(base, "terms#"), [
 	"Page",
@@ -47,41 +47,33 @@ const terms = createNamespace(resolve(base, "terms#"), [
 	"fetched",
 	"crawled",
 	"changes",
-	"failures",
-	"content",
-	"size",
-	"location",
-	"media",
-	"asked",
-	"outcome"
+	"failures"
 ]);
 
 
 /**
- * The directory of the page records.
+ * The directory of the records.
  *
  * Names the records as a whole, so that they can be retrieved together. The directory itself is never stored: the
  * records are private bookkeeping of the loader, not a dataset of the hub, and nothing they hold is published.
  */
-export const pages = immutable({
+export const directory = immutable({
 
-	id: resolve(base, "/pages/")
+	id: resolve(base, "/pages/") // named after the first records kept, like the terms
 
 });
 
 
 /**
- * What the record of a page, or of an entry read from a source record, states about its past readings.
+ * What the record of an entry states about its past readings.
  */
 export type Stored = {
 
 	readonly digest?: string
-	readonly fetched?: string
-	readonly crawled?: string
+	readonly tried?: string
+	readonly succeeded?: string
 	readonly changes?: number
 	readonly failures?: number
-	readonly size?: number
-	readonly outcome?: string
 
 }
 
@@ -96,35 +88,21 @@ export function day(): string {
 }
 
 /**
- * Names the source the pages read by a pipe are filed under.
+ * Names the source the entries read by a pipe are filed under.
  *
- * Meant for pipes with no resource of their own to file their pages under, as event pipes file theirs under their
- * publisher. The name is derived from the pipe alone, so every run of it finds the records kept by earlier runs.
+ * Meant for pipes with no resource of their own to file their entries under. The name is derived from the pipe
+ * alone, so every run of it finds the records kept by earlier runs.
  *
- * @param pipeline The name of the pipe reading the pages, as a root-relative path
+ * @param pipeline The name of the pipe reading the entries, as a root-relative path
  *
- * @returns The identifier of the source of the pages of `pipeline`
+ * @returns The identifier of the source of the entries of `pipeline`
  */
 export function filed(pipeline: string): string {
-	return resolve(pages.id, pipeline.replace(/^\/+/, ""));
+	return resolve(directory.id, pipeline.replace(/^\/+/, ""));
 }
 
 /**
- * Names the record of a page after its address.
- *
- * The store takes no query and no fragment in the name of an entry, so those of the address are escaped. An address
- * with neither names its record as it stands, and a name is left as it is when named again.
- *
- * @param url The address of the page
- *
- * @returns The identifier of the record of the page at `url`
- */
-export function listed(url: string): string {
-	return url.replace(/[?#]/g, mark => encodeURIComponent(mark));
-}
-
-/**
- * Names the record of an entry read from a source record after the name its source lists it under.
+ * Names the record of an entry after the name its source lists it under.
  *
  * @param source The identifier of the source the record is filed under
  * @param name The name the source lists the entry under
@@ -135,249 +113,214 @@ export function entered(source: string, name: string): string {
 	return `${source}/${digest(name)}`;
 }
 
-/**
- * Recovers the address of a page from the name of its record.
- *
- * @param id The identifier of a record {@link listed | named after the address} of its page
- *
- * @returns The address of the page; an address that itself spells out an escaped `?` or `#` comes back with it
- * unescaped
- */
-export function address(id: string): string {
-	return id.replace(/%3F/g, "?").replace(/%23/g, "#");
-}
-
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * The shape of the {@link pages | page record directory}, holding every record whatever source listed its page.
+ * The shape of the {@link directory | record directory}, holding every record whatever source listed its entry.
  *
  * No link from the directory to its records is stored, so the records can only be read through a virtual lookup.
  */
-export function Pages() {
+export function Memories() {
 	return resource({
 
-		name: "Page Records",
-		description: "The records the loader keeps of the source pages it read."
+		name: "Records",
+		description: "The records the loader keeps of the source entries it read."
 
 	}, {
 
 		id: id(),
 
-		resources: multiple(reference(Page))
+		resources: multiple(reference(Memory))
 
 	});
 }
 
 /**
- * The record of a source page read by the loader, kept so that a page is read again only when it has to be.
+ * The record of a source entry read by the loader, kept so that an entry is completed again only when it has to be.
  *
- * A record belongs to no dataset and is no resource of the hub. It holds what the loader needs to tell a page that
- * changed from one that did not, a page edited from one that never reads the same twice, and a page that is gone from
- * one that failed to answer, along with the page as it was last received. Nothing in it is meant for publication.
+ * A record belongs to no dataset and is no resource of the hub. It holds what the loader needs to tell an entry that
+ * changed from one that did not, and an entry edited from one that never reads the same twice. Nothing in it is
+ * meant for publication.
  */
-export function Page() {
+export function Memory() {
 	return resource({
 
 		space: terms,
 		class: terms.Page,
 
-		name: "Page Record",
-		description: "The record the loader keeps of a source page it read."
+		name: "Record",
+		description: "The record the loader keeps of a source entry it read."
 
-	}, {
+	}, members());
+}
+
+/**
+ * States the properties every record carries, for the shapes of records that keep more about their entries.
+ *
+ * @returns The properties of a {@link Memory | record}, each bound to the term it is stored under
+ */
+export function members() {
+	return {
 
 		id: id(),
 
 		source: required(iri, {
 
-			name: "Page Source",
-			description: "The source listing the page among its contents."
+			forward: terms.source,
+
+			name: "Record Source",
+			description: "The source listing the entry among its contents."
 
 		}),
 
 		digest: optional(string, {
 
-			name: "Page Digest",
-			description: "A fingerprint of what was read from the page when content was last extracted from it."
+			forward: terms.digest,
+
+			name: "Record Key",
+			description: "A fingerprint of what was read from the entry when it was last completed."
 
 		}),
 
-		fetched: optional(date, {
+		tried: optional(date, {
 
-			name: "Page Fetched",
-			description: "The day content was last extracted from the page, whether the extraction succeeded or not."
+			forward: terms.fetched,
+
+			name: "Record Tried",
+			description: "The day the entry was last completed, whether the completion succeeded or not."
 
 		}),
 
-		crawled: optional(date, {
+		succeeded: optional(date, {
 
-			name: "Page Crawled",
-			description: "The day content was last extracted from the page successfully."
+			forward: terms.crawled,
+
+			name: "Record Succeeded",
+			description: "The day the entry was last completed successfully."
 
 		}),
 
 		changes: optional(integer({ minInclusive: 0 }), {
 
-			name: "Page Changes",
-			description: "The number of extractions in a row that found the page changed since the one before."
+			forward: terms.changes,
+
+			name: "Record Changes",
+			description: "The number of completions in a row that found the entry changed since the one before."
 
 		}),
 
 		failures: optional(integer({ minInclusive: 0 }), {
 
-			name: "Page Failures",
-			description: "The number of extractions in a row that yielded nothing; absent if the last one succeeded."
+			forward: terms.failures,
 
-		}),
-
-		content: optional(string, {
-
-			name: "Page Content",
-			description: "The page as it was received when content was last extracted from it, compressed and encoded."
-
-		}),
-
-		size: optional(integer({ minInclusive: 0 }), {
-
-			name: "Page Size",
-			description: "The length of the kept page content, as stored."
-
-		}),
-
-		location: optional(string, {
-
-			name: "Page Location",
-			description: "The address the kept page content was served from, which its references are resolved against."
-
-		}),
-
-		media: optional(string, {
-
-			name: "Page Media Type",
-			description: "The media type the kept page content was served with."
-
-		}),
-
-		asked: optional(date, {
-
-			name: "Page Asked",
-			description: "The day the source last failed to serve the page."
-
-		}),
-
-		outcome: optional(string, {
-
-			name: "Page Outcome",
-			description: "What the last failed request said about the page; absent once the page is served again."
+			name: "Record Failures",
+			description: "The number of completions in a row that yielded nothing; absent if the last one succeeded."
 
 		})
 
-	});
-}
-
-/**
- * The part of a {@link Page | page record} stating a request the source failed to serve.
- *
- * Stated on its own, so that recording a failed request replaces neither the fingerprint nor the content kept from the
- * last time the page was served: a failure is never a change to the page.
- */
-export function Unserved() {
-	return resource({
-
-		space: terms,
-		class: terms.Page,
-
-		name: "Page Request",
-		description: "The record the loader keeps of a request for a source page that failed."
-
-	}, {
-
-		id: id(),
-
-		source: required(iri, {
-
-			name: "Page Source",
-			description: "The source listing the page among its contents."
-
-		}),
-
-		asked: required(date, {
-
-			name: "Page Asked",
-			description: "The day the source last failed to serve the page."
-
-		}),
-
-		outcome: required(string, {
-
-			name: "Page Outcome",
-			description: "What the last failed request said about the page."
-
-		})
-
-	});
+	};
 }
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * States the record of a page, or of an entry read from a source record.
+ * States what the record of an entry holds.
  *
  * @param id The identifier of the record
  * @param source The identifier of the source the record is filed under
- * @param key The key of the page or entry as read
+ * @param key The key of the entry as read
  * @param stored What the record states about the readings so far, with no count of changes standing for zero and a
  * zero count of failures for none
- * @param snapshot The page as received, kept packed on its record; absent for an entry of a source record
  *
- * @returns The change stating the record
+ * @returns The state of the record
  */
-export function record(
-	id: string,
-	source: string,
-	key: string,
-	{ changes, failures, fetched, crawled }: Stored,
-	snapshot?: Snapshot
-): Delta {
-	return delta(id, Page, immutable({
+export function stated(id: string, source: string, key: string, { changes, failures, tried, succeeded }: Stored) {
+	return {
 
 		id,
 		source,
 
 		digest: key,
 
-		...(fetched === undefined ? {} : { fetched }),
-		...(crawled === undefined ? {} : { crawled }),
+		...(tried === undefined ? {} : { tried }),
+		...(succeeded === undefined ? {} : { succeeded }),
 
 		changes: changes ?? 0,
-		...(failures === undefined || failures === 0 ? {} : { failures }),
+		...(failures === undefined || failures === 0 ? {} : { failures })
 
-		...(snapshot === undefined ? {} : kept(snapshot))
+	};
+}
 
-	}));
+/**
+ * States the record of an entry.
+ *
+ * @param id The identifier of the record
+ * @param source The identifier of the source the record is filed under
+ * @param key The key of the entry as read
+ * @param stored What the record states about the readings so far
+ *
+ * @returns The change stating the record
+ */
+export function record(id: string, source: string, key: string, stored: Stored): Delta {
+	return delta(id, Memory, immutable(stated(id, source, key, stored)));
+}
+
+/**
+ * Lists the records the store holds for a source.
+ *
+ * @param source The identifier of the source the records are filed under
+ *
+ * @returns A feed of what each record states, along with its identifier
+ */
+export function listing(source: string): Feed<Stored & { readonly id: string }> {
+	return lookup({
+
+		virtual: true, // records are listed by no stored directory
+
+		entry: directory.id,
+		shape: Memories,
+
+		model: {
+			resources: {
+				id: {},
+				digest: {},
+				tried: {},
+				succeeded: {},
+				changes: {},
+				failures: {},
+				"?source": [source] // !!! DSL
+			}
+		}
+
+	});
 }
 
 /**
  * Recalls what the store holds about the readings of a source.
  *
+ * @typeParam S The type of what a record states
+ *
  * @param options The options governing what is recalled
  * @param options.source The identifier of the source the records are filed under
  * @param options.force Whether past readings are ignored, recalling nothing; defaults to `false`
- * @param options.known The keys recorded with what was extracted before records were kept; defaults to none
+ * @param options.known The keys recorded with what was completed before records were kept; defaults to none
+ * @param options.list The function listing the records of a source; {@link listing} for records keeping nothing
+ * more about their entries
  *
  * @returns The records of the source keyed by identifier, the `known` keys, and the number of readings the store
  * holds, whether as records or as known keys, whichever is more; all empty under `force`
  *
  * @throws {@link !Error Error} If no execution is running and `force` is not set, as the records are looked up at once
  */
-export function recall({
+export function recall<S extends Stored>({
 
 	source,
 	force = false,
-	known = new Set<string>()
+	known = new Set<string>(),
+
+	list
 
 }: {
 
@@ -385,37 +328,18 @@ export function recall({
 	readonly force?: boolean
 	readonly known?: ReadonlySet<string> | Promise<ReadonlySet<string>>
 
+	readonly list: (source: string) => Feed<S & { readonly id: string }>
+
 }): Readonly<{
 
-	records: Promise<ReadonlyMap<string, Stored>>
+	records: Promise<ReadonlyMap<string, S>>
 	legacy: Promise<ReadonlySet<string>>
 	held: Promise<number>
 
 }> {
 
-	const records: Promise<ReadonlyMap<string, Stored>> = Promise.resolve(force ? new Map() : pipe(
-		(lookup({
-
-			virtual: true, // records are listed by no stored directory
-
-			entry: pages.id,
-			shape: Pages,
-
-			model: {
-				resources: {
-					id: {},
-					digest: {},
-					fetched: {},
-					crawled: {},
-					changes: {},
-					failures: {},
-					size: {},
-					outcome: {},
-					"?source": [source] // !!! DSL
-				}
-			}
-
-		}))
+	const records: Promise<ReadonlyMap<string, S>> = Promise.resolve(force ? new Map() : pipe(
+		(list(source))
 		(toMap(record => record.id))
 	));
 
@@ -430,63 +354,45 @@ export function recall({
 }
 
 /**
- * Creates a task retiring the records of the pages or entries a source no longer lists.
+ * Creates a task retiring the records of the entries a source no longer lists.
  *
  * Watches the whole scan go by and, once it is over, retracts the records the store holds for the source that the
  * scan never named. A scan naming fewer than half as many records as the store holds retracts nothing and logs a
  * warning. The rest of the run still goes through, so a broken index costs neither the records nor the run.
  *
  * @param source The identifier of the source the records are filed under
- * @param along The deltas retracting what a page no longer listed takes with it, given the identifier of its record;
- * defaults to none
+ * @param retract The deltas retracting a stale record and what its entry takes with it, given the identifier of the
+ * record; defaults to retracting the record alone
  *
- * @returns A task converting the feed of the record identifiers scanned, or of the addresses their records are
- * {@link listed | named after}, into a feed of deltas retracting stale records, each followed by the deltas `along`
- * states for it
+ * @returns A task converting the feed of the record identifiers scanned into a feed of the deltas `retract` states
+ * for each stale record
  */
-export function delist(source: string, along: (id: string) => readonly Delta[] = () => []): Task<string, Delta> {
+export function delist(
+	source: string,
+	retract: (id: string) => readonly Delta[] = id => [delta(id, Memory, null)]
+): Task<string, Delta> {
 
-	return urls => {
+	return ids => {
 
 		const existing = pipe(
 			(lookup({
 
-				virtual: true, // page records are listed by no stored directory
+				virtual: true, // records are listed by no stored directory
 
-				entry: pages.id,
-				shape: Pages,
+				entry: directory.id,
+				shape: Memories,
 
 				model: { resources: { id: {}, "?source": [source] } } // !!! DSL
 
 			}))
-			(map(page => page.id))
+			(map(record => record.id))
 		);
 
 		return pipe(
-			(items(urls))
-			(map(listed)) // scanned addresses name their records as the tracker does
+			(items(ids))
 			(retire({ survival: Survival, existing }))
-			(flat(map(url => items([delta(url, Page, null), ...along(url)]))))
+			(flat(map(id => items(retract(id)))))
 		);
-
-	};
-
-}
-
-/**
- * Packs what a record keeps of a page as received.
- */
-function kept({ location, media, body }: Snapshot) {
-
-	const content = pack(body);
-
-	return {
-
-		content,
-		size: content.length,
-
-		location,
-		...(media === undefined ? {} : { media })
 
 	};
 

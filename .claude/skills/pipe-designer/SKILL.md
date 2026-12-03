@@ -223,7 +223,7 @@ an atomic source there is nothing left to read, and the branch only converts and
 	`remove` keeps up on the cost of a set insertion.
 
 - **A failed request is reported, and is never content, a change or an absence** — `fetch()` hands on every response,
-	so the read of an entry page routes the unsuccessful ones through `failure()` (`loader/src/_/sync/failure.ts`) and
+	so the read of an entry page routes the unsuccessful ones through `failure()` (`loader/src/_/crawl/failure.ts`) and
 	the sink is told whether the source no longer has the page (`missing`: `404`, `410`) or may still have it
 	(`unavailable`: an error, a refusal, a rate limit, no answer at all). The entry is left as it stands either way:
 	nothing here retires an entry the index still lists, and delisting rests on the scan alone.
@@ -233,10 +233,11 @@ an atomic source there is nothing left to read, and the branch only converts and
 	reader hands error pages to the reader, and through it to the model.
 
 - **Every page read is remembered, as received** — a sink reading entry pages goes through `tracker()`
-	(`loader/src/_/sync/index.ts`), which keeps one record per source page: its key, one compressed copy of the page as
-	served, before any cleaning, the count of changes in a row, and the day of the last attempt (`fetched`) and of the
-	last success (`crawled`). The skip is thus a property of the page, not of the entry drawn from it, and a page
-	already current costs one comparison and no write, however many entries the run goes on to read.
+	(`loader/src/_/crawl/index.ts`), which keeps one record per source page: its key, one compressed copy of the page as
+	served, before any cleaning, the count of changes in a row, and the day of the last attempt (`tried`, stored as
+	`fetched`) and of the last success (`succeeded`, stored as `crawled`). The skip is thus a property of the page, not
+	of the entry drawn from it, and a page already current costs one comparison and no write, however many entries the
+	run goes on to read.
 
 - **An edit is extracted, an instability waits** — one or two changes in a row are edits and are extracted at once,
 	the second logged with the difference between the kept copy and the new one; from the third the page waits 1, 2,
@@ -246,7 +247,7 @@ an atomic source there is nothing left to read, and the branch only converts and
 - **A cleaning change re-keys, it never re-extracts** — when a key moves and the kept copy, read again by the current
 	code, gives the new key, the page did not change and the code did: the key is replaced and nothing is sent to the
 	model. A page with no record whose key the store already holds for its entry gets its record the same way. Both
-	rest on the sink reading arriving pages and kept copies through one `Cleaner` (`loader/src/_/sync/read.ts`).
+	rest on the sink reading arriving pages and kept copies through one `Cleaner` (`loader/src/_/crawl/read.ts`).
 
 - **A failed request is recorded, and changes nothing else** — the outcome and the day it was asked are written on the
 	record, leaving key, copy and count as they were, so an outage never reads as a change.
@@ -260,7 +261,7 @@ an atomic source there is nothing left to read, and the branch only converts and
 	carried, re-keyed, waiting, changed, failed, extracted and dropped. A page the scan lists more than once is judged
 	once and counted as repeated from then on. A run that cannot be explained from that line is a defect.
 
-- **Page records are private state of the loader** — defined in `loader/src/_/sync`, never among the shared models: a
+- **Page records are private state of the loader** — defined in `loader/src/_/crawl`, never among the shared models: a
 	record belongs to no dataset, carries no label and is no resource of the hub, so nothing it holds is published. No
 	stored directory lists the records, so they are read through a virtual lookup narrowed on their source.
 

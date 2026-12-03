@@ -25,7 +25,7 @@ import { configureSync, resetSync } from "@grafctory/tape";
 import { describe, expect, it } from "vitest";
 import type { Allowance, Extraction } from "./allowance.js";
 import { attend, type Entry, register, roster } from "./entries.js";
-import { Page, pages } from "./records.js";
+import { directory, Memory } from "./records.js";
 import { createWitness, type Reading, type Witness } from "./witness.js";
 
 
@@ -51,7 +51,7 @@ async function storing<V>(
 	const store = {
 
 		lookup: async ({ shape }: { shape: () => unknown }) => (shape(), {
-			id: pages.id,
+			id: directory.id,
 			resources: Object.entries(stored).map(([id, record]) => ({ id, ...record }))
 		})
 
@@ -220,7 +220,7 @@ describe("register()", () => {
 
 			it("leaves the entry and its record alone", async () => {
 
-				const stored = { [filing()]: { digest: "key", fetched: "2026-11-01", crawled: "2026-11-01", changes: 0 } };
+				const stored = { [filing()]: { digest: "key", tried: "2026-11-01", succeeded: "2026-11-01", changes: 0 } };
 
 				expect(await judging(stored, "key")).toEqual({ deltas: [], due: false });
 
@@ -228,13 +228,13 @@ describe("register()", () => {
 
 			it("clears the count of changes the reading disproves, keeping the days of the record", async () => {
 
-				const stored = { [filing()]: { digest: "key", fetched: "2026-11-01", crawled: "2026-11-01", changes: 3 } };
+				const stored = { [filing()]: { digest: "key", tried: "2026-11-01", succeeded: "2026-11-01", changes: 3 } };
 
 				const judged = await judging(stored, "key");
 
 				expect(judged.due).toBe(false);
 				expect(judged.deltas.map(state)).toEqual([{
-					id: filing(), source, digest: "key", fetched: "2026-11-01", crawled: "2026-11-01", changes: 0
+					id: filing(), source, digest: "key", tried: "2026-11-01", succeeded: "2026-11-01", changes: 0
 				}]);
 
 			});
@@ -245,7 +245,7 @@ describe("register()", () => {
 
 			it("completes the entry again", async () => {
 
-				const stored = { [filing()]: { digest: "old", fetched: "2026-11-01", crawled: "2026-11-01", changes: 0 } };
+				const stored = { [filing()]: { digest: "old", tried: "2026-11-01", succeeded: "2026-11-01", changes: 0 } };
 
 				expect(await judging(stored, "new")).toEqual({ deltas: [], due: true });
 
@@ -253,7 +253,7 @@ describe("register()", () => {
 
 			it("leaves an entry changing for the third time in a row waiting", async () => {
 
-				const stored = { [filing()]: { digest: "old", fetched: today, crawled: today, changes: 2 } };
+				const stored = { [filing()]: { digest: "old", tried: today, succeeded: today, changes: 2 } };
 
 				expect(await judging(stored, "new")).toEqual({ deltas: [], due: false });
 
@@ -261,7 +261,7 @@ describe("register()", () => {
 
 			it("names an entry left waiting in the log", async () => {
 
-				const stored = { [filing()]: { digest: "old", fetched: today, crawled: today, changes: 2 } };
+				const stored = { [filing()]: { digest: "old", tried: today, succeeded: today, changes: 2 } };
 
 				const [, messages] = await logged(() => judging(stored, "new"));
 
@@ -273,7 +273,7 @@ describe("register()", () => {
 
 			it("names an entry changing for the second time in a row in the log", async () => {
 
-				const stored = { [filing()]: { digest: "old", fetched: "2026-11-23", crawled: "2026-11-23", changes: 1 } };
+				const stored = { [filing()]: { digest: "old", tried: "2026-11-23", succeeded: "2026-11-23", changes: 1 } };
 
 				const [judged, messages] = await logged(() => judging(stored, "new"));
 
@@ -290,7 +290,7 @@ describe("register()", () => {
 
 			it("leaves an entry dropped today waiting", async () => {
 
-				const stored = { [filing()]: { digest: "key", fetched: today, changes: 0, failures: 1 } };
+				const stored = { [filing()]: { digest: "key", tried: today, changes: 0, failures: 1 } };
 
 				expect(await judging(stored, "key")).toEqual({ deltas: [], due: false });
 
@@ -298,7 +298,7 @@ describe("register()", () => {
 
 			it("leaves an entry dropped twice in a row waiting two days", async () => {
 
-				const stored = { [filing()]: { digest: "key", fetched: "2026-11-23", changes: 0, failures: 2 } };
+				const stored = { [filing()]: { digest: "key", tried: "2026-11-23", changes: 0, failures: 2 } };
 
 				expect(await judging(stored, "key")).toEqual({ deltas: [], due: false });
 
@@ -306,7 +306,7 @@ describe("register()", () => {
 
 			it("completes the entry again once its wait is over", async () => {
 
-				const stored = { [filing()]: { digest: "key", fetched: "2026-11-23", crawled: "2026-11-22", changes: 0 } };
+				const stored = { [filing()]: { digest: "key", tried: "2026-11-23", succeeded: "2026-11-22", changes: 0 } };
 
 				expect(await judging(stored, "key")).toEqual({ deltas: [], due: true });
 
@@ -318,7 +318,7 @@ describe("register()", () => {
 
 			it("completes every entry afresh, whatever its record states or its key carries", async () => {
 
-				const stored = { [filing()]: { digest: "key", fetched: today, crawled: today, changes: 4 } };
+				const stored = { [filing()]: { digest: "key", tried: today, succeeded: today, changes: 4 } };
 
 				const judged = await storing(stored, () => register({
 					pipeline, today, force: true, known: new Set(["key"])
@@ -350,7 +350,7 @@ describe("register()", () => {
 			it.each([
 				["reading as recorded", { digest: "key", changes: 0 }],
 				["reading differently", { digest: "old", changes: 0 }],
-				["left waiting", { digest: "old", fetched: today, crawled: today, changes: 2 }]
+				["left waiting", { digest: "old", tried: today, succeeded: today, changes: 2 }]
 			])("tells the name, the key and the recorded key of an entry %s", async (_, record) => {
 				expect(await witnessed({ [filing()]: record }, "key")).toStrictEqual([
 					{ pipeline, id: filing(), name: entry, key: "key", recorded: record.digest }
@@ -386,9 +386,9 @@ describe("register()", () => {
 
 			const attempted = await attempting({}, "key", true);
 
-			expect(attempted.slice(0, 2)).toEqual([filing(), Page]);
+			expect(attempted.slice(0, 2)).toEqual([filing(), Memory]);
 			expect(state(attempted)).toEqual({
-				id: filing(), source, digest: "key", fetched: today, crawled: today, changes: 0
+				id: filing(), source, digest: "key", tried: today, succeeded: today, changes: 0
 			});
 
 		});
@@ -398,17 +398,17 @@ describe("register()", () => {
 			const attempted = await attempting({}, "key", false);
 
 			expect(state(attempted)).toEqual({
-				id: filing(), source, digest: "key", fetched: today, changes: 0, failures: 1
+				id: filing(), source, digest: "key", tried: today, changes: 0, failures: 1
 			});
 
 		});
 
 		it("records a dropped entry as failed today, keeping the day of its last success and counting the change", async () => {
 
-			const stored = { [filing()]: { digest: "old", fetched: "2026-11-01", crawled: "2026-11-01", changes: 0 } };
+			const stored = { [filing()]: { digest: "old", tried: "2026-11-01", succeeded: "2026-11-01", changes: 0 } };
 
 			expect(state(await attempting(stored, "new", false))).toEqual({
-				id: filing(), source, digest: "new", fetched: today, crawled: "2026-11-01", changes: 1, failures: 1
+				id: filing(), source, digest: "new", tried: today, succeeded: "2026-11-01", changes: 1, failures: 1
 			});
 
 		});
@@ -416,11 +416,11 @@ describe("register()", () => {
 		it("counts one more failure in a row for an entry dropped again", async () => {
 
 			const stored = {
-				[filing()]: { digest: "key", fetched: "2026-11-20", crawled: "2026-11-01", changes: 0, failures: 2 }
+				[filing()]: { digest: "key", tried: "2026-11-20", succeeded: "2026-11-01", changes: 0, failures: 2 }
 			};
 
 			expect(state(await attempting(stored, "key", false))).toMatchObject({
-				fetched: today, crawled: "2026-11-01", failures: 3
+				tried: today, succeeded: "2026-11-01", failures: 3
 			});
 
 		});
@@ -428,21 +428,21 @@ describe("register()", () => {
 		it("clears the count of failures of an entry completed", async () => {
 
 			const stored = {
-				[filing()]: { digest: "key", fetched: "2026-11-20", crawled: "2026-11-01", changes: 0, failures: 2 }
+				[filing()]: { digest: "key", tried: "2026-11-20", succeeded: "2026-11-01", changes: 0, failures: 2 }
 			};
 
 			const attempted = state(await attempting(stored, "key", true));
 
-			expect(attempted).toMatchObject({ fetched: today, crawled: today });
+			expect(attempted).toMatchObject({ tried: today, succeeded: today });
 			expect(attempted).not.toHaveProperty("failures");
 
 		});
 
 		it("keeps the count of changes of an entry tried again", async () => {
 
-			const stored = { [filing()]: { digest: "key", fetched: "2026-11-23", crawled: "2026-11-22", changes: 2 } };
+			const stored = { [filing()]: { digest: "key", tried: "2026-11-23", succeeded: "2026-11-22", changes: 2 } };
 
-			expect(state(await attempting(stored, "key", true))).toMatchObject({ fetched: today, crawled: today, changes: 2 });
+			expect(state(await attempting(stored, "key", true))).toMatchObject({ tried: today, succeeded: today, changes: 2 });
 
 		});
 
@@ -469,9 +469,9 @@ describe("register()", () => {
 		it("logs what became of the entries read", async () => {
 
 			const stored = {
-				[filing("unchanged")]: { digest: "key", fetched: "2026-11-01", crawled: "2026-11-01", changes: 0 },
-				[filing("waiting")]: { digest: "key", fetched: today, changes: 0, failures: 1 },
-				[filing("changed")]: { digest: "old", fetched: "2026-11-01", crawled: "2026-11-01", changes: 0 }
+				[filing("unchanged")]: { digest: "key", tried: "2026-11-01", succeeded: "2026-11-01", changes: 0 },
+				[filing("waiting")]: { digest: "key", tried: today, changes: 0, failures: 1 },
+				[filing("changed")]: { digest: "old", tried: "2026-11-01", succeeded: "2026-11-01", changes: 0 }
 			};
 
 			const [, messages] = await logged(() => storing(stored, async () => {
@@ -572,7 +572,7 @@ describe("register()", () => {
 
 		it("tries an entry once completed and then dropped night after night at growing intervals", async () => {
 
-			const completed = { digest: "v0", fetched: "2026-11-01", crawled: "2026-11-01", changes: 0 };
+			const completed = { digest: "v0", tried: "2026-11-01", succeeded: "2026-11-01", changes: 0 };
 
 			expect(await runs({ record: completed, succeeds: false }, ...nights(2, 30, "v1")))
 				.toEqual(["2026-11-02", "2026-11-03", "2026-11-05", "2026-11-09", "2026-11-17"]);
@@ -600,7 +600,7 @@ describe("attend()", () => {
 	}
 
 	function stating(draft: string): Delta {
-		return delta(resource(draft), Page, { id: resource(draft), source });
+		return delta(resource(draft), Memory, { id: resource(draft), source });
 	}
 
 	/**
@@ -666,8 +666,8 @@ describe("attend()", () => {
 	it("states only the record changes of the entries not due, completing none", async () => {
 
 		const stored = {
-			[filing("unchanged")]: { digest: "key", fetched: "2026-11-01", crawled: "2026-11-01", changes: 0 },
-			[filing("cleared")]: { digest: "key", fetched: "2026-11-01", crawled: "2026-11-01", changes: 2 }
+			[filing("unchanged")]: { digest: "key", tried: "2026-11-01", succeeded: "2026-11-01", changes: 0 },
+			[filing("cleared")]: { digest: "key", tried: "2026-11-01", succeeded: "2026-11-01", changes: 2 }
 		};
 
 		const { deltas, completed, described } = await attending(stored, ["unchanged", "cleared"]);
@@ -689,12 +689,12 @@ describe("attend()", () => {
 
 	it("records the attempt after the deltas of the resource it records", async () => {
 
-		const extra: Delta = delta(`${resource("new")}/extra`, Page, { id: `${resource("new")}/extra`, source });
+		const extra: Delta = delta(`${resource("new")}/extra`, Memory, { id: `${resource("new")}/extra`, source });
 
 		const { deltas } = await attending({}, ["new"], { states: draft => [stating(draft), extra] });
 
 		expect(deltas.map(([id]) => id)).toEqual([resource("new"), extra[0], filing("new")]);
-		expect(deltas.map(state).at(-1)).toMatchObject({ fetched: today, crawled: today });
+		expect(deltas.map(state).at(-1)).toMatchObject({ tried: today, succeeded: today });
 
 	});
 
@@ -705,7 +705,7 @@ describe("attend()", () => {
 		const [{ deltas }, messages] = await logged(() => attending({}, ["new"], { states: () => [other] }));
 
 		expect(deltas.map(([id]) => id)).toEqual([resource("other"), filing("new")]);
-		expect(deltas.map(state).at(-1)).not.toHaveProperty("crawled");
+		expect(deltas.map(state).at(-1)).not.toHaveProperty("succeeded");
 		expect(messages).toEqual([expect.stringContaining("<new>")]);
 
 	});
@@ -716,7 +716,7 @@ describe("attend()", () => {
 
 		expect(deltas.map(([id]) => id)).toEqual([filing("new")]);
 		expect(deltas.map(state)).toEqual([{
-			id: filing("new"), source, digest: "key", fetched: today, changes: 0, failures: 1
+			id: filing("new"), source, digest: "key", tried: today, changes: 0, failures: 1
 		}]);
 
 	});
@@ -741,8 +741,8 @@ describe("roster()", () => {
 
 		const store = {
 
-			lookup: async ({ entry, shape }: { entry: string, shape: () => unknown }) => (shape(), entry === pages.id
-					? { id: pages.id, resources: stored.map(id => ({ id, source })) }
+			lookup: async ({ entry, shape }: { entry: string, shape: () => unknown }) => (shape(), entry === directory.id
+					? { id: directory.id, resources: stored.map(id => ({ id, source })) }
 					: { id: entry, ...account.at(-1) }
 			),
 
@@ -772,7 +772,7 @@ describe("roster()", () => {
 					id: resource,
 					complete: feed => pipe(
 						(items(feed))
-						(map(({ draft }) => delta(resource(draft), Page, { id: resource(draft), source })))
+						(map(({ draft }) => delta(resource(draft), Memory, { id: resource(draft), source })))
 					)
 				}))
 				(toArray())
@@ -823,7 +823,7 @@ describe("roster()", () => {
 				(toArray())
 			));
 
-			expect(deltas).toEqual([[filing("unit-3"), Page, null]]);
+			expect(deltas).toEqual([[filing("unit-3"), Memory, null]]);
 
 		});
 

@@ -32,7 +32,7 @@ import { pipe } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { coalesce, map, trim } from "@grafctory/flow/tasks";
 import { denoise, focus, html, untag, unwrap } from "@grafctory/mime-xml";
-import { type Cleaner } from "../../_/sync/index.js";
+import type { Cleaner } from "../../_/crawl/index.js";
 import { Embedded } from "../../_/clean.js";
 import { unsign } from "@kxta/mime-xml/denoise.js";
 import { unbust } from "../../_/noise.js";

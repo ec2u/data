@@ -23,7 +23,7 @@ import { find } from "@grafctory/flow/sinks";
 import { map, trim, when } from "@grafctory/flow/tasks";
 import { log } from "@grafctory/tape";
 import { failure } from "./failure.js";
-import { day, entered, filed, recall, record } from "./records.js";
+import { day, entered, filed, listing, recall, record } from "../sync/records.js";
 
 
 const logger = log(import.meta.url);
@@ -107,7 +107,7 @@ export function prober({
 
 	const source = filed(`${pipeline}/probes`);
 
-	const { records } = recall({ source });
+	const { records } = recall({ source, list: listing });
 
 	// filled as questions are asked: an address is asked once a run, so everything naming it gets the same answer
 
@@ -158,7 +158,7 @@ export function prober({
 
 		} else {
 
-			return { answer, delta: record(id, source, answer, { fetched: today }) };
+			return { answer, delta: record(id, source, answer, { tried: today }) };
 
 		}
 

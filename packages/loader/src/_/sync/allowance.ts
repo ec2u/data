@@ -254,7 +254,7 @@ export function allowance({
 /**
  * The record of what a source had extracted on a day.
  *
- * Private bookkeeping of the loader, like the page records: it belongs to no dataset and is no resource of the hub.
+ * Private bookkeeping of the loader, like the records of its entries: it belongs to no dataset and is no resource of the hub.
  */
 function Spending() {
 	return resource({

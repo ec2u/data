@@ -30,8 +30,8 @@ describe("assess()", () => {
 			expect(assess(undefined, "a", today)).toBe("new");
 		});
 
-		it("extracts a page whose record states failed requests only", async () => {
-			expect(assess({ outcome: "unavailable" }, "a", today)).toBe("new");
+		it("extracts a page whose record states no key", async () => {
+			expect(assess({}, "a", today)).toBe("new");
 		});
 
 	});
@@ -39,7 +39,7 @@ describe("assess()", () => {
 	describe("current pages", () => {
 
 		it("skips a page reading as it did", async () => {
-			expect(assess({ digest: "a", fetched: "2026-11-01", crawled: "2026-11-01" }, "a", today)).toBe("current");
+			expect(assess({ digest: "a", tried: "2026-11-01", succeeded: "2026-11-01" }, "a", today)).toBe("current");
 		});
 
 		it("treats a page recorded without dates as current", async () => {
@@ -52,32 +52,32 @@ describe("assess()", () => {
 	describe("changing pages", () => {
 
 		it("extracts the first change at once", async () => {
-			expect(assess({ digest: "a", fetched: today, crawled: today }, "b", today)).toBe("changed");
+			expect(assess({ digest: "a", tried: today, succeeded: today }, "b", today)).toBe("changed");
 		});
 
 		it("extracts the second change in a row at once", async () => {
-			expect(assess({ digest: "a", fetched: today, crawled: today, changes: 1 }, "b", today)).toBe("changed");
+			expect(assess({ digest: "a", tried: today, succeeded: today, changes: 1 }, "b", today)).toBe("changed");
 		});
 
 		it("makes the third change in a row wait a day", async () => {
-			expect(assess({ digest: "a", fetched: today, crawled: today, changes: 2 }, "b", today)).toBe("waiting");
-			expect(assess({ digest: "a", fetched: "2026-11-23", crawled: "2026-11-23", changes: 2 }, "b", today))
+			expect(assess({ digest: "a", tried: today, succeeded: today, changes: 2 }, "b", today)).toBe("waiting");
+			expect(assess({ digest: "a", tried: "2026-11-23", succeeded: "2026-11-23", changes: 2 }, "b", today))
 				.toBe("changed");
 		});
 
 		it("makes later changes wait twice as long each time", async () => {
-			expect(assess({ digest: "a", fetched: "2026-11-23", crawled: "2026-11-23", changes: 3 }, "b", today))
+			expect(assess({ digest: "a", tried: "2026-11-23", succeeded: "2026-11-23", changes: 3 }, "b", today))
 				.toBe("waiting");
-			expect(assess({ digest: "a", fetched: "2026-11-22", crawled: "2026-11-22", changes: 3 }, "b", today))
+			expect(assess({ digest: "a", tried: "2026-11-22", succeeded: "2026-11-22", changes: 3 }, "b", today))
 				.toBe("changed");
-			expect(assess({ digest: "a", fetched: "2026-11-21", crawled: "2026-11-21", changes: 4 }, "b", today))
+			expect(assess({ digest: "a", tried: "2026-11-21", succeeded: "2026-11-21", changes: 4 }, "b", today))
 				.toBe("waiting");
-			expect(assess({ digest: "a", fetched: "2026-11-20", crawled: "2026-11-20", changes: 4 }, "b", today))
+			expect(assess({ digest: "a", tried: "2026-11-20", succeeded: "2026-11-20", changes: 4 }, "b", today))
 				.toBe("changed");
 		});
 
 		it("skips a page that reads the same again, however often it changed", async () => {
-			expect(assess({ digest: "a", fetched: today, crawled: today, changes: 9 }, "a", today)).toBe("current");
+			expect(assess({ digest: "a", tried: today, succeeded: today, changes: 9 }, "a", today)).toBe("current");
 		});
 
 	});
@@ -85,48 +85,48 @@ describe("assess()", () => {
 	describe("failing pages", () => {
 
 		it("waits until the next day after a first failure", async () => {
-			expect(assess({ digest: "a", fetched: today, crawled: "2026-11-22", failures: 1 }, "a", today))
+			expect(assess({ digest: "a", tried: today, succeeded: "2026-11-22", failures: 1 }, "a", today))
 				.toBe("waiting");
-			expect(assess({ digest: "a", fetched: "2026-11-23", crawled: "2026-11-22", failures: 1 }, "a", today))
+			expect(assess({ digest: "a", tried: "2026-11-23", succeeded: "2026-11-22", failures: 1 }, "a", today))
 				.toBe("retry");
 		});
 
 		it("waits a day after a failure recorded without a count", async () => {
-			expect(assess({ digest: "a", fetched: today, crawled: "2026-11-22" }, "a", today)).toBe("waiting");
-			expect(assess({ digest: "a", fetched: "2026-11-23", crawled: "2026-11-22" }, "a", today)).toBe("retry");
+			expect(assess({ digest: "a", tried: today, succeeded: "2026-11-22" }, "a", today)).toBe("waiting");
+			expect(assess({ digest: "a", tried: "2026-11-23", succeeded: "2026-11-22" }, "a", today)).toBe("retry");
 		});
 
 		it("waits twice as long after each further failure in a row", async () => {
-			expect(assess({ digest: "a", fetched: "2026-11-23", crawled: "2026-11-01", failures: 2 }, "a", today))
+			expect(assess({ digest: "a", tried: "2026-11-23", succeeded: "2026-11-01", failures: 2 }, "a", today))
 				.toBe("waiting");
-			expect(assess({ digest: "a", fetched: "2026-11-22", crawled: "2026-11-01", failures: 2 }, "a", today))
+			expect(assess({ digest: "a", tried: "2026-11-22", succeeded: "2026-11-01", failures: 2 }, "a", today))
 				.toBe("retry");
-			expect(assess({ digest: "a", fetched: "2026-11-21", crawled: "2026-11-01", failures: 3 }, "a", today))
+			expect(assess({ digest: "a", tried: "2026-11-21", succeeded: "2026-11-01", failures: 3 }, "a", today))
 				.toBe("waiting");
-			expect(assess({ digest: "a", fetched: "2026-11-20", crawled: "2026-11-01", failures: 3 }, "a", today))
+			expect(assess({ digest: "a", tried: "2026-11-20", succeeded: "2026-11-01", failures: 3 }, "a", today))
 				.toBe("retry");
 		});
 
 		it("waits at most 30 days", async () => {
-			expect(assess({ digest: "a", fetched: "2026-10-26", crawled: "2026-08-01", failures: 9 }, "a", today))
+			expect(assess({ digest: "a", tried: "2026-10-26", succeeded: "2026-08-01", failures: 9 }, "a", today))
 				.toBe("waiting");
-			expect(assess({ digest: "a", fetched: "2026-10-25", crawled: "2026-08-01", failures: 9 }, "a", today))
+			expect(assess({ digest: "a", tried: "2026-10-25", succeeded: "2026-08-01", failures: 9 }, "a", today))
 				.toBe("retry");
 		});
 
 		it("waits as long for a page that never succeeded", async () => {
-			expect(assess({ digest: "a", fetched: today, failures: 1 }, "a", today)).toBe("waiting");
-			expect(assess({ digest: "a", fetched: "2026-11-23", failures: 1 }, "a", today)).toBe("retry");
+			expect(assess({ digest: "a", tried: today, failures: 1 }, "a", today)).toBe("waiting");
+			expect(assess({ digest: "a", tried: "2026-11-23", failures: 1 }, "a", today)).toBe("retry");
 		});
 
 		it("waits whether or not the page changed", async () => {
-			expect(assess({ digest: "a", fetched: today, failures: 1 }, "b", today)).toBe("waiting");
-			expect(assess({ digest: "a", fetched: "2026-11-23", crawled: "2026-11-01", failures: 2 }, "b", today))
+			expect(assess({ digest: "a", tried: today, failures: 1 }, "b", today)).toBe("waiting");
+			expect(assess({ digest: "a", tried: "2026-11-23", succeeded: "2026-11-01", failures: 2 }, "b", today))
 				.toBe("waiting");
 		});
 
 		it("counts a change found once the wait is over", async () => {
-			expect(assess({ digest: "a", fetched: "2026-11-23", crawled: "2026-11-22" }, "b", today)).toBe("changed");
+			expect(assess({ digest: "a", tried: "2026-11-23", succeeded: "2026-11-22" }, "b", today)).toBe("changed");
 		});
 
 	});

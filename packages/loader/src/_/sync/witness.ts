@@ -18,7 +18,7 @@ import type { Optional } from "@grafctory/core";
 
 
 /**
- * What a pipe read from a page, or from an entry of a source record, on one run.
+ * What a pipe read from an entry of its source on one run.
  */
 export type Reading = {
 
@@ -48,22 +48,22 @@ export type Reading = {
 	readonly recorded?: string
 
 	/**
-	 * The document content is extracted from; absent for an entry of a source record.
+	 * The text the entry was read into; absent where the pipe keeps none.
 	 */
 	readonly document?: string
 
 	/**
-	 * Reads the page as the loader last kept it, with the code reading it now; absent for an entry of a source record.
+	 * Reads the entry as the loader last kept it, with the code reading it now; absent where no copy is kept.
 	 *
-	 * @returns A promise resolving to the key and the document of the kept page; `undefined` if no page was kept or
-	 * the kept page yields nothing once read
+	 * @returns A promise resolving to the key and the document of the kept copy; `undefined` if no copy was kept or
+	 * the kept copy yields nothing once read
 	 */
 	readonly kept?: () => Promise<Optional<Readonly<{ key: string, document: string }>>>
 
 }
 
 /**
- * An observer told about every page and entry a pipe reads, before the pipe decides what to do with it.
+ * An observer told about every entry a pipe reads, before the pipe decides what to do with it.
  */
 export type Witness = (reading: Reading) => void;
 

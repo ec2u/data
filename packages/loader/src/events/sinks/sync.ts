@@ -26,7 +26,7 @@ import { distinct, filter, flat, fork, map, mix, tee, trim, when } from "@grafct
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, settle, type Tally } from "@grafctory/data-store";
-import { type Read, read, type Tracker, tracker } from "../../_/sync/index.js";
+import { type Read, read, type Tracker, tracker } from "../../_/crawl/index.js";
 import { classify } from "../tasks/classify.js";
 import { convert } from "../tasks/convert.js";
 import { extract } from "../tasks/extract.js";

@@ -27,12 +27,8 @@ describe("public API", () => {
 			"createWitness",
 			"difference",
 			"filed",
-			"isRead",
 			"job",
-			"prober",
-			"read",
 			"roster",
-			"tracker",
 			"unlimited"
 		]);
 

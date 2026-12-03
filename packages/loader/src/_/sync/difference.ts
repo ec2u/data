@@ -30,7 +30,7 @@ const Width = 200;
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Describes how two readings of a page differ.
+ * Describes how two readings of a text differ.
  *
  * @param before The earlier reading
  * @param after The later reading

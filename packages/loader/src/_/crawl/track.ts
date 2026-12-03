@@ -17,16 +17,19 @@
 import { opt, type Optional } from "@grafctory/core";
 import { immutable } from "@grafctory/core/values";
 import { createStore, delta, type Delta } from "@grafctory/data-store";
-import type { Task } from "@grafctory/flow";
+import { pipe, type Task } from "@grafctory/flow";
+import { items } from "@grafctory/flow/feeds";
+import { map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { log } from "@grafctory/tape";
-import { allowance } from "./allowance.js";
-import { difference } from "./difference.js";
+import { allowance } from "../sync/allowance.js";
+import { difference } from "../sync/difference.js";
+import { day, delist, filed, recall } from "../sync/records.js";
+import { assess, attempted, type Standing, standing } from "../sync/verdict.js";
+import { createWitness } from "../sync/witness.js";
+import { address, listed, listing, Page, record, Unserved } from "./index.core.js";
 import { type Cleaner, type Failed, isRead, type Read, restore } from "./read.js";
-import { address, day, delist, filed, listed, Page, recall, record, Unserved } from "./records.js";
 import { unpack } from "./snapshot.js";
-import { assess, attempted, type Standing, standing } from "./verdict.js";
-import { createWitness } from "./witness.js";
 
 
 const logger = log(import.meta.url);
@@ -186,7 +189,7 @@ export function tracker<P extends Read>({
 	const store = service(createStore);
 	const witness = service(createWitness);
 
-	const { records, legacy, held } = recall({ source, force, known });
+	const { records, legacy, held } = recall({ source, force, known, list: listing });
 
 	const quota = allowance({ source: pipeline, stored: held });
 
@@ -244,7 +247,11 @@ export function tracker<P extends Read>({
 		},
 
 		delist(along = () => []) {
-			return delist(source, id => along(address(id)));
+			return ids => pipe(
+				(items(ids))
+				(map(listed)) // scanned addresses name their records as the tracker does
+				(delist(source, id => [delta(id, Page, null), ...along(address(id))]))
+			);
 		},
 
 		close() {
@@ -281,7 +288,7 @@ export function tracker<P extends Read>({
 
 			counts.waiting++;
 
-			logger.info`page <${page.url}> of <${pipeline}> left waiting: last tried on <${stored?.fetched ?? "no day"}> after <${
+			logger.info`page <${page.url}> of <${pipeline}> left waiting: last tried on <${stored?.tried ?? "no day"}> after <${
 				stored?.failures ?? 0
 			}> failures and <${stored?.changes ?? 0}> changes in a row`;
 

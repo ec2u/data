@@ -24,10 +24,11 @@ import { configureSync, resetSync } from "@grafctory/tape";
 import { describe, expect, it } from "vitest";
 import { main } from "../clean.js";
 import { type Failed, type Read, restore } from "./read.js";
-import { Page, pages, type Stored, Unserved } from "./records.js";
+import { directory } from "../sync/records.js";
+import { type Kept, Page, Unserved } from "./index.core.js";
 import { pack, type Snapshot } from "./snapshot.js";
 import { tracker } from "./track.js";
-import { createWitness, type Reading, type Witness } from "./witness.js";
+import { createWitness, type Reading, type Witness } from "../sync/witness.js";
 
 
 const today = "2026-11-24";
@@ -51,8 +52,8 @@ async function storing<V>(
 
 	const store = {
 
-		lookup: async ({ entry, shape }: { entry: string, shape: () => unknown }) => (shape(), entry === pages.id
-				? { id: pages.id, resources: Object.entries(stored).map(([id, record]) => ({ id, ...record })) }
+		lookup: async ({ entry, shape }: { entry: string, shape: () => unknown }) => (shape(), entry === directory.id
+				? { id: directory.id, resources: Object.entries(stored).map(([id, record]) => ({ id, ...record })) }
 				: { id: entry, ...stored[entry] }
 		)
 
@@ -88,7 +89,7 @@ describe("tracker()", () => {
 	/**
 	 * Creates the full record of a page kept as served with `text`, stating `stored` about its past readings.
 	 */
-	function recorded(text: string, stored: Stored): object {
+	function recorded(text: string, stored: Kept): object {
 
 		const { body, location, media } = served(text);
 
@@ -204,7 +205,7 @@ describe("tracker()", () => {
 			it("leaves a complete record alone", async () => {
 
 				const read = await page("same");
-				const stored = { digest: read.document, fetched: "2026-11-01", crawled: "2026-11-01", changes: 0, size: 1 };
+				const stored = { digest: read.document, tried: "2026-11-01", succeeded: "2026-11-01", changes: 0, size: 1 };
 
 				expect(await tracking(recorded("same", stored), () => track().judge(read))).toEqual({ deltas: [] });
 
@@ -213,13 +214,13 @@ describe("tracker()", () => {
 			it("completes a record kept before pages were", async () => {
 
 				const read = await page("same");
-				const stored = { digest: read.document, fetched: "2026-11-01", crawled: "2026-11-01" };
+				const stored = { digest: read.document, tried: "2026-11-01", succeeded: "2026-11-01" };
 
 				const judged = await tracking(stored, () => track().judge(read));
 
 				expect(judged.page).toBeUndefined();
 				expect(judged.deltas.map(state)).toMatchObject([{
-					digest: read.document, fetched: "2026-11-01", crawled: "2026-11-01", content: pack(read.snapshot.body)
+					digest: read.document, tried: "2026-11-01", succeeded: "2026-11-01", content: pack(read.snapshot.body)
 				}]);
 
 			});
@@ -244,7 +245,7 @@ describe("tracker()", () => {
 			it("hands the page over for extraction, stating nothing yet", async () => {
 
 				const read = await page("second");
-				const stored = { digest: "first", fetched: "2026-11-23", crawled: "2026-11-23", changes: 0, size: 1 };
+				const stored = { digest: "first", tried: "2026-11-23", succeeded: "2026-11-23", changes: 0, size: 1 };
 
 				expect(await tracking(recorded("first", stored), () => track().judge(read))).toEqual({ deltas: [], page: read });
 
@@ -253,7 +254,7 @@ describe("tracker()", () => {
 			it("leaves a page changing for the third time in a row alone until its wait is over", async () => {
 
 				const read = await page("fourth");
-				const stored = { digest: "third", fetched: today, crawled: today, changes: 2, size: 1 };
+				const stored = { digest: "third", tried: today, succeeded: today, changes: 2, size: 1 };
 
 				expect(await tracking(recorded("third", stored), () => track().judge(read))).toEqual({ deltas: [] });
 
@@ -262,7 +263,7 @@ describe("tracker()", () => {
 			it("takes a new key for an unchanged page read differently, resetting its count and extracting nothing", async () => {
 
 				const read = await page("same");
-				const stored = { digest: "v1 same", fetched: "2026-11-01", crawled: "2026-11-01", changes: 1, size: 1 };
+				const stored = { digest: "v1 same", tried: "2026-11-01", succeeded: "2026-11-01", changes: 1, size: 1 };
 
 				const judged = await tracking(recorded("same", stored), () => track({
 					key: ({ document }) => `v2 ${document}`
@@ -270,7 +271,7 @@ describe("tracker()", () => {
 
 				expect(judged.page).toBeUndefined();
 				expect(judged.deltas.map(state)).toMatchObject([{
-					digest: `v2 ${read.document}`, fetched: "2026-11-01", crawled: "2026-11-01", changes: 0
+					digest: `v2 ${read.document}`, tried: "2026-11-01", succeeded: "2026-11-01", changes: 0
 				}]);
 
 			});
@@ -278,7 +279,7 @@ describe("tracker()", () => {
 			it("extracts a changed page whose key rule changed as well", async () => {
 
 				const read = await page("second");
-				const stored = { digest: "v1 first", fetched: "2026-11-01", crawled: "2026-11-01", size: 1 };
+				const stored = { digest: "v1 first", tried: "2026-11-01", succeeded: "2026-11-01", size: 1 };
 
 				const judged = await tracking(recorded("first", stored), () => track({
 					key: ({ document }) => `v2 ${document}`
@@ -291,7 +292,7 @@ describe("tracker()", () => {
 			it("extracts a changed page with no kept copy to re-key it from", async () => {
 
 				const read = await page("second");
-				const stored = { digest: "first", fetched: "2026-11-01", crawled: "2026-11-01" };
+				const stored = { digest: "first", tried: "2026-11-01", succeeded: "2026-11-01" };
 
 				expect((await tracking(stored, () => track().judge(read))).page).toBe(read);
 
@@ -300,7 +301,7 @@ describe("tracker()", () => {
 			it("reports the second change in a row with the difference between the two readings", async () => {
 
 				const read = await page("second");
-				const stored = { digest: "first", fetched: "2026-11-23", crawled: "2026-11-23", changes: 1, size: 1 };
+				const stored = { digest: "first", tried: "2026-11-23", succeeded: "2026-11-23", changes: 1, size: 1 };
 
 				const [, messages] = await logged(() => tracking(recorded("first", stored), () => track().judge(read)));
 
@@ -369,7 +370,7 @@ describe("tracker()", () => {
 			it("extracts the page again once the wait is over, keeping the count of changes", async () => {
 
 				const read = await page("same");
-				const stored = { digest: read.document, fetched: "2026-11-23", crawled: "2026-11-22", changes: 2, size: 1 };
+				const stored = { digest: read.document, tried: "2026-11-23", succeeded: "2026-11-22", changes: 2, size: 1 };
 
 				const attempt = await tracking(recorded("same", stored), async () => {
 
@@ -382,7 +383,7 @@ describe("tracker()", () => {
 
 				});
 
-				expect(state(attempt)).toMatchObject({ changes: 2, fetched: today, crawled: today });
+				expect(state(attempt)).toMatchObject({ changes: 2, tried: today, succeeded: today });
 
 			});
 
@@ -470,7 +471,7 @@ describe("tracker()", () => {
 			it("extracts every page afresh, whatever its record states", async () => {
 
 				const read = await page("same");
-				const stored = { digest: read.document, fetched: today, crawled: today, changes: 4, size: 1 };
+				const stored = { digest: read.document, tried: today, succeeded: today, changes: 4, size: 1 };
 
 				const judged = await tracking(recorded("same", stored), () => track({
 					force: true, known: new Set([read.document])
@@ -515,7 +516,7 @@ describe("tracker()", () => {
 			it.each([
 				["reading as recorded", "same", { size: 1 }],
 				["reading differently", "before", { changes: 0, size: 1 }],
-				["left waiting", "before", { fetched: today, crawled: today, changes: 2, size: 1 }]
+				["left waiting", "before", { tried: today, succeeded: today, changes: 2, size: 1 }]
 			])("tells about a page %s", async (_, text, stored) => {
 
 				const read = await page("same");
@@ -597,8 +598,8 @@ describe("tracker()", () => {
 				id: url,
 				source,
 				digest: read.document,
-				fetched: today,
-				crawled: today,
+				tried: today,
+				succeeded: today,
 				changes: 0,
 				content: pack(read.snapshot.body),
 				size: pack(read.snapshot.body).length,
@@ -622,15 +623,15 @@ describe("tracker()", () => {
 
 			});
 
-			expect(state(attempt)).toMatchObject({ digest: read.document, fetched: today, changes: 0, failures: 1 });
-			expect(state(attempt)).not.toHaveProperty("crawled");
+			expect(state(attempt)).toMatchObject({ digest: read.document, tried: today, changes: 0, failures: 1 });
+			expect(state(attempt)).not.toHaveProperty("succeeded");
 
 		});
 
 		it("counts one more failure in a row when the extraction yields nothing again", async () => {
 
 			const read = await page("same");
-			const stored = { digest: read.document, fetched: "2026-11-20", crawled: "2026-11-01", failures: 2, size: 1 };
+			const stored = { digest: read.document, tried: "2026-11-20", succeeded: "2026-11-01", failures: 2, size: 1 };
 
 			const attempt = await tracking(recorded("same", stored), async () => {
 
@@ -642,14 +643,14 @@ describe("tracker()", () => {
 
 			});
 
-			expect(state(attempt)).toMatchObject({ fetched: today, crawled: "2026-11-01", failures: 3 });
+			expect(state(attempt)).toMatchObject({ tried: today, succeeded: "2026-11-01", failures: 3 });
 
 		});
 
 		it("clears the count of failures when the extraction succeeds", async () => {
 
 			const read = await page("same");
-			const stored = { digest: read.document, fetched: "2026-11-20", crawled: "2026-11-01", failures: 2, size: 1 };
+			const stored = { digest: read.document, tried: "2026-11-20", succeeded: "2026-11-01", failures: 2, size: 1 };
 
 			const attempt = await tracking(recorded("same", stored), async () => {
 
@@ -661,7 +662,7 @@ describe("tracker()", () => {
 
 			});
 
-			expect(state(attempt)).toMatchObject({ fetched: today, crawled: today });
+			expect(state(attempt)).toMatchObject({ tried: today, succeeded: today });
 			expect(state(attempt)).not.toHaveProperty("failures");
 
 		});
@@ -669,7 +670,7 @@ describe("tracker()", () => {
 		it("counts the change the reading found", async () => {
 
 			const read = await page("second");
-			const stored = { digest: "first", fetched: "2026-11-23", crawled: "2026-11-23", changes: 0, size: 1 };
+			const stored = { digest: "first", tried: "2026-11-23", succeeded: "2026-11-23", changes: 0, size: 1 };
 
 			const attempt = await tracking(recorded("first", stored), async () => {
 
@@ -681,14 +682,14 @@ describe("tracker()", () => {
 
 			});
 
-			expect(state(attempt)).toMatchObject({ digest: read.document, changes: 1, fetched: today, crawled: today });
+			expect(state(attempt)).toMatchObject({ digest: read.document, changes: 1, tried: today, succeeded: today });
 
 		});
 
 		it("keeps the day of the last success when the extraction yields nothing", async () => {
 
 			const read = await page("second");
-			const stored = { digest: "first", fetched: "2026-11-23", crawled: "2026-11-23", changes: 1, size: 1 };
+			const stored = { digest: "first", tried: "2026-11-23", succeeded: "2026-11-23", changes: 1, size: 1 };
 
 			const attempt = await tracking(recorded("first", stored), async () => {
 
@@ -700,7 +701,7 @@ describe("tracker()", () => {
 
 			});
 
-			expect(state(attempt)).toMatchObject({ changes: 2, fetched: today, crawled: "2026-11-23" });
+			expect(state(attempt)).toMatchObject({ changes: 2, tried: today, succeeded: "2026-11-23" });
 
 		});
 
@@ -766,8 +767,8 @@ describe("tracker()", () => {
 
 			const store = {
 
-				lookup: async ({ entry, shape }: { entry: string, shape: () => unknown }) => (shape(), entry === pages.id
-						? { id: pages.id, resources: Array.from({ length: held }, (_, index) => ({ id: `${url}/${index}` })) }
+				lookup: async ({ entry, shape }: { entry: string, shape: () => unknown }) => (shape(), entry === directory.id
+						? { id: directory.id, resources: Array.from({ length: held }, (_, index) => ({ id: `${url}/${index}` })) }
 						: { id: entry, ...account.at(-1) }
 				),
 
@@ -896,7 +897,7 @@ describe("tracker()", () => {
 		 * The record of the page as served on the first day with `v0`, extracted then.
 		 */
 		async function original() {
-			return recorded("v0", { digest: (await page("v0")).document, fetched: "2026-11-01", crawled: "2026-11-01", size: 1 });
+			return recorded("v0", { digest: (await page("v0")).document, tried: "2026-11-01", succeeded: "2026-11-01", size: 1 });
 		}
 
 		it("leaves a page whose entry was dropped alone the same day and extracts it again from the next", async () => {

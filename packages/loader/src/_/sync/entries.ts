@@ -22,7 +22,7 @@ import { filter, flat, fork, map, tee } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { log } from "@grafctory/tape";
 import { type Allowance, allowance } from "./allowance.js";
-import { day, delist, entered, filed, recall, record } from "./records.js";
+import { day, delist, entered, filed, listing, recall, record } from "./records.js";
 import { assess, attempted, type Standing, standing } from "./verdict.js";
 import { createWitness } from "./witness.js";
 
@@ -85,7 +85,7 @@ export type Completion<D> = {
 }
 
 /**
- * The keeper of the entries a pipe reads from source records rather than from pages, over a run.
+ * The keeper of the entries a pipe reads from its source, over a run.
  */
 export type Roster = {
 
@@ -125,7 +125,7 @@ export type Roster = {
 }
 
 /**
- * The keeper of the records of the entries a pipe reads from source records rather than from pages, over a run.
+ * The keeper of the records of the entries a pipe reads from its source, over a run.
  */
 export type Register = {
 
@@ -188,7 +188,7 @@ export type Register = {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Creates the keeper of the entries a pipe reads from source records rather than from pages.
+ * Creates the keeper of the entries a pipe reads from its source.
  *
  * Each entry is judged against a private record of the loader, as {@link register} states, so that only an entry
  * reading differently from the last time it was completed is completed again, at the cost of a model call. A source
@@ -247,13 +247,15 @@ export function roster(options: {
 }
 
 /**
- * Creates the keeper of the records of the entries a pipe reads from source records.
+ * Creates the keeper of the records of the entries a pipe reads from its source.
  *
- * One record is kept per entry, whatever becomes of it: the same record kept for a source page, with no page to keep.
- * The record is private bookkeeping of the loader, kept apart from the resource the entry stands for.
+ * One record is kept per entry, whatever becomes of it. The record is private bookkeeping of the loader, kept apart
+ * from the resource the entry stands for.
  *
- * An entry reading as its record states is left alone. One reading differently is completed again, as a page reading
- * differently is extracted again: at once for the first two changes in a row and at growing intervals from the third.
+ * An entry reading as its record states is left alone, and its count of changes starts again from zero. One reading
+ * differently is completed again, at once for the first two changes in a row, as entries do get edited on consecutive
+ * days, and at growing intervals from the third, as an entry that never reads the same twice is unstable rather than
+ * edited: 1, 2, 4 … 30 days.
  *
  * Every attempt at completing an entry is recorded, whatever its outcome. An entry whose completion failed waits 1,
  * 2, 4 … 30 days, doubling with every failure in a row, so a passing failure clears on the next run and an entry
@@ -299,7 +301,7 @@ export function register({
 
 	const source = filed(pipeline);
 
-	const { records, legacy, held } = recall({ source, force, known });
+	const { records, legacy, held } = recall({ source, force, known, list: listing });
 
 	const admitted = new Map<string, Standing>();
 
@@ -386,7 +388,7 @@ export function register({
 
 			counts.waiting++;
 
-			logger.info`entry <${entry}> of <${pipeline}> left waiting: last tried on <${stored?.fetched ?? "no day"}> after <${
+			logger.info`entry <${entry}> of <${pipeline}> left waiting: last tried on <${stored?.tried ?? "no day"}> after <${
 				stored?.failures ?? 0
 			}> failures and <${stored?.changes ?? 0}> changes in a row`;
 

@@ -19,7 +19,7 @@ import { items } from "@grafctory/flow/feeds";
 import { denoise, focus, html, untag } from "@grafctory/mime-xml";
 import { unsign } from "@kxta/mime-xml/denoise.js";
 import { unbust, unfeed } from "./noise.js";
-import type { Cleaner } from "./sync/read.js";
+import type { Cleaner } from "./crawl/index.js";
 
 
 /**

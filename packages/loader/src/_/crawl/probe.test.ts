@@ -24,7 +24,7 @@ import type { Store } from "@grafctory/keep";
 import { digest } from "@grafctory/mime-json";
 import { configureSync, resetSync } from "@grafctory/tape";
 import { describe, expect, it } from "vitest";
-import { pages } from "./records.js";
+import { directory } from "../sync/records.js";
 import { prober } from "./probe.js";
 
 
@@ -63,7 +63,7 @@ async function probing<V>(
 	const store = {
 
 		lookup: async ({ shape }: { shape: () => unknown }) => (shape(), {
-			id: pages.id,
+			id: directory.id,
 			resources: Object.entries(stored).map(([id, record]) => ({ id, ...record }))
 		})
 
@@ -117,7 +117,7 @@ describe("prober()", () => {
 
 			expect(await asking({}, 200)).toEqual({
 				answer: true,
-				deltas: [{ id, source, digest: "present", fetched: today, changes: 0 }]
+				deltas: [{ id, source, digest: "present", tried: today, changes: 0 }]
 			});
 
 		});
@@ -126,7 +126,7 @@ describe("prober()", () => {
 
 			expect(await asking({}, status)).toEqual({
 				answer: false,
-				deltas: [{ id, source, digest: "absent", fetched: today, changes: 0 }]
+				deltas: [{ id, source, digest: "absent", tried: today, changes: 0 }]
 			});
 
 		});
@@ -147,7 +147,7 @@ describe("prober()", () => {
 
 			expect(await asking({ [id]: { digest: kept } }, status)).toEqual({
 				answer,
-				deltas: [{ id, source, digest, fetched: today, changes: 0 }]
+				deltas: [{ id, source, digest, tried: today, changes: 0 }]
 			});
 
 		});
@@ -232,7 +232,7 @@ describe("prober()", () => {
 
 			expect(replies).toEqual({
 				answers: [true, true, true],
-				deltas: [{ id, source, digest: "present", fetched: today, changes: 0 }]
+				deltas: [{ id, source, digest: "present", tried: today, changes: 0 }]
 			});
 
 		});
@@ -281,7 +281,7 @@ describe("prober()", () => {
 		it("keeps an answer through a run the source fails, stating it only once", async () => {
 
 			expect(await runs(200, 503, 200)).toEqual([
-				{ answer: true, deltas: [{ id, source, digest: "present", fetched: today, changes: 0 }] },
+				{ answer: true, deltas: [{ id, source, digest: "present", tried: today, changes: 0 }] },
 				{ answer: true, deltas: [] },
 				{ answer: true, deltas: [] }
 			]);
