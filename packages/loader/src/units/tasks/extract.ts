@@ -30,7 +30,7 @@ import { createGoogleAI, FinishReason, type GenerateContentResponse, json } from
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { log, report } from "@grafctory/tape";
-import { budget, type Limits } from "../../budget.js";
+import { budget, type Limits } from "../../_/budget.js";
 import type { Page } from "../sinks/crawl.js";
 import type { Entry } from "../sinks/sync.js";
 

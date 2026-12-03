@@ -23,7 +23,7 @@ import { filter, flat, fork, map, tee } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { digest } from "@grafctory/mime-json";
 import { log } from "@grafctory/tape";
-import type { Allowance } from "../allowance.js";
+import type { Allowance } from "./allowance.js";
 import { filed, Page } from "./index.js";
 import { assess, recall, type Stored, streak } from "./track.js";
 import { createWitness } from "./witness.js";

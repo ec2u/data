@@ -17,8 +17,8 @@
 import type { Optional } from "@grafctory/core";
 import type { Markdown } from "@grafctory/core/strings";
 import { describe, expect, it } from "vitest";
-import { restore } from "../../pages/read.js";
-import { Embedded } from "../../pages/render.js";
+import { restore } from "../../_/read.js";
+import { Embedded } from "../../_/render.js";
 import { harvest } from "./harvest.js";
 
 

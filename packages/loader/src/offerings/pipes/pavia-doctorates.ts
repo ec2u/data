@@ -23,7 +23,7 @@ import { denoise, focus, html, untag } from "@grafctory/mime-xml";
 import { fetch } from "@grafctory/data-url";
 import { reject } from "@grafctory/http/reject";
 import { execute } from "../../index.core.js";
-import { Embedded } from "../../pages/render.js";
+import { Embedded } from "../../_/render.js";
 import { crawl } from "../sinks/crawl.js";
 import { doctorates, lead } from "./pavia-doctorates.core.js";
 

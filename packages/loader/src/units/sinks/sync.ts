@@ -30,9 +30,9 @@ import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
-import { allowance } from "../../allowance.js";
-import { attend, roster } from "../../pages/entries.js";
-import { delist } from "../../pages/track.js";
+import { allowance } from "../../_/allowance.js";
+import { attend, roster } from "../../_/entries.js";
+import { delist } from "../../_/track.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 

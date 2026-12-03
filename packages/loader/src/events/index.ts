@@ -24,7 +24,7 @@ import { PoitiersUniversity } from "./pipes/poitiers-university.js";
 import { SalamancaUniversity } from "./pipes/salamanca-university.js";
 import { TurkuUniversity } from "./pipes/turku-university.js";
 import { UmeaUniversity } from "./pipes/umea-university.js";
-import { job } from "../jobs.js";
+import { job } from "../_/jobs.js";
 
 
 export function events(): Router {

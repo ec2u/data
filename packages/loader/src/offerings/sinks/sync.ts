@@ -41,9 +41,9 @@ import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctor
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { normalize } from "@kxta/core/temporal.js";
-import { allowance } from "../../allowance.js";
-import { attend, roster } from "../../pages/entries.js";
-import { delist } from "../../pages/track.js";
+import { allowance } from "../../_/allowance.js";
+import { attend, roster } from "../../_/entries.js";
+import { delist } from "../../_/track.js";
 import { classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 

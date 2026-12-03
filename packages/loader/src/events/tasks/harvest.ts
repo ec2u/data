@@ -32,9 +32,9 @@ import { pipe } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { coalesce, map, trim } from "@grafctory/flow/tasks";
 import { denoise, focus, html, untag, unwrap } from "@grafctory/mime-xml";
-import type { Cleaner } from "../../pages/read.js";
-import { Embedded } from "../../pages/render.js";
-import { unbust } from "../../pages/umea.js";
+import type { Cleaner } from "../../_/read.js";
+import { Embedded } from "../../_/render.js";
+import { unbust } from "../../_/umea.js";
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
