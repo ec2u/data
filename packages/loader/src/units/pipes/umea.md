@@ -34,6 +34,10 @@ description in the language of the page, translated to English where it isn't En
 stays in the crawl, so its unit is not retracted, and is left as it was until the page can be read again. Every unit
 stands directly under the university and is classified against the EC2U organisation taxonomy and EuroSciVoc.
 
+- **2026-12-03** – pages under `www.umu.se` are read without the news their department lists or teases on them
+  (blocks `generelltlistblock` and `standardsidapuff` linking `/nyheter/` or `/en/news/`), and with news items and the
+  departments of a group (`programmeOverview`) linked under their Swedish addresses, as the site serves either
+  language at random; page addresses carrying a query string get a record under an escaped name
 - **2026-11-26** – image addresses under `www.umu.se` drop the `v` version the site draws anew on every page view, as
 	funder logos carry one, so that unchanged pages are no longer extracted again on every run
 - **2026-10-28** – ported to the TypeScript loader: unchanged pages skipped before extraction, names and descriptions

@@ -19,9 +19,9 @@ import { items } from "@grafctory/flow/feeds";
 import { toArray } from "@grafctory/flow/sinks";
 import { html } from "@grafctory/mime-xml";
 import { type AnyNode, type Element } from "domhandler";
-import { findAll } from "domutils";
+import { findAll, textContent } from "domutils";
 import { describe, expect, it } from "vitest";
-import { unbust } from "./umea.js";
+import { unbust, unfeed } from "./umea.js";
 
 
 async function page(src: string, base?: string): Promise<AnyNode> {
@@ -92,6 +92,139 @@ describe("unbust", () => {
 		unbust(tree);
 
 		expect(sources(tree)).toEqual(["https://www.umu.se/contentassets/97ee/logo.png?v=1441280997"]);
+
+	});
+
+});
+
+
+describe("unfeed", () => {
+
+	const group = "https://www.umu.se/forskning/grupper/air/";
+
+	async function read(body: string, base: string = group): Promise<AnyNode> {
+
+		const [tree] = await pipe(
+			(items([`<html><body><main><h1>Group</h1>${body}</main></body></html>`]))
+			(html(base))
+			(toArray())
+		);
+
+		return tree ?? expect.unreachable("parsed no page");
+
+	}
+
+	function text(tree: AnyNode): string {
+		return textContent(tree).replace(/\s+/g, " ").trim();
+	}
+
+	function links(tree: AnyNode): readonly string[] {
+		return findAll((element: Element) => element.name === "a", [tree]).map(link => link.attribs["href"] ?? "");
+	}
+
+	function list(title: string): string {
+		return `<div class="block generelltlistblock"><h2>News</h2><div class="item nyhetsitem">
+			<a class="Title" href="https://www.umu.se/nyheter/${title}_1/">${title}</a></div></div>`;
+	}
+
+	function teaser(title: string): string {
+		return `<div class="block standardsidapuff"><a href="/nyheter/${title}_1/">${title}</a></div>`;
+	}
+
+	function overview(department: string): string {
+		return `<div class="programmeOverview"><a href="${department}">Clinicum Betula</a></div>`;
+	}
+
+
+	it("yields the same page whatever news the site lists on it", async () => {
+
+		expect(text(unfeed(await read(`<p>About</p>${list("first")}`))))
+			.toBe(text(unfeed(await read(`<p>About</p>${list("second")}`))));
+
+	});
+
+	it("yields the same page whatever news the site teases on it", async () => {
+
+		expect(text(unfeed(await read(`<p>About</p>${teaser("first")}`))))
+			.toBe(text(unfeed(await read(`<p>About</p>${teaser("second")}`))));
+
+	});
+
+	it("yields the same page whichever address the site states a department of a group under", async () => {
+
+		expect(links(unfeed(await read(overview("https://www.umu.se/en/clinicum-betula/")))))
+			.toEqual(links(unfeed(await read(overview("https://www.umu.se/clinicum-betula/")))));
+
+	});
+
+	it("yields the same page whichever address the site links a news item under", async () => {
+
+		expect(links(unfeed(await read(`<p><a href="https://www.umu.se/en/news/item_1/">More</a></p>`))))
+			.toEqual(links(unfeed(await read(`<p><a href="https://www.umu.se/nyheter/item_1/">More</a></p>`))));
+
+	});
+
+	it("yields the same page when the site links a news item relative to it", async () => {
+
+		expect(links(unfeed(await read(`<p><a href="/en/news/item_1/">More</a></p>`))))
+			.toEqual(["https://www.umu.se/nyheter/item_1/"]);
+
+	});
+
+	it("keeps lists of anything but news", async () => {
+
+		const groups = `<div class="block generelltlistblock"><h2>Groups</h2><a href="/forskning/grupper/x/">X</a></div>`;
+
+		expect(text(unfeed(await read(groups)))).toBe("GroupGroupsX");
+
+	});
+
+	it("keeps the links of English pages as they stand", async () => {
+
+		const english = "https://www.umu.se/en/research/groups/air/";
+
+		expect(links(unfeed(await read(overview("https://www.umu.se/en/clinicum-betula/"), english))))
+			.toEqual(["https://www.umu.se/en/clinicum-betula/"]);
+
+	});
+
+	it("keeps what a page says beside its feeds", async () => {
+
+		expect(text(unfeed(await read(`<p>About</p>${list("first")}${teaser("second")}`)))).toBe("GroupAbout");
+
+	});
+
+	it("keeps teasers of pages other than news", async () => {
+
+		const puff = `<div class="block standardsidapuff"><a href="/forskning/">Research</a></div>`;
+
+		expect(text(unfeed(await read(puff)))).toBe("GroupResearch");
+
+	});
+
+	it("keeps links to English pages outside the departments of a group", async () => {
+
+		expect(links(unfeed(await read(`<p><a href="https://www.umu.se/en/research/">Research</a></p>`))))
+			.toEqual(["https://www.umu.se/en/research/"]);
+
+	});
+
+	it("keeps the pages of other sites as they stand", async () => {
+
+		const body = `${list("first")}${teaser("second")}${overview("https://www.umu.se/en/clinicum-betula/")}`;
+
+		expect(text(unfeed(await read(body, "https://example.org/")))).toBe("GroupNews firstsecondClinicum Betula");
+		expect(links(unfeed(await read(body, "https://example.org/")))).toContain("https://www.umu.se/en/clinicum-betula/");
+
+	});
+
+	it("leaves the page it is given as it stands", async () => {
+
+		const tree = await read(list("first"));
+
+		unfeed(tree);
+
+		expect(text(tree)).toBe("GroupNews first");
 
 	});
 

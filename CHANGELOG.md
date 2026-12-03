@@ -114,6 +114,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Umeå units are no longer extracted again whenever their department publishes a news item or the site links a page
+  under its other language: unit pages are read without the news they list or tease, and with news items and the
+  departments of a research group linked under their Swedish addresses
+  ([#140](https://github.com/ec2u/data/issues/140))
 - Pavia program and course links no longer come and go with catalogue outages: the answer of each catalogue page probe
 	is kept, and a failed request leaves it as it stands instead of dropping the link or taking an older cohort page, so
 	the affected offerings are no longer translated and classified again on the nights the catalogue fails to answer

@@ -26,7 +26,7 @@ import { denoise, focus, html, untag } from "@grafctory/mime-xml";
 import { type Failure, failure } from "./failure.js";
 import { Embedded } from "./render.js";
 import { replay, type Snapshot, snapshot } from "./snapshot.js";
-import { unbust } from "./umea.js";
+import { unbust, unfeed } from "./umea.js";
 
 
 /**
@@ -73,7 +73,7 @@ export function main(): Cleaner {
 	return location => responses => pipe(
 		(items(responses))
 		(html(location))
-		(denoise(unbust))
+		(denoise(unbust, unfeed))
 		(focus())
 		(untag({ embedded: Embedded }))
 	);
