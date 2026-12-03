@@ -111,7 +111,7 @@ export type Tracker<P extends Read> = {
 	 * Judges a page against its record.
 	 *
 	 * A page the source failed to serve is no content and no change: its failed request is {@link failed | recorded}
-	 * and nothing is extracted.
+	 * and nothing is extracted. A page is judged once a run: a scan listing it again states and extracts nothing more.
 	 *
 	 * @param page The page as read, or the failure of its request
 	 * @param id The identifier of the record of the page; defaults to the one named after its address
@@ -228,8 +228,10 @@ export function tracker<P extends Read>({
 		readonly key: string, readonly changes: number, readonly failures: number, readonly crawled?: string
 	}>();
 
+	const judged = new Set<string>(); // filled as pages go by: a scan may list a page more than once
+
 	const counts = { // mutated as pages go by, to account for the run when it closes
-		read: 0, unchanged: 0, carried: 0, rekeyed: 0, waiting: 0, changed: 0, failed: 0, extracted: 0, dropped: 0
+		read: 0, repeated: 0, unchanged: 0, carried: 0, rekeyed: 0, waiting: 0, changed: 0, failed: 0, extracted: 0, dropped: 0
 	};
 
 
@@ -238,7 +240,21 @@ export function tracker<P extends Read>({
 		held,
 
 		async judge(page, id = listed(page.url)) {
-			return isRead(page) ? reading(page, id) : { deltas: [failed(page, id)] };
+
+			if ( judged.has(id) ) {
+
+				counts.repeated++;
+
+				return { deltas: [] };
+
+			} else {
+
+				judged.add(id);
+
+				return isRead(page) ? reading(page, id) : { deltas: [failed(page, id)] };
+
+			}
+
 		},
 
 		failed,

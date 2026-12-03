@@ -352,6 +352,43 @@ describe("tracker()", () => {
 
 		});
 
+		describe("pages listed more than once", () => {
+
+			it("hands a page over for extraction once a run, however often the scan lists it", async () => {
+
+				const read = await page("first");
+
+				const [first, second] = await tracking(undefined, async () => {
+
+					const pages = track();
+
+					return [await pages.judge(read), await pages.judge(read)];
+
+				});
+
+				expect(first).toEqual({ deltas: [], page: read });
+				expect(second).toEqual({ deltas: [] });
+
+			});
+
+			it("judges a page listed again while its first reading is still being settled once", async () => {
+
+				const read = await page("first");
+
+				const judged = await tracking(undefined, async () => {
+
+					const pages = track();
+
+					return Promise.all([pages.judge(read), pages.judge(read)]);
+
+				});
+
+				expect(judged.filter(({ page }) => page !== undefined)).toHaveLength(1);
+
+			});
+
+		});
+
 		describe("pages whose extraction failed", () => {
 
 			it("extracts the page again once the wait is over, keeping the count of changes", async () => {
@@ -715,7 +752,8 @@ describe("tracker()", () => {
 				const read = await page("first");
 
 				await pages.judge(read);
-				await pages.judge({ url, failure: { outcome: "unavailable", reason: "ETIMEDOUT" } });
+				await pages.judge(read);
+				await pages.judge({ url: `${url}/other`, failure: { outcome: "unavailable", reason: "ETIMEDOUT" } });
 
 				pages.attempted(read, true);
 				pages.close();
@@ -723,7 +761,7 @@ describe("tracker()", () => {
 			}));
 
 			expect(messages.at(-1)).toBe(`pages of <${pipeline}>: `
-				+"1 read, 0 unchanged, 0 carried, 0 rekeyed, 0 waiting, 0 changed, 1 failed, 1 extracted, 0 dropped"
+				+"1 read, 1 repeated, 0 unchanged, 0 carried, 0 rekeyed, 0 waiting, 0 changed, 1 failed, 1 extracted, 0 dropped"
 			);
 
 		});

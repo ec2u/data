@@ -245,8 +245,9 @@ an atomic source there is nothing left to read, and the branch only converts and
 	translation, classification or validation is recorded as tried, named in the log and left waiting between 1 and 30
 	days, instead of costing a model call on every run. Keys stored with entries are carried over by the first run.
 
-- **Every run accounts for its pages** — on closing, the tracker logs one line per source: read, unchanged, carried,
-	re-keyed, waiting, changed, failed, extracted and dropped. A run that cannot be explained from that line is a defect.
+- **Every run accounts for its pages** — on closing, the tracker logs one line per source: read, repeated, unchanged,
+	carried, re-keyed, waiting, changed, failed, extracted and dropped. A page the scan lists more than once is judged
+	once and counted as repeated from then on. A run that cannot be explained from that line is a defect.
 
 - **Page records are private state of the loader** — defined in `loader/src/pages`, never among the shared models: a
 	record belongs to no dataset, carries no label and is no resource of the hub, so nothing it holds is published.
