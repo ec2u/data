@@ -31,6 +31,7 @@ import { distinct, filter, flat, fork, map, tee, trim } from "@grafctory/flow/ta
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
+import { type Allowance, allowance } from "../../allowance.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 
@@ -129,8 +130,12 @@ type Attached = Classified & {
  * The feed of drafts is drawn and its documents committed under a single store transaction, so a listing is never half
  * published: a failing write, a refused retraction or a parse dying part way leaves the store exactly as it was and
  * the next run simply starts over. A draft whose digest matches the one recorded with the document the store already
- * holds is dropped before it is completed, so an unchanged sheet costs a retrieval and a comparison per row; under
- * `force` every draft is completed and stated afresh, whatever the store holds.
+ * holds is dropped before it is completed, so an unchanged sheet costs a retrieval and a comparison per row.
+ *
+ * The remaining drafts are admitted to completion through the day's {@link allowance} of the source. Drafts past the
+ * allowance are left as they stand for a later day: the run commits everything else and then fails, so it is reported
+ * like any other failed run. Under `force` the stored digests are ignored, so the source counts as not held yet: every
+ * draft is completed and stated afresh, without limit and with no account kept of what is extracted.
  *
  * Completing a draft translates its title and description to English where the source states them only in the local
  * language, and tags the document with its types and audience from the EC2U document and stakeholder taxonomies.
@@ -148,14 +153,17 @@ type Attached = Classified & {
  * @param university The university the documents are attributed to
  *
  * @param options The options governing how drafts are stated
- * @param options.force Whether every draft is stated afresh, ignoring the digests of stored documents; defaults to
- * `false`
+ * @param options.force Whether every draft is stated afresh, ignoring the digests of stored documents and the
+ * extraction allowance of the source; defaults to `false`
  * @param options.pipeline The name of the pipe running the sink, labelling its model calls so their cost is charged to it
  *
  * @returns A sink drawing a feed of document drafts and resolving to a tally of what it did
  *
  * @throws {@link !RangeError RangeError} While the feed is consumed, if the run would leave in place less than three
  * quarters of the stored documents, or if the store rejects a document as invalid, with nothing committed
+ *
+ * @throws {@link !RangeError RangeError} After committing everything else, if the extraction allowance of the source
+ * refused any draft, leaving it for a later day
  *
  * @throws {@link !Error Error} While the feed is consumed, if any write fails, with nothing committed
  */
@@ -171,52 +179,63 @@ export function sync(university: Partner, {
 
 }): Sink<Draft, Tally> {
 
-	return drafts => pipe(
-		(items(drafts))
-		(tee(
-			insert(),
-			remove()
-		))
-		(settle({ atomic: true }))
-	);
+	return async drafts => {
+
+		const digests = Promise.resolve(force ? new Set<string>() : stated());
+
+		const quota = allowance({ source: pipeline, stored: digests.then(digests => digests.size) });
+
+		const tally = await pipe(
+			(items(drafts))
+			(tee(
+				insert(digests, quota),
+				remove()
+			))
+			(settle({ atomic: true }))
+		);
+
+		quota.close(); // what the run was admitted to state is committed: a refused document now fails it
+
+		return tally;
+
+	};
 
 
-	function insert(): Task<Draft, Delta> {
+	function stated(): Promise<ReadonlySet<string>> {
+		return pipe(
+			(lookup({
 
-		return drafts => {
+				entry: documents.id,
+				shape: Documents,
 
-			const digests = force ? new Set<string>() : pipe(
-				(lookup({
+				model: { resources: { digest: {}, "?university": [university.id] } } // !!! DSL
 
-					entry: documents.id,
-					shape: Documents,
+			}))
+			(map(document => document.digest))
+			(toSet())
+		);
+	}
 
-					model: { resources: { digest: {}, "?university": [university.id] } } // !!! DSL
+	function insert(digests: Promise<ReadonlySet<string>>, quota: Allowance): Task<Draft, Delta> {
 
-				}))
-				(map(document => document.digest))
-				(toSet())
-			);
-
-			return pipe(
+		return drafts => pipe(
+			(items(drafts))
+			(map((draft): Entry => ({ hash: digest(draft), draft })))
+			(filter(async ({ hash }) => !(await digests).has(hash)))
+			(quota.admit(({ hash, draft }) => ({ entry: draft.id, current: hash })))
+			(fork(analysis, drafts => pipe(
 				(items(drafts))
-				(map((draft): Entry => ({ hash: digest(draft), draft })))
-				(filter(async ({ hash }) => !(await digests).has(hash)))
-				(fork(analysis, drafts => pipe(
-					(items(drafts))
-					(translate(university, pipeline))
-					(classify(pipeline))
-				)))
-				(map(attach))
-				(tee(
-					define(),
-					people(),
-					publishers(),
-					licenses()
-				))
-			);
-
-		};
+				(translate(university, pipeline))
+				(classify(pipeline))
+			)))
+			(map(attach))
+			(tee(
+				define(),
+				people(),
+				publishers(),
+				licenses()
+			))
+		);
 
 
 		/**

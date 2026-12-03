@@ -30,6 +30,7 @@ import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
+import { allowance } from "../../allowance.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 
@@ -128,9 +129,13 @@ export type Staffed = Classified & {
  *
  * Every unit is stated as it is drawn, each in a store operation of its own, so a run cut short keeps what it has
  * stated and the next one carries on from there. A draft whose digest matches the one recorded with the unit the store
- * already holds is dropped before it is completed, so an unchanged sheet costs a retrieval and a comparison per row;
- * under `force` every draft is completed and stated afresh, whatever the store holds. The remaining drafts are then
- * translated, classified and stated along with their heads, as {@link complete} describes.
+ * already holds is dropped before it is completed, so an unchanged sheet costs a retrieval and a comparison per row.
+ *
+ * The remaining drafts are admitted to completion through the day's {@link allowance} of the source, then translated,
+ * classified and stated along with their heads, as {@link complete} describes. Drafts past the allowance are left as
+ * they stand for a later day: the run states everything else and then fails, so it is reported like any other failed
+ * run. Under `force` the stored digests are ignored, so the source counts as not held yet: every draft is completed
+ * and stated afresh, without limit and with no account kept of what is extracted.
  *
  * The units the store holds for the university and the feed never named are retracted once it has been drawn whole,
  * so nothing is retired on the strength of a partial reading. A feed listing fewer than three quarters of the stored
@@ -140,13 +145,17 @@ export type Staffed = Classified & {
  * @param university The university the units are attributed to
  *
  * @param options The options governing how drafts are stated
- * @param options.force Whether every draft is stated afresh, ignoring the digests of stored units; defaults to `false`
+ * @param options.force Whether every draft is stated afresh, ignoring the digests of stored units and the extraction
+ * allowance of the source; defaults to `false`
  * @param options.pipeline The name of the pipe running the sink, labelling its model calls so their cost is charged to it
  *
  * @returns A sink drawing a feed of unit drafts and resolving to a tally of what it did
  *
  * @throws {@link !RangeError RangeError} While the feed is consumed, if the run would leave in place less than three
  * quarters of the stored units, or if the store rejects a unit as invalid, with the units already stated kept
+ *
+ * @throws {@link !RangeError RangeError} After stating everything else, if the extraction allowance of the source
+ * refused any draft, leaving it for a later day
  */
 export function sync(university: Partner, {
 
@@ -160,29 +169,36 @@ export function sync(university: Partner, {
 
 }): Sink<Draft, Tally> {
 
-	return drafts => pipe(
-		(items(drafts))
-		(tee(
-			drafts => {
+	return async drafts => {
 
-				const digests = force ? new Set<string>() : stated(university);
+		const digests = Promise.resolve(force ? new Set<string>() : stated(university));
 
-				return pipe(
+		const quota = allowance({ source: pipeline, stored: digests.then(digests => digests.size) });
+
+		const tally = await pipe(
+			(items(drafts))
+			(tee(
+				drafts => pipe(
 					(items(drafts))
 					(map((draft): Entry => ({ hash: digest(draft), draft })))
 					(filter(async ({ hash }) => !(await digests).has(hash)))
+					(quota.admit(({ hash, draft }) => ({ entry: draft.id, current: hash })))
 					(complete(university, pipeline))
-				);
+				),
+				drafts => pipe(
+					(items(drafts))
+					(map(({ id }) => id))
+					(retract(university))
+				)
+			))
+			(settle())
+		);
 
-			},
-			drafts => pipe(
-				(items(drafts))
-				(map(({ id }) => id))
-				(retract(university))
-			)
-		))
-		(settle())
-	);
+		quota.close(); // what the run was admitted to state is committed: a refused entry now fails it
+
+		return tally;
+
+	};
 
 }
 

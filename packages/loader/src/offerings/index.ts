@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { worker } from "@grafctory/gate/worker";
 import { Router } from "express";
 import { Coimbra } from "./pipes/coimbra.js";
 import { Jena } from "./pipes/jena.js";
@@ -26,21 +25,22 @@ import { Pavia } from "./pipes/pavia.js";
 import { Poitiers } from "./pipes/poitiers.js";
 import { Salamanca } from "./pipes/salamanca.js";
 import { Umea } from "./pipes/umea.js";
+import { job } from "../jobs.js";
 
 
 export function offerings(): Router {
 
 	return Router()
 
-		.post("/coimbra", worker(Coimbra))
-		.post("/jena", worker(Jena))
-		.post("/linz", worker(Linz))
-		.post("/lll", worker(LLL))
-		.post("/pavia", worker(Pavia))
-		.post("/pavia-doctorates", worker(PaviaDoctorates))
-		.post("/pavia-portal", worker(PaviaPortal))
-		.post("/poitiers", worker(Poitiers))
-		.post("/salamanca", worker(Salamanca))
-		.post("/umea", worker(Umea));
+		.post("/coimbra", job(Coimbra))
+		.post("/jena", job(Jena))
+		.post("/linz", job(Linz))
+		.post("/lll", job(LLL))
+		.post("/pavia", job(Pavia))
+		.post("/pavia-doctorates", job(PaviaDoctorates))
+		.post("/pavia-portal", job(PaviaPortal))
+		.post("/poitiers", job(Poitiers))
+		.post("/salamanca", job(Salamanca))
+		.post("/umea", job(Umea));
 
 }

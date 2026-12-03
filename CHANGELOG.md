@@ -90,6 +90,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 	has it or failed to answer, instead of seeing nothing; an error page is never read as content, a change or an absence
 - Page records are private bookkeeping of the loader, no longer a dataset of resources: the `Pages` and `Page` shapes
 	leave `@ec2u/data-shared`, and new records state no label and no dataset
+- A source extracts with the model at most the larger of 10 entries and 5% of its stored entries a day, each logged as
+	it is admitted; a run going over commits the rest and then fails, and calling its endpoint with `allowance=lifted`
+	lifts the limit for that run alone
 
 ### Removed
 

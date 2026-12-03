@@ -41,6 +41,7 @@ import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctor
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { normalize } from "@kxta/core/temporal.js";
+import { allowance } from "../../allowance.js";
 import { classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 
@@ -166,8 +167,12 @@ export type Attached = Entry & {
  * Every offering is stated as it is drawn, each in a store operation of its own, so a run cut short keeps what it has
  * stated and the next one carries on from there. A draft whose digest matches the one recorded with the offering the
  * store already holds is dropped before it is completed, so an unchanged listing costs a retrieval and a comparison
- * per entry; under `force` every draft is completed and stated afresh, whatever the store holds. The remaining drafts
- * are then completed and stated along with their provider and instructors, as {@link complete} describes.
+ * per entry. The remaining drafts are admitted to completion through the day's {@link allowance} of the source, then
+ * completed and stated along with their provider and instructors, as {@link complete} describes.
+ *
+ * Drafts past the allowance are left as they stand for a later day: the run states everything else and then fails, so
+ * it is reported like any other failed run. Under `force` the stored digests are ignored, so the source counts as not
+ * held yet: every draft is completed and stated afresh, without limit and with no account kept of what is extracted.
  *
  * The programs and courses the store holds for the source and the feed never named are retracted once it has been drawn
  * whole, as {@link retract} describes, so nothing is retired on the strength of a partial reading. A draft that cannot
@@ -176,7 +181,8 @@ export type Attached = Entry & {
  * @param source The identifier of the source listing the offerings
  *
  * @param options The options governing how drafts are stated
- * @param options.force Whether every draft is stated afresh, ignoring stored digests; defaults to `false`
+ * @param options.force Whether every draft is stated afresh, ignoring stored digests and the extraction allowance of
+ * the source; defaults to `false`
  * @param options.pipeline The name of the pipe running the sink, labelling its model calls so their cost is charged to it
  *
  * @returns A sink drawing a feed of offering drafts and resolving to a tally of what it did
@@ -184,6 +190,9 @@ export type Attached = Entry & {
  * @throws {@link !RangeError RangeError} While the feed is consumed, if the run would leave in place less than three
  * quarters of the stored offerings, or if the store rejects an offering as invalid, with the offerings the run stated
  * before the failure kept in the store exactly as they were written, each committed on its own
+ *
+ * @throws {@link !RangeError RangeError} After stating everything else, if the extraction allowance of the source
+ * refused any draft, leaving it for a later day
  */
 export function sync(source: Reference, {
 
@@ -199,31 +208,38 @@ export function sync(source: Reference, {
 
 	const year = getAcademicYear(new Date()); // taken once, so a run straddling the rollover dates all drafts alike
 
-	return drafts => pipe(
-		(items(drafts))
-		(map(draft => date(draft, year)))
-		(tee(
-			drafts => {
+	return async drafts => {
 
-				const digests = force ? new Set<string>() : stated(source);
+		const digests = Promise.resolve(force ? new Set<string>() : stated(source));
 
-				return pipe(
+		const quota = allowance({ source: pipeline, stored: digests.then(digests => digests.size) });
+
+		const tally = await pipe(
+			(items(drafts))
+			(map(draft => date(draft, year)))
+			(tee(
+				drafts => pipe(
 					(items(drafts))
 					(filter(identified))
 					(map((draft): Entry => ({ hash: digest(draft), draft })))
 					(filter(async ({ hash }) => !(await digests).has(hash)))
+					(quota.admit(({ hash, draft }) => ({ entry: identify(draft) ?? draft.key, current: hash })))
 					(complete(source, pipeline))
-				);
+				),
+				drafts => pipe(
+					(items(drafts))
+					(flat(map(draft => named(source, draft))))
+					(retract(source))
+				)
+			))
+			(settle())
+		);
 
-			},
-			drafts => pipe(
-				(items(drafts))
-				(flat(map(draft => named(source, draft))))
-				(retract(source))
-			)
-		))
-		(settle())
-	);
+		quota.close(); // what the run was admitted to state is committed: a refused entry now fails it
+
+		return tally;
+
+	};
 
 
 	function identified(draft: Draft): boolean {

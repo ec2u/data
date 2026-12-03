@@ -28,6 +28,7 @@ import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
 import type { Failure } from "../../pages/failure.js";
 import { Page, pages as directory, Pages } from "../../pages/index.js";
+import { type Allowance, allowance } from "../../allowance.js";
 import { classify } from "../tasks/classify.js";
 import { convert } from "../tasks/convert.js";
 import { extract, type Retrieved } from "../tasks/extract.js";
@@ -73,18 +74,30 @@ export function sync({
 
 }): Sink<URLLike, Tally> {
 
-	return urls => pipe(
-		(items(urls))
-		(tee(
-			insert(),
-			delist()
-		))
-		(mix(
-			define(),
-			expire()
-		))
-		(settle())
-	);
+	return async urls => {
+
+		const stored = Promise.resolve(force ? new Map<string, never>() : recorded());
+
+		const quota = allowance({ source: pipeline, stored: stored.then(stored => stored.size) });
+
+		const tally = await pipe(
+			(items(urls))
+			(tee(
+				insert(stored, quota),
+				delist()
+			))
+			(mix(
+				define(),
+				expire()
+			))
+			(settle())
+		);
+
+		quota.close(); // what the run was admitted to state is committed: a refused page now fails it
+
+		return tally;
+
+	};
 
 
 	function define(): Feed<Delta> {
@@ -99,7 +112,23 @@ export function sync({
 
 	}
 
-	function insert(): Task<URLLike, Delta> {
+	function recorded() {
+		return pipe(
+			(lookup({
+
+				virtual: true, // page records are listed by no stored directory
+
+				entry: directory.id,
+				shape: Pages,
+
+				model: { resources: { id: {}, digest: {}, fetched: {}, crawled: {}, "?source": [publisher.id] } } // !!! DSL
+
+			}))
+			(toMap(page => page.id))
+		);
+	}
+
+	function insert(stored: ReturnType<typeof recorded>, quota: Allowance): Task<URLLike, Delta> {
 
 		// a city is named as it is known locally, the way documents name the cities they place venues in
 
@@ -121,20 +150,6 @@ export function sync({
 		return urls => {
 
 			const today = new Date().toISOString().slice(0, 10);
-
-			const stored = force ? new Map<string, never>() : pipe(
-				(lookup({
-
-					virtual: true, // page records are listed by no stored directory
-
-					entry: directory.id,
-					shape: Pages,
-
-					model: { resources: { id: {}, digest: {}, fetched: {}, crawled: {}, "?source": [publisher.id] } } // !!! DSL
-
-				}))
-				(toMap(page => page.id))
-			);
 
 
 			function isRetrieved(read: Retrieved | Failed): read is Retrieved {
@@ -191,34 +206,39 @@ export function sync({
 					(filter(isRetrieved)) // a failed request is no content and no change: its page is left alone
 					(filter(pending))
 				)))
+				(quota.admit(async ({ url, document }) => ({
+					entry: url,
+					stored: (await stored).get(url)?.digest,
+					current: digest(document)
+				})))
 				(fork(analysis, retrieved => pipe(
 					(items(retrieved))
 					(map(attempt))
-						(tee(
-							attempts => pipe( // every page read states its digest, so the crawl won't offer it again
-								(items(attempts))
-								(map(record))
-							),
-							attempts => pipe(
-								(items(attempts))
-								(flat(map(({ payloads }) => items(payloads))))
-								(when(payload => payload.publishable,
-									publishable => pipe(
-										(items(publishable))
-										(convert(publisher, city))
-										(map(event =>
-											delta(event.id, Event, event)
-										))
-									),
-									withdrawn => pipe( // a page not worth publishing withdraws the event it once stated
-										(items(withdrawn))
-										(map(({ url }) =>
-											delta(getEventId(url), Event, null)
-										))
+					(tee(
+						attempts => pipe( // every page read states its digest, so the crawl won't offer it again
+							(items(attempts))
+							(map(record))
+						),
+						attempts => pipe(
+							(items(attempts))
+							(flat(map(({ payloads }) => items(payloads))))
+							(when(payload => payload.publishable,
+								publishable => pipe(
+									(items(publishable))
+									(convert(publisher, city))
+									(map(event =>
+										delta(event.id, Event, event)
 									))
-								)
+								),
+								withdrawn => pipe( // a page not worth publishing withdraws the event it once stated
+									(items(withdrawn))
+									(map(({ url }) =>
+										delta(getEventId(url), Event, null)
+									))
+								))
 							)
-						))
+						)
+					))
 				)))
 			);
 

@@ -54,6 +54,9 @@ desirable; not fetching is what makes it affordable.
 - **Scheduled** — run by the GCP scheduler, each workflow on an endpoint of its own.
 - **Bounded in practice** — once the store is primed a run has only the day's changes to draw, and takes a couple of
 	minutes to do it.
+- **Bounded in cost** — a source the store already holds has at most the larger of 10 entries and 5% of its stored
+	entries extracted in a day, however many times its pipe runs; past that the run fails. See the allowance in
+	[Insert](#insert), the mirror of the floor under retractions.
 
 # Stability
 
@@ -208,6 +211,19 @@ an atomic source there is nothing left to read, and the branch only converts and
 	record belongs to no dataset, carries no label and is no resource of the hub, so nothing it holds is published.
 	No stored directory lists the records, so they are read through a virtual lookup narrowed on their source.
 
+- **An allowance over the extraction** — the sink admits to the model only what `allowance()`
+	(`loader/src/allowance.ts`) lets through, placed right after the skip and before any model call: the larger of 10
+	entries and 5% of what the store holds for the source, per day. Each admitted entry is logged with its keys and
+	entered in the day's account before it is extracted, so a retry, a rerun or a run cut short spends nothing more;
+	the account is read anew for each entry, so overlapping runs share one allowance, save for entries entered at the
+	very same moment. Entries past the allowance are left for a later day, the run commits the rest and then fails on
+	closing the allowance, raising the failed-run alert.
+
+- **Three runs are not limited, and keep no account** — a first harvest, as the store holds nothing for the source; a
+	run under `force`, which ignores the stored digests and so counts as one; and the one run an operator lifts by
+	calling the endpoint with `allowance=lifted`. Endpoints running a pipe that extracts with a model go through
+	`job()` (`loader/src/jobs.ts`), which reads that parameter, never through a bare `worker()`.
+
 - **The digest covers what the source authored, and nothing that varies per fetch** — a skip is only as good as the
 	equality of two fetches of an unchanged page; anything the site redraws on every request is stripped before the
 	digest is taken (see [Stability](#stability)).
@@ -343,6 +359,8 @@ Before finalising a pipe or a review, verify:
 - No skip upstream of the split: `remove` sees the scan entire
 - No identity derived from a retrieved page rather than from the scan listing
 - No retraction stated before the scan is over, nor past the floor without an operator override
+- No entry sent to the model without passing the allowance, closed once the run has settled, and no endpoint running
+	a pipe that extracts with a model through a bare `worker()`
 - No fetch failure read as absence, and no source stamp compared with one of ours
 - No store query under-selecting the entries `remove` judges
 - A rejected state propagated, not counted, in both classes

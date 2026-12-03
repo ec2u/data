@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { worker } from "@grafctory/gate/worker";
 import { Router } from "express";
 import { Coimbra } from "./pipes/coimbra.js";
 import { Iasi } from "./pipes/iasi.js";
@@ -25,20 +24,21 @@ import { Poitiers } from "./pipes/poitiers.js";
 import { Salamanca } from "./pipes/salamanca.js";
 import { Turku } from "./pipes/turku.js";
 import { Umea } from "./pipes/umea.js";
+import { job } from "../jobs.js";
 
 
 export function units(): Router {
 
 	return Router()
 
-		.post("/coimbra", worker(Coimbra))
-		.post("/iasi", worker(Iasi))
-		.post("/jena", worker(Jena))
-		.post("/linz", worker(Linz))
-		.post("/pavia", worker(Pavia))
-		.post("/poitiers", worker(Poitiers))
-		.post("/salamanca", worker(Salamanca))
-		.post("/turku", worker(Turku))
-		.post("/umea", worker(Umea));
+		.post("/coimbra", job(Coimbra))
+		.post("/iasi", job(Iasi))
+		.post("/jena", job(Jena))
+		.post("/linz", job(Linz))
+		.post("/pavia", job(Pavia))
+		.post("/poitiers", job(Poitiers))
+		.post("/salamanca", job(Salamanca))
+		.post("/turku", job(Turku))
+		.post("/umea", job(Umea));
 
 }

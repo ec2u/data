@@ -27,6 +27,7 @@ import { fetch } from "@grafctory/data-url";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { type Failure, failure } from "../../pages/failure.js";
+import { allowance } from "../../allowance.js";
 import { Embedded } from "../../pages/render.js";
 import { unbust } from "../../pages/umea.js";
 import { extract } from "../tasks/extract.js";
@@ -84,9 +85,14 @@ type Failed = {
  * drafts, so a page stating no academic year names an offering in the year current at retrieval. Every page is read
  * for its main content, cleared of the noise that changes on every request, and a page whose content, along with its
  * seed, matches the digest recorded with the offering the store holds is skipped before extraction, so an unchanged
- * page costs a fetch and no model call; under `force` every page is extracted and stated afresh. The offering of each
- * remaining page is extracted from its content over its seed, then completed and stated as the sync sink does, one at
- * a time, so a run cut short keeps what it has stated and the next one carries on from there.
+ * page costs a fetch and no model call. The remaining pages are admitted to extraction through the day's
+ * {@link allowance} of the source. The offering of each admitted page is extracted from its content over its seed,
+ * then completed and stated as the sync sink does, one at a time, so a run cut short keeps what it has stated and the
+ * next one carries on from there.
+ *
+ * Pages past the allowance are left as they stand for a later day: the run states everything else and then fails, so
+ * it is reported like any other failed run. Under `force` the stored digests are ignored, so the source counts as not
+ * held yet: every page is extracted and stated afresh, without limit and with no account kept of what is extracted.
  *
  * A page the source fails to serve states nothing and is left to the next run, even if the source answers that the
  * page is gone: a failed request is neither content nor a change. While the page stays in the scan, the offering the
@@ -96,8 +102,9 @@ type Failed = {
  * @param source The identifier of the source listing the offerings
  *
  * @param options The options governing how pages are stated
- * @param options.force Whether every page is extracted afresh, ignoring stored digests, as needed after a change to
- * the extraction prompt that unchanged pages would otherwise never pick up; defaults to `false`
+ * @param options.force Whether every page is extracted afresh, ignoring stored digests and the extraction allowance of
+ * the source, as needed after a change to the extraction prompt that unchanged pages would otherwise never pick up;
+ * defaults to `false`
  * @param options.pipeline The name of the pipe running the sink, labelling its model calls so their cost is charged to it
  *
  * @returns A sink drawing a feed of offering leads and resolving to a tally of what it did
@@ -105,6 +112,9 @@ type Failed = {
  * @throws {@link !RangeError RangeError} While the feed is consumed, if the run would leave in place less than three
  * quarters of the stored offerings, or if the store rejects an offering as invalid, with the offerings the run stated
  * before the failure kept in the store exactly as they were written, each committed on its own
+ *
+ * @throws {@link !RangeError RangeError} After stating everything else, if the extraction allowance of the source
+ * refused any page, leaving it for a later day
  */
 export function crawl(source: Reference, {
 
@@ -120,16 +130,18 @@ export function crawl(source: Reference, {
 
 	const year = getAcademicYear(new Date()); // taken once, so a run straddling the rollover dates all leads alike
 
-	return leads => pipe(
-		(items(leads))
-		(map(lead => immutable({ ...lead, seed: date(lead.seed, year) })))
-		(filter(identified))
-		(tee(
-			leads => {
+	return async leads => {
 
-				const digests = force ? new Set<string>() : stated(source);
+		const digests = Promise.resolve(force ? new Set<string>() : stated(source));
 
-				return pipe(
+		const quota = allowance({ source: pipeline, stored: digests.then(digests => digests.size) });
+
+		const tally = await pipe(
+			(items(leads))
+			(map(lead => immutable({ ...lead, seed: date(lead.seed, year) })))
+			(filter(identified))
+			(tee(
+				leads => pipe(
 					(items(leads))
 					(fork(retrieval, leads => pipe(
 						(items(leads))
@@ -137,22 +149,27 @@ export function crawl(source: Reference, {
 						(filter(isPage))
 					)))
 					(filter(async ({ hash }) => !(await digests).has(hash)))
+					(quota.admit(({ lead, hash }) => ({ entry: lead.url, current: hash })))
 					(fork(analysis, pages => pipe(
 						(items(pages))
 						(extract(pipeline))
 					)))
 					(complete(source, pipeline))
-				);
+				),
+				leads => pipe(
+					(items(leads))
+					(flat(map(({ seed }) => named(source, seed))))
+					(retract(source))
+				)
+			))
+			(settle())
+		);
 
-			},
-			leads => pipe(
-				(items(leads))
-				(flat(map(({ seed }) => named(source, seed))))
-				(retract(source))
-			)
-		))
-		(settle())
-	);
+		quota.close(); // what the run was admitted to state is committed: a refused page now fails it
+
+		return tally;
+
+	};
 
 
 	function identified({ url, seed }: Lead): boolean {

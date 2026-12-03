@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { worker } from "@grafctory/gate/worker";
 import { Router } from "express";
 import { CoimbraUniversity } from "./pipes/coimbra-university.js";
 import { IasiUniversity360 } from "./pipes/iasi-university-360.js";
@@ -25,20 +24,21 @@ import { PoitiersUniversity } from "./pipes/poitiers-university.js";
 import { SalamancaUniversity } from "./pipes/salamanca-university.js";
 import { TurkuUniversity } from "./pipes/turku-university.js";
 import { UmeaUniversity } from "./pipes/umea-university.js";
+import { job } from "../jobs.js";
 
 
 export function events(): Router {
 
 	return Router()
 
-		.post("/coimbra-university", worker(CoimbraUniversity))
-		.post("/iasi-university-360", worker(IasiUniversity360))
-		.post("/jena-university", worker(JenaUniversity))
-		.post("/linz-university", worker(LinzUniversity))
-		.post("/pavia-university", worker(PaviaUniversity))
-		.post("/poitiers-university", worker(PoitiersUniversity))
-		.post("/salamanca-university", worker(SalamancaUniversity))
-		.post("/turku-university", worker(TurkuUniversity))
-		.post("/umea-university", worker(UmeaUniversity));
+		.post("/coimbra-university", job(CoimbraUniversity))
+		.post("/iasi-university-360", job(IasiUniversity360))
+		.post("/jena-university", job(JenaUniversity))
+		.post("/linz-university", job(LinzUniversity))
+		.post("/pavia-university", job(PaviaUniversity))
+		.post("/poitiers-university", job(PoitiersUniversity))
+		.post("/salamanca-university", job(SalamancaUniversity))
+		.post("/turku-university", job(TurkuUniversity))
+		.post("/umea-university", job(UmeaUniversity));
 
 }
