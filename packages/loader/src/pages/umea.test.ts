@@ -98,6 +98,26 @@ describe("unbust", () => {
 });
 
 
+describe("unbust on signed image addresses", () => {
+
+	const image = "https://scontent-arn2-1.xx.fbcdn.net/v/t39.30808-1/901265795_n.avif";
+
+	it("yields the same addresses whatever signature the host states", async () => {
+
+		expect(sources(unbust(await page(`${image}?stp=c0.0.578.578a&amp;oh=00_AfA&amp;oe=6934A1B2`))))
+			.toEqual(sources(unbust(await page(`${image}?stp=c0.0.578.578a&amp;oh=00_AfB&amp;oe=6935F3C4`))));
+
+	});
+
+	it("drops the whole query of a signed image address", async () => {
+
+		expect(sources(unbust(await page(`${image}?oh=00_AfA&amp;oe=6934A1B2`)))).toEqual([image]);
+
+	});
+
+});
+
+
 describe("unfeed", () => {
 
 	const group = "https://www.umu.se/forskning/grupper/air/";

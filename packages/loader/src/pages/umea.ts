@@ -24,6 +24,11 @@ import { findAll, removeElement } from "domutils";
 const CacheBusted = /^https:\/\/www\.umu\.se\//;
 
 /**
+ * Image addresses of hosts that sign each address anew, stating the signature and its expiry as query parameters.
+ */
+const Signed = /^https:\/\/[^/]+\.fbcdn\.net\//;
+
+/**
  * The site whose pages embed news feeds and state the departments of a group under either of two addresses.
  */
 const Site = "https://www.umu.se/";
@@ -52,6 +57,9 @@ const News = /^https:\/\/www\.umu\.se\/(en\/)?(nyheter|news)\//;
  * every run. Addresses stated relative to the page are matched against the site the page belongs to and returned
  * resolved against it. Images of other sites, and query parameters other than the version, are kept as stated.
  *
+ * Images served by hosts that sign each address anew, as the Facebook content network does for the profile pictures
+ * unit sites embed, lose their whole query, which states nothing but the signature and its expiry.
+ *
  * @param tree The parsed page
  *
  * @returns A copy of `tree` stating its image addresses without the rotating version, leaving `tree` as it stands
@@ -74,10 +82,10 @@ export function unbust(tree: AnyNode): AnyNode {
 
 		const src = resolved(element);
 
-		return element.name === "img"
-			&& src !== undefined
-			&& CacheBusted.test(src)
-			&& URL.parse(src)?.searchParams.has("v") === true;
+		return element.name === "img" && src !== undefined && (
+			CacheBusted.test(src) && URL.parse(src)?.searchParams.has("v") === true
+			|| Signed.test(src) && URL.parse(src)?.search !== ""
+		);
 
 	}
 
@@ -89,7 +97,7 @@ export function unbust(tree: AnyNode): AnyNode {
 
 		const url = new URL(src);
 
-		url.searchParams.delete("v");
+		if ( Signed.test(src) ) { url.search = ""; } else { url.searchParams.delete("v"); }
 
 		return url.href;
 

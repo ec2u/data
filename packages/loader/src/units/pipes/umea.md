@@ -37,7 +37,8 @@ stands directly under the university and is classified against the EC2U organisa
 - **2026-12-03** – pages under `www.umu.se` are read without the news their department lists or teases on them
   (blocks `generelltlistblock` and `standardsidapuff` linking `/nyheter/` or `/en/news/`), and with news items and the
   departments of a group (`programmeOverview`) linked under their Swedish addresses, as the site serves either
-  language at random; page addresses carrying a query string get a record under an escaped name
+  language at random; page addresses carrying a query string get a record under an escaped name; images served
+  from `*.fbcdn.net`, as on `www.cere.se`, drop the signature the host states anew in their query
 - **2026-11-26** – image addresses under `www.umu.se` drop the `v` version the site draws anew on every page view, as
 	funder logos carry one, so that unchanged pages are no longer extracted again on every run
 - **2026-10-28** – ported to the TypeScript loader: unchanged pages skipped before extraction, names and descriptions
