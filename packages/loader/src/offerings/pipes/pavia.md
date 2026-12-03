@@ -33,6 +33,8 @@ outcomes (`OBIETT_FORM`), prerequisites (`PREREQ`) and examination requirements 
 it states, and `OB_SVIL_SOS` is read for the SDGs it numbers. Names shared by several programs are qualified with the
 cohort of their catalogue page, names shared by several courses with the name of their program.
 
+- **2026-12-03** – keep the answer of each catalogue page probe, a failed request leaving it as it stands, so that a
+	catalogue outage no longer drops program and course links or swaps a program page for that of an older cohort
 - **2026-11-30** – state teaching and study hours rounded to the whole hour, so that a span written as a fraction
 	no longer stands apart from the same span written whole; a positive amount states at least one hour
 - **2026-11-26** – UGov text sections holding punctuation alone (`=`, `--`, `/`) are read as stating nothing; names of

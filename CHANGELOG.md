@@ -110,6 +110,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Pavia program and course links no longer come and go with catalogue outages: the answer of each catalogue page probe
+	is kept, and a failed request leaves it as it stands instead of dropping the link or taking an older cohort page, so
+	the affected offerings are no longer translated and classified again on the nights the catalogue fails to answer
 - Program and course durations are stated in one form per span, so the Duration facets of the catalogues no longer
   list the same length of time twice and count each entry short: equivalent calendar spans are written alike, teaching
   and study hours are rounded to the whole hour, and the Salamanca teaching periods are read as the calendar terms

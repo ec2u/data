@@ -25,10 +25,12 @@ import { flat, fork, map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { createVault } from "@grafctory/gear/vault";
 import { xml, xpath, type XPath } from "@grafctory/mime-xml";
+import { settle } from "@grafctory/data-store";
 import { fetch } from "@grafctory/data-url";
 import { reject } from "@grafctory/http/reject";
 import { log } from "@grafctory/tape";
 import { execute } from "../../index.core.js";
+import { prober } from "../../pages/probe.js";
 import { type CourseDraft, type Draft, type ProgramDraft, sync } from "../sinks/sync.js";
 import { courses, type OfferRecord, type Page, pages, program, programs, qualify } from "./pavia.core.js";
 
@@ -69,6 +71,9 @@ if ( import.meta.main ) {
  * retracted wholesale. Programs and courses are linked to their catalogue pages where the catalogue confirms them, and
  * qualified as {@link programs} and {@link courses} describe, before being stated.
  *
+ * The answers of the catalogue are kept across runs, whatever becomes of the run. A request the catalogue fails to
+ * serve leaves a link as it last stood, rather than dropping it or swapping it for the page of an older cohort.
+ *
  * @returns A promise resolving to a tally of what the run did
  */
 export async function Pavia() {
@@ -79,6 +84,8 @@ export async function Pavia() {
 
 	const [url, user, password] = await Promise.all([vault(PlanURL), vault(PlanUser), vault(PlanPassword)]);
 	const authorization = `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`;
+
+	const probes = prober(Pipeline);
 
 	const harvests = await pipe(
 		(items(await listing(offer)))
@@ -91,6 +98,11 @@ export async function Pavia() {
 
 	const stated = programs(harvests.flatMap(({ program }) => program === undefined ? [] : [program]));
 	const taught = qualify(harvests.flatMap(({ courses }) => courses), stated);
+
+	await pipe( // what the catalogue answered is kept whatever becomes of the run, so later runs go by it
+		(probes.deltas())
+		(settle())
+	);
 
 	return pipe(
 		(items<Draft>([...stated, ...taught]))
@@ -117,7 +129,7 @@ export async function Pavia() {
 			: [];
 
 		const located = await Promise.all(plans.flatMap(courses).map(async ({ draft, page }) =>
-			page !== undefined && await resolves(page.probe) ? immutable({ ...draft, url: [page.url] }) : draft
+			page !== undefined && await probes.resolves(page.probe) === true ? immutable({ ...draft, url: [page.url] }) : draft
 		));
 
 		if ( draft === undefined ) {
@@ -131,6 +143,29 @@ export async function Pavia() {
 			courses: located
 
 		});
+
+	}
+
+	/**
+	 * Finds the first page the catalogue confirms, going by its last answer where a request fails.
+	 *
+	 * Ends with no page at a page the catalogue never answered about, as walking on could skip the page that exists.
+	 */
+	async function first<P extends Page>([page, ...rest]: readonly P[]): Promise<Optional<P>> {
+
+		if ( page === undefined ) {
+
+			return undefined;
+
+		} else {
+
+			const present = await probes.resolves(page.probe);
+
+			return present === undefined ? undefined
+				: present ? page
+					: first(rest);
+
+		}
 
 	}
 
@@ -181,24 +216,4 @@ async function listing(offer: number, start = 0): Promise<readonly OfferRecord[]
 
 	return page.length < PageSize ? page : [...page, ...await listing(offer, start+PageSize)];
 
-}
-
-/**
- * Finds the first page the catalogue confirms.
- */
-async function first<P extends Page>(pages: readonly P[]): Promise<Optional<P>> {
-	return pages.length === 0 ? undefined
-		: await resolves(pages[0].probe) ? pages[0]
-			: first(pages.slice(1));
-}
-
-/**
- * Checks whether a catalogue API endpoint answers, as it does only for a page that exists.
- */
-async function resolves(url: string): Promise<boolean> {
-	return (await pipe(
-		(items([new Request(url, { method: "HEAD" })]))
-		(fetch(reject()))
-		(toArray())
-	)).length > 0;
 }
