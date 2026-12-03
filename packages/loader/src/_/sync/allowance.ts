@@ -15,12 +15,17 @@
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import { base } from "@ec2u/data-shared";
+import { integer } from "@grafctory/blue/number";
+import { id, required, resource } from "@grafctory/blue/resource";
+import { date } from "@grafctory/blue/string";
+import { createNamespace, resolve } from "@grafctory/core/resource";
 import { createStore } from "@grafctory/data-store";
 import type { Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { service } from "@grafctory/gear";
 import { log } from "@grafctory/tape";
-import { charged, day, Spending } from "./records.js";
+import { day } from "./records.js";
 
 
 /**
@@ -32,6 +37,18 @@ const Floor = 10;
  * The share of the entries held for a source that may be extracted in a day.
  */
 const Share = 0.05;
+
+
+/**
+ * The terms spending records are stated with.
+ *
+ * Declared here rather than among the shared vocabularies, as nothing a record states is published.
+ */
+const terms = createNamespace(resolve(base, "terms#"), [
+	"Spending",
+	"day",
+	"spent"
+]);
 
 
 const logger = log(import.meta.url);
@@ -48,11 +65,6 @@ export type Extraction = {
 	 * The address or name the entry is known by.
 	 */
 	readonly entry: string
-
-	/**
-	 * The key the store holds for the entry; absent if the entry is new or the sink keeps no key per entry.
-	 */
-	readonly stored?: string
 
 	/**
 	 * The key computed for the entry by this run.
@@ -204,13 +216,13 @@ export function allowance({
 
 			for await (const entry of entries) { // a generator, as admission depends on how many entries came before
 
-				const { entry: name, stored, current } = await describe(entry);
+				const { entry: name, current } = await describe(entry);
 
 				if ( await enter(await limit) ) {
 
 					state.admitted++;
 
-					logger.info`extracting <${name}> of <${source}>: key ${stored ?? "none"} >> ${current}`;
+					logger.info`extracting <${name}> of <${source}>: key <${current}>`;
 
 					yield entry;
 
@@ -240,6 +252,41 @@ export function allowance({
 }
 
 /**
+ * The record of what a source had extracted on a day.
+ *
+ * Private bookkeeping of the loader, like the page records: it belongs to no dataset and is no resource of the hub.
+ */
+function Spending() {
+	return resource({
+
+		space: terms,
+		class: terms.Spending,
+
+		name: "Extraction Spending",
+		description: "The record the loader keeps of the entries it extracted from a source on a day."
+
+	}, {
+
+		id: id(),
+
+		day: required(date, {
+
+			name: "Spending Day",
+			description: "The day the entries were extracted."
+
+		}),
+
+		spent: required(integer({ minInclusive: 0 }), {
+
+			name: "Spending Count",
+			description: "The number of entries extracted on the day."
+
+		})
+
+	});
+}
+
+/**
  * Creates the account of what a source had extracted today, as kept in the store.
  *
  * @param source The source the account is kept for
@@ -250,7 +297,7 @@ function account(source: string): Ledger {
 
 	const store = service(createStore);
 
-	const entry = charged(source);
+	const entry = resolve(base, `/allowances/${encodeURIComponent(source)}`);
 	const today = day();
 
 	return {

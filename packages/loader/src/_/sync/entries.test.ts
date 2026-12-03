@@ -24,7 +24,7 @@ import type { Store } from "@grafctory/keep";
 import { configureSync, resetSync } from "@grafctory/tape";
 import { describe, expect, it } from "vitest";
 import type { Allowance, Extraction } from "./allowance.js";
-import { attend, type Entry, roster } from "./entries.js";
+import { attend, type Entry, register, roster } from "./entries.js";
 import { Page, pages } from "./records.js";
 import { createWitness, type Reading, type Witness } from "./witness.js";
 
@@ -96,20 +96,20 @@ function state([, , state]: Delta): object {
 }
 
 /**
- * Names the record of the entry listed as `name`, as every roster of {@link pipeline} names it.
+ * Names the record of the entry listed as `name`, as every register of {@link pipeline} names it.
  */
 function filing(name = entry): string {
-	return roster({ pipeline, force: true, today }).filing(name);
+	return register({ pipeline, force: true, today }).filing(name);
 }
 
 
-describe("roster()", () => {
+describe("register()", () => {
 
 	describe("filing()", () => {
 
 		it("files the records of a pipe under its own source, one per entry", async () => {
 
-			const entries = roster({ pipeline, force: true, today });
+			const entries = register({ pipeline, force: true, today });
 
 			expect(entries.source).toBe(source);
 			expect(entries.filing(entry)).toMatch(new RegExp(`^${source}/\\w+$`));
@@ -125,8 +125,8 @@ describe("roster()", () => {
 
 			const stored = { [filing()]: { digest: "key" } };
 
-			expect(await storing(stored, () => roster({ pipeline, today, known: new Set(["a", "b"]) }).held)).toBe(2);
-			expect(await storing(stored, () => roster({ pipeline, today }).held)).toBe(1);
+			expect(await storing(stored, () => register({ pipeline, today, known: new Set(["a", "b"]) }).held)).toBe(2);
+			expect(await storing(stored, () => register({ pipeline, today }).held)).toBe(1);
 
 		});
 
@@ -134,7 +134,7 @@ describe("roster()", () => {
 
 			const stored = { [filing()]: { digest: "key" } };
 
-			expect(await storing(stored, () => roster({ pipeline, today, force: true, known: new Set(["key"]) }).held))
+			expect(await storing(stored, () => register({ pipeline, today, force: true, known: new Set(["key"]) }).held))
 				.toBe(0);
 
 		});
@@ -144,7 +144,7 @@ describe("roster()", () => {
 	describe("judge()", () => {
 
 		async function judging(stored: Readonly<Record<string, object>>, key: string, known?: ReadonlySet<string>) {
-			return storing(stored, () => roster({ pipeline, today, ...(known === undefined ? {} : { known }) }).judge(entry, key));
+			return storing(stored, () => register({ pipeline, today, ...(known === undefined ? {} : { known }) }).judge(entry, key));
 		}
 
 		describe("entries never recorded", () => {
@@ -174,7 +174,7 @@ describe("roster()", () => {
 
 				const [first, second] = await storing({}, async () => {
 
-					const entries = roster({ pipeline, today });
+					const entries = register({ pipeline, today });
 
 					return Promise.all([entries.judge(entry, "key"), entries.judge(entry, "other")]);
 
@@ -193,7 +193,7 @@ describe("roster()", () => {
 
 				const [, messages] = await logged(() => storing({}, async () => {
 
-					const entries = roster({ pipeline, today });
+					const entries = register({ pipeline, today });
 
 					await entries.judge(entry, "key");
 					await entries.judge(entry, second);
@@ -320,7 +320,7 @@ describe("roster()", () => {
 
 				const stored = { [filing()]: { digest: "key", fetched: today, crawled: today, changes: 4 } };
 
-				const judged = await storing(stored, () => roster({
+				const judged = await storing(stored, () => register({
 					pipeline, today, force: true, known: new Set(["key"])
 				}).judge(entry, "key"));
 
@@ -339,7 +339,7 @@ describe("roster()", () => {
 
 				const readings: Reading[] = []; // filled by the witness as entries are judged
 
-				await storing(stored, () => roster({ pipeline, today }).judge(entry, key), reading => {
+				await storing(stored, () => register({ pipeline, today }).judge(entry, key), reading => {
 					readings.push(reading);
 				});
 
@@ -373,7 +373,7 @@ describe("roster()", () => {
 		async function attempting(stored: Readonly<Record<string, object>>, key: string, succeeded: boolean) {
 			return storing(stored, async () => {
 
-				const entries = roster({ pipeline, today });
+				const entries = register({ pipeline, today });
 
 				await entries.judge(entry, key);
 
@@ -476,7 +476,7 @@ describe("roster()", () => {
 
 			const [, messages] = await logged(() => storing(stored, async () => {
 
-				const entries = roster({ pipeline, today, known: new Set(["carried"]) });
+				const entries = register({ pipeline, today, known: new Set(["carried"]) });
 
 				await entries.judge("new", "key");
 				await entries.judge("unchanged", "key");
@@ -522,7 +522,7 @@ describe("roster()", () => {
 
 				const written = await storing(record === undefined ? {} : { [filing()]: record }, async () => {
 
-					const entries = roster({ pipeline, today: day, ...(known === undefined ? {} : { known }) });
+					const entries = register({ pipeline, today: day, ...(known === undefined ? {} : { known }) });
 					const { deltas, due } = await entries.judge(entry, key);
 
 					return due ? { attempt: entries.attempted(entry, key, succeeds) } : { attempt: undefined, deltas };
@@ -653,7 +653,7 @@ describe("attend()", () => {
 
 		const deltas = await storing(stored, () => pipe(
 			(items(drafts.map(draft => ({ hash: "key", draft }))))
-			(attend(roster({ pipeline, today, known: new Set(["carried"]) }), quota, {
+			(attend(register({ pipeline, today, known: new Set(["carried"]) }), quota, {
 				concurrency: 1, name: draft => draft, id: resource, complete
 			}))
 			(toArray())
@@ -718,6 +718,126 @@ describe("attend()", () => {
 		expect(deltas.map(state)).toEqual([{
 			id: filing("new"), source, digest: "key", fetched: today, changes: 0, failures: 1
 		}]);
+
+	});
+
+});
+
+describe("roster()", () => {
+
+	function resource(draft: string): string {
+		return `https://data.ec2u.eu/units/${draft}`;
+	}
+
+	/**
+	 * Runs `task` against a stand-in for the store holding the records `stored` for {@link source}, and keeping the
+	 * account of what the source had extracted today.
+	 */
+	async function accounting<V>(stored: readonly string[], task: () => Promise<V>): Promise<V> {
+
+		const account: object[] = []; // filled as the day's account is replaced, the last entry standing
+
+		// ;(cast) a stand-in for the store, answering the listing of records and keeping the one account
+
+		const store = {
+
+			lookup: async ({ entry, shape }: { entry: string, shape: () => unknown }) => (shape(), entry === pages.id
+					? { id: pages.id, resources: stored.map(id => ({ id, source })) }
+					: { id: entry, ...account.at(-1) }
+			),
+
+			insert: async ({ state }: { state: object }) => { account.push(state); }
+
+		} as unknown as Store;
+
+		return executor(bind(createStore, () => store))(task);
+
+	}
+
+	/**
+	 * Attends to `drafts` with a roster of {@link pipeline}, against the records `stored`.
+	 *
+	 * @returns The resources stated and the outcome of closing the roster
+	 */
+	async function attending(stored: readonly string[], drafts: readonly string[]) {
+		return accounting(stored, async () => {
+
+			const entries = roster({ pipeline, today });
+
+			const deltas = await pipe(
+				(items(drafts.map(draft => ({ hash: "key", draft }))))
+				(entries.attend<string>({
+					concurrency: 1,
+					name: draft => draft,
+					id: resource,
+					complete: feed => pipe(
+						(items(feed))
+						(map(({ draft }) => delta(resource(draft), Page, { id: resource(draft), source })))
+					)
+				}))
+				(toArray())
+			);
+
+			return {
+				stated: deltas.map(([id]) => id).filter(id => !id.startsWith(source)),
+				recorded: deltas.map(([id]) => id).filter(id => id.startsWith(source)),
+				close: () => entries.close()
+			};
+
+		});
+	}
+
+	const drafts = Array.from({ length: 12 }, (_, index) => `unit-${index}`);
+
+	describe("attend()", () => {
+
+		it("completes and records every entry of a source the store does not hold yet", async () => {
+
+			const { stated, recorded, close } = await attending([], drafts);
+
+			expect(stated).toEqual(drafts.map(resource));
+			expect(recorded).toEqual(drafts.map(filing));
+			expect(close).not.toThrow();
+
+		});
+
+		it("completes the first entries of a source already held, up to the allowance of the day", async () => {
+
+			const { stated } = await attending([filing("unit-held")], drafts);
+
+			expect(stated).toEqual(drafts.slice(0, 10).map(resource));
+
+		});
+
+	});
+
+	describe("delist()", () => {
+
+		it("retracts the records of the entries the source no longer names", async () => {
+
+			const stored = ["unit-1", "unit-2", "unit-3"].map(filing);
+
+			const deltas = await accounting(stored, () => pipe(
+				(items(["unit-1", "unit-2"]))
+				(roster({ pipeline, today }).delist())
+				(toArray())
+			));
+
+			expect(deltas).toEqual([[filing("unit-3"), Page, null]]);
+
+		});
+
+	});
+
+	describe("close()", () => {
+
+		it("fails the run once an entry was refused", async () => {
+
+			const { close } = await attending([filing("unit-held")], drafts);
+
+			expect(close).toThrow(RangeError);
+
+		});
 
 	});
 

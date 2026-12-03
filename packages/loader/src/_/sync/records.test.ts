@@ -24,7 +24,7 @@ import { toArray } from "@grafctory/flow/sinks";
 import { bind, executor } from "@grafctory/gear";
 import type { Store } from "@grafctory/keep";
 import { describe, expect, it } from "vitest";
-import { address, delist, filed, listed, Page, pages, Pages, recall, Request } from "./records.js";
+import { address, delist, entered, filed, listed, Page, pages, Pages, recall, Unserved } from "./records.js";
 
 
 const source = "https://data.ec2u.eu/pages/units/test";
@@ -184,27 +184,39 @@ describe("Page()", () => {
 
 });
 
-describe("Request()", () => {
+describe("Unserved()", () => {
 
 	it("assembles", async () => {
-		expect(() => Request()).not.toThrow();
+		expect(() => Unserved()).not.toThrow();
 	});
 
 	it("states a failed request on the record of its page", async () => {
-		expect(Request().class).toBe(Page().class);
+		expect(Unserved().class).toBe(Page().class);
 	});
 
 	it("leaves the fingerprint and the content of the page alone", async () => {
-		expect(Object.keys(Request().members)).toEqual(["id", "source", "asked", "outcome"]);
+		expect(Object.keys(Unserved().members)).toEqual(["id", "source", "asked", "outcome"]);
 	});
 
 	it("names its properties as the page record does", async () => {
 
-		const { source, asked, outcome } = Request().members;
+		const { source, asked, outcome } = Unserved().members;
 		const page = Page().members;
 
 		expect([source.forward, asked.forward, outcome.forward])
 			.toEqual([page.source.forward, page.asked.forward, page.outcome.forward]);
+
+	});
+
+});
+
+describe("entered()", () => {
+
+	it("names the record of an entry under its source, one per name", async () => {
+
+		expect(entered(source, "unit-1")).toMatch(new RegExp(`^${source}/\\w+$`));
+		expect(entered(source, "unit-1")).toBe(entered(source, "unit-1"));
+		expect(entered(source, "unit-1")).not.toBe(entered(source, "unit-2"));
 
 	});
 

@@ -41,9 +41,7 @@ import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctor
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { normalize } from "@kxta/core/temporal.js";
-import { allowance } from "../../_/sync/allowance.js";
-import { attend, roster } from "../../_/sync/entries.js";
-import { delist } from "../../_/sync/records.js";
+import { roster } from "../../_/sync/index.js";
 import { classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 
@@ -172,7 +170,7 @@ export type Attached = Entry & {
  * listing costs a comparison per entry. The first run keeping records takes over the digests stored with the offerings,
  * so it completes none of the entries an earlier run had already stated, as long as they still read the same.
  *
- * The remaining drafts are admitted to completion through the day's {@link allowance} of the source, then completed and
+ * The remaining drafts are admitted to completion through the day's allowance of the source, then completed and
  * stated along with their provider and instructors, as {@link complete} describes. Drafts past the allowance are left
  * as they stand for a later day: the run states everything else and then fails, so it is reported like any other failed
  * run. Every attempt is recorded, whatever its outcome, and a draft dropped on the way is named in the log. It then
@@ -223,8 +221,6 @@ export function sync(source: Reference, {
 			known: force ? new Set<string>() : stated(source) // offerings completed before records were kept
 		});
 
-		const quota = allowance({ source: pipeline, stored: entries.held });
-
 		const tally = await pipe(
 			(items(drafts))
 			(map(draft => date(draft, year)))
@@ -233,7 +229,7 @@ export function sync(source: Reference, {
 					(items(drafts))
 					(filter(identified))
 					(map((draft): Entry => ({ hash: digest(draft), draft })))
-					(attend(entries, quota, {
+					(entries.attend<Draft>({
 						concurrency: analysis,
 						name,
 						id: name,
@@ -249,15 +245,13 @@ export function sync(source: Reference, {
 					(items(drafts))
 					(map(identify))
 					(trim())
-					(map(id => entries.filing(id)))
-					(delist(entries.source))
+					(entries.delist())
 				)
 			))
 			(settle())
 		);
 
-		entries.close();
-		quota.close(); // what the run was admitted to state is committed: a refused entry now fails it
+		entries.close(); // what the run was admitted to state is committed: a refused entry now fails it
 
 		return tally;
 

@@ -26,10 +26,7 @@ import { distinct, filter, flat, fork, map, mix, tee, trim, when } from "@grafct
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, settle, type Tally } from "@grafctory/data-store";
-import { type Allowance, allowance } from "../../_/sync/allowance.js";
-import { type Read, read } from "../../_/sync/read.js";
-import { address, delist } from "../../_/sync/records.js";
-import { type Tracker, tracker } from "../../_/sync/track.js";
+import { type Read, read, type Tracker, tracker } from "../../_/sync/index.js";
 import { classify } from "../tasks/classify.js";
 import { convert } from "../tasks/convert.js";
 import { extract } from "../tasks/extract.js";
@@ -48,7 +45,7 @@ const analysis = 10; // the number of pages analysed at the same time by the mod
  * {@link harvest} cleaner and judged against the record kept of it, as {@link tracker} describes: a page reading as
  * it did when its event was last extracted costs a fetch and no model call, whatever became of that event, and one
  * that keeps reading differently is extracted at growing intervals. The remaining pages are admitted to extraction
- * through the day's {@link allowance} of the source. The event of each admitted page is extracted and classified, and
+ * through the day's allowance of the source. The event of each admitted page is extracted and classified, and
  * the attempt is recorded with the page whether or not it yielded an event. An event worth publishing is stated, and
  * a page that is no longer worth publishing withdraws the event it once stated from the dataset.
  *
@@ -58,7 +55,7 @@ const analysis = 10; // the number of pages analysed at the same time by the mod
  *
  * A page the source fails to serve is left to the next run: the failed request is recorded with the page, and is
  * neither content nor a change. The records of the pages the scan no longer lists are retracted along with their
- * events, once the scan has been drawn whole and as {@link delist} describes. The events of the university of the
+ * events, once the scan has been drawn whole and as {@link tracker} describes. The events of the university of the
  * publisher that are over are retracted on every run, whether or not their pages are still listed.
  *
  * @param options The options governing how pages are stated
@@ -100,13 +97,11 @@ export function sync({
 			key: ({ document }) => digest(document)
 		});
 
-		const quota = allowance({ source: pipeline, stored: pages.held });
-
 		const tally = await pipe(
 			(items(urls))
 			(tee(
-				insert(pages, quota),
-				retract()
+				insert(pages),
+				retract(pages)
 			))
 			(mix(
 				define(),
@@ -115,8 +110,7 @@ export function sync({
 			(settle())
 		);
 
-		pages.close();
-		quota.close(); // what the run was admitted to state is committed: a refused page now fails it
+		pages.close(); // what the run was admitted to state is committed: a refused page now fails it
 
 		return tally;
 
@@ -135,7 +129,7 @@ export function sync({
 
 	}
 
-	function insert(pages: Tracker<Read>, quota: Allowance): Task<URLLike, Delta> {
+	function insert(pages: Tracker<Read>): Task<URLLike, Delta> {
 
 		// a city is named as it is known locally, the way documents name the cities they place venues in
 
@@ -190,7 +184,7 @@ export function sync({
 						(items(judged))
 						(map(({ page }) => page))
 						(trim())
-						(quota.admit(({ url, document }) => ({ entry: url, current: digest(document) })))
+						(pages.admit())
 						(fork(analysis, retrieved => pipe(
 							(items(retrieved))
 							(map(attempt))
@@ -257,12 +251,12 @@ export function sync({
 
 	}
 
-	function retract(): Task<URLLike, Delta> {
+	function retract(pages: Tracker<Read>): Task<URLLike, Delta> {
 		return urls => pipe(
 			(items(urls))
 			(map(String))
-			(delist(publisher.id, id => [ // a page the source no longer lists takes its event with it
-				delta(getEventId(address(id)), Event, null)
+			(pages.delist(url => [ // a page the source no longer lists takes its event with it
+				delta(getEventId(url), Event, null)
 			]))
 		);
 	}

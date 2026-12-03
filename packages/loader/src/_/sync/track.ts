@@ -17,11 +17,13 @@
 import { opt, type Optional } from "@grafctory/core";
 import { immutable } from "@grafctory/core/values";
 import { createStore, delta, type Delta } from "@grafctory/data-store";
+import type { Task } from "@grafctory/flow";
 import { service } from "@grafctory/gear";
 import { log } from "@grafctory/tape";
+import { allowance } from "./allowance.js";
 import { difference } from "./difference.js";
 import { type Cleaner, type Failed, isRead, type Read, restore } from "./read.js";
-import { day, listed, Page, recall, record, Request } from "./records.js";
+import { address, day, delist, filed, listed, Page, recall, record, Unserved } from "./records.js";
 import { unpack } from "./snapshot.js";
 import { assess, attempted, type Standing, standing } from "./verdict.js";
 import { createWitness } from "./witness.js";
@@ -53,16 +55,10 @@ export type Judged<P extends Read> = {
 export type Tracker<P extends Read> = {
 
 	/**
-	 * The number of pages the store holds for the source, whether as records or, for pages read before records were
-	 * kept, as the keys carried over from the entries extracted from them; zero under `force`.
-	 */
-	readonly held: Promise<number>
-
-	/**
 	 * Judges a page against its record.
 	 *
-	 * A page the source failed to serve is no content and no change: its failed request is {@link failed | recorded}
-	 * and nothing is extracted. A page is judged once a run: a scan listing it again states and extracts nothing more.
+	 * A page the source failed to serve is no content and no change: its failed request is stated on its record, leaving
+	 * the rest of it alone, and nothing is extracted. A page is judged once a run: a scan listing it again states and extracts nothing more.
 	 *
 	 * @param page The page as read, or the failure of its request
 	 * @param id The identifier of the record of the page; defaults to the one named after its address
@@ -73,14 +69,12 @@ export type Tracker<P extends Read> = {
 	judge(page: P | Failed, id?: string): Promise<Judged<P>>
 
 	/**
-	 * Records a request the source failed to serve.
+	 * Creates a task admitting pages {@link judge | judged} to need extraction while the allowance of the day lasts.
 	 *
-	 * @param failed The page asked for and the failure of its request
-	 * @param id The identifier of the record of the page; defaults to the one named after its address
-	 *
-	 * @returns The change stating the failed request on the record of the page, leaving the rest of it alone
+	 * @returns A task passing on the pages admitted, in the order they come; pages past the allowance are dropped and
+	 * left as they stand for a later day
 	 */
-	failed(failed: Failed, id?: string): Delta
+	admit(): Task<P>
 
 	/**
 	 * Records an extraction attempt on a page {@link judge | judged} to need one.
@@ -94,7 +88,23 @@ export type Tracker<P extends Read> = {
 	attempted(page: P, succeeded: boolean, id?: string): Delta
 
 	/**
-	 * Closes the run, logging what became of the pages it read.
+	 * Creates a task retiring the records of the pages the source no longer lists.
+	 *
+	 * Draws the whole scan and then retracts the records it never named, unless so many are missing at once that the
+	 * scan is more likely to be broken than the source to have been emptied.
+	 *
+	 * @param along The deltas retracting what a page no longer listed takes with it, given its address, for pages
+	 * whose records are named after it; defaults to none
+	 *
+	 * @returns A task converting the feed of the addresses scanned, or of the identifiers the pages were judged
+	 * under, into a feed of deltas retracting stale records, each followed by the deltas `along` states for it
+	 */
+	delist(along?: (url: string) => readonly Delta[]): Task<string, Delta>
+
+	/**
+	 * Closes the run, once it has committed what it was admitted to extract, logging what became of the pages it read.
+	 *
+	 * @throws {@link !RangeError RangeError} If any page was refused admission, naming how many
 	 */
 	close(): void
 
@@ -122,13 +132,16 @@ export type Tracker<P extends Read> = {
  * nothing is extracted. A page with no record whose key is among the `known` ones was read before records were kept:
  * it gets a record carrying that key over, and nothing is extracted from it either.
  *
- * Under `force` every page is extracted afresh, whatever its record states.
+ * A source the store already holds may have only a small share of its pages extracted in a day, as {@link allowance}
+ * states: pages past that share are refused admission and fail the run when it closes, unless an operator lifted the
+ * limit. Under `force` every page is extracted afresh, whatever its record states, and without limit.
  *
  * Every page read is shown to the {@link createWitness witness} of the execution, whatever becomes of it next.
  *
  * @param options The options governing how pages are tracked
- * @param options.source The identifier of the source listing the pages, which their records are filed under
- * @param options.pipeline The name of the pipe reading the pages, naming them in logs
+ * @param options.pipeline The name of the pipe reading the pages, naming them in logs and charged with what it extracts
+ * @param options.source The identifier of the source listing the pages, which their records are filed under; defaults
+ * to one named after `pipeline`, for pipes with no resource of their own to file their pages under
  * @param options.force Whether every page is extracted afresh; defaults to `false`
  * @param options.clean The cleaner the pages are read with, applied to kept pages to tell a new reading of an
  * unchanged page from a changed one
@@ -142,8 +155,8 @@ export type Tracker<P extends Read> = {
  */
 export function tracker<P extends Read>({
 
-	source,
 	pipeline,
+	source = filed(pipeline),
 
 	force = false,
 
@@ -156,8 +169,8 @@ export function tracker<P extends Read>({
 
 }: {
 
-	readonly source: string
 	readonly pipeline: string
+	readonly source?: string
 
 	readonly force?: boolean
 
@@ -175,6 +188,8 @@ export function tracker<P extends Read>({
 
 	const { records, legacy, held } = recall({ source, force, known });
 
+	const quota = allowance({ source: pipeline, stored: held });
+
 	const admitted = new Map<string, Standing & { readonly key: string }>();
 
 	const judged = new Set<string>(); // filled as pages go by: a scan may list a page more than once
@@ -185,8 +200,6 @@ export function tracker<P extends Read>({
 
 
 	return {
-
-		held,
 
 		async judge(page, id = listed(page.url)) {
 
@@ -206,7 +219,9 @@ export function tracker<P extends Read>({
 
 		},
 
-		failed,
+		admit() {
+			return quota.admit(page => ({ entry: page.url, current: key(page) }));
+		},
 
 		attempted(page, succeeded, id = listed(page.url)) {
 
@@ -228,8 +243,16 @@ export function tracker<P extends Read>({
 
 		},
 
+		delist(along = () => []) {
+			return delist(source, id => along(address(id)));
+		},
+
 		close() {
+
 			logger.info`pages of <${pipeline}>: ${Object.entries(counts).map(([name, count]) => `${count} ${name}`).join(", ")}`;
+
+			quota.close();
+
 		}
 
 	};
@@ -304,11 +327,11 @@ export function tracker<P extends Read>({
 
 	}
 
-	function failed({ url, failure: { outcome, status } }: Failed, id = listed(url)): Delta {
+	function failed({ failure: { outcome, status } }: Failed, id: string): Delta {
 
 		counts.failed++;
 
-		return delta(id, Request, immutable({
+		return delta(id, Unserved, immutable({
 			id,
 			source,
 			asked: today,

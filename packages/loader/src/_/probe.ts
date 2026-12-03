@@ -29,9 +29,7 @@ import type { Store, StoreClient } from "@grafctory/keep";
 import { createSPARQLStore } from "@grafctory/keep-sparql";
 import { createGoogleAI, GenerateContentResponse } from "@grafctory/llms-google";
 import { createHTTPRepository } from "@grafctory/wire-sparql-http";
-import { unlimited } from "./sync/allowance.js";
-import { difference } from "./sync/difference.js";
-import { createWitness, type Reading } from "./sync/witness.js";
+import { createWitness, difference, type Reading, unlimited } from "./sync/index.js";
 
 
 const environment = process.env.DATA_ENVIRONMENT || "edge";

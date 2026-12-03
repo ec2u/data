@@ -22,11 +22,8 @@ import { toArray } from "@grafctory/flow/sinks";
 import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { type Delta, settle, type Tally } from "@grafctory/data-store";
-import { allowance } from "../../_/sync/allowance.js";
-import { delist, filed } from "../../_/sync/records.js";
+import { type Read, read, tracker } from "../../_/sync/index.js";
 import { main } from "../../_/clean.js";
-import { type Read, read } from "../../_/sync/read.js";
-import { tracker } from "../../_/sync/track.js";
 import { extract } from "../tasks/extract.js";
 import { complete, retract, stated } from "./sync.js";
 
@@ -59,7 +56,7 @@ export type Page = {
  * {@link tracker} describes: a page reading as it did when its unit was last extracted costs a fetch and no model
  * call, whatever became of that unit, and one that keeps reading differently is extracted at growing intervals. A page
  * read before records were kept is recognised by the digest recorded with its unit, and is not extracted again. The
- * remaining pages are admitted to extraction through the day's {@link allowance} of the source. The unit of each
+ * remaining pages are admitted to extraction through the day's allowance of the source. The unit of each
  * admitted page is extracted from its content, then completed and stated as {@link complete} describes, one at a
  * time, and the attempt is recorded with the page whether or not it yielded a unit, so a run cut short keeps what it
  * has stated and a page whose unit is dropped along the way is not extracted again on every run.
@@ -73,7 +70,7 @@ export type Page = {
  * the unit the store holds for it is kept rather than retracted. The units the store holds for the university and the
  * scan never named are retracted once the scan has been drawn whole, along with the records of the pages no longer
  * listed. A scan naming too few of them points to a broken source rather than an emptied one: it retracts nothing,
- * as {@link retract} and {@link delist} describe, and the rest of the run still goes through.
+ * as {@link retract} and {@link tracker} describe, and the rest of the run still goes through.
  *
  * @param university The university the units are attributed to
  *
@@ -103,20 +100,15 @@ export function crawl(university: Partner, {
 
 }): Sink<string, Tally> {
 
-	const source = filed(pipeline);
-
 	return async urls => {
 
 		const pages = tracker<Read>({
-			source,
 			pipeline,
 			force,
 			clean: main(),
 			key: ({ document }) => digest(document),
 			known: force ? new Set<string>() : stated(university) // pages read before records were kept
 		});
-
-		const quota = allowance({ source: pipeline, stored: pages.held });
 
 		const draft = extract(university, pipeline);
 		const finish = complete(university, pipeline);
@@ -156,7 +148,7 @@ export function crawl(university: Partner, {
 							(items(judged))
 							(map(({ page }) => page))
 							(trim())
-							(quota.admit(({ url, document }) => ({ entry: url, current: digest(document) })))
+							(pages.admit())
 							(fork(analysis, pages => pipe(
 								(items(pages))
 								(flat(map(async page => items(await attempt(page)))))
@@ -170,14 +162,13 @@ export function crawl(university: Partner, {
 				),
 				urls => pipe(
 					(items(urls))
-					(delist(source))
+					(pages.delist())
 				)
 			))
 			(settle())
 		);
 
-		pages.close();
-		quota.close(); // what the run was admitted to state is committed: a refused page now fails it
+		pages.close(); // what the run was admitted to state is committed: a refused page now fails it
 
 		return tally;
 

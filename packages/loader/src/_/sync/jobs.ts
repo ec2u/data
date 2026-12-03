@@ -20,17 +20,6 @@ import { unlimited } from "./allowance.js";
 
 
 /**
- * The query parameter an operator states on a call to lift the extraction allowances of the run it triggers.
- */
-const Parameter = "allowance";
-
-/**
- * The value of {@link Parameter} lifting the allowances.
- */
-const Lifted = "lifted";
-
-
-/**
  * Creates the handler of an endpoint running a pipe.
  *
  * The pipe runs once per call, under its extraction allowances as {@link schedule} applies them, and the call is
@@ -57,5 +46,5 @@ export function job(pipe: () => Promise<unknown>): RequestHandler {
  * @returns The outcome of `pipe`
  */
 export function schedule(query: Readonly<Record<string, unknown>>, pipe: () => Promise<unknown>): Promise<unknown> {
-	return query[Parameter] === Lifted ? unlimited(pipe) : pipe();
+	return query.allowance === "lifted" ? unlimited(pipe) : pipe();
 }

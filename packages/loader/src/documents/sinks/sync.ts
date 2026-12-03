@@ -31,9 +31,7 @@ import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
-import { type Allowance, allowance } from "../../_/sync/allowance.js";
-import { attend, type Roster, roster } from "../../_/sync/entries.js";
-import { delist } from "../../_/sync/records.js";
+import { type Roster, roster } from "../../_/sync/index.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 
@@ -139,7 +137,7 @@ type Attached = Classified & {
  * run keeping records takes over the digests stored with the documents, so it completes none of the rows an earlier run
  * had already stated, as long as they still read the same. The records of the rows a sheet no longer lists are retired.
  *
- * The remaining drafts are admitted to completion through the day's {@link allowance} of the source. Drafts past the
+ * The remaining drafts are admitted to completion through the day's allowance of the source. Drafts past the
  * allowance are left as they stand for a later day: the run commits everything else and then fails, so it is reported
  * like any other failed run. Every attempt is recorded, whatever its outcome, and a draft dropped on the way is named
  * in the log. It then waits before it is tried again, instead of costing a model call on every run.
@@ -197,24 +195,21 @@ export function sync(university: Partner, {
 			known: force ? new Set<string>() : stated() // documents completed before records were kept
 		});
 
-		const quota = allowance({ source: pipeline, stored: entries.held });
-
 		const tally = await pipe(
 			(items(drafts))
 			(tee(
-				insert(entries, quota),
+				insert(entries),
 				remove(),
 				drafts => pipe(
 					(items(drafts))
-					(map(({ id }) => entries.filing(id)))
-					(delist(entries.source))
+					(map(({ id }) => id))
+					(entries.delist())
 				)
 			))
 			(settle({ atomic: true }))
 		);
 
-		entries.close();
-		quota.close(); // what the run was admitted to state is committed: a refused document now fails it
+		entries.close(); // what the run was admitted to state is committed: a refused document now fails it
 
 		return tally;
 
@@ -236,12 +231,12 @@ export function sync(university: Partner, {
 		);
 	}
 
-	function insert(entries: Roster, quota: Allowance): Task<Draft, Delta> {
+	function insert(entries: Roster): Task<Draft, Delta> {
 
 		return drafts => pipe(
 			(items(drafts))
 			(map((draft): Entry => ({ hash: digest(draft), draft })))
-			(attend(entries, quota, {
+			(entries.attend<Draft>({
 				concurrency: analysis,
 				name: ({ id }) => id,
 				id: ({ id }) => getDocumentId(university.id, id),

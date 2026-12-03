@@ -21,10 +21,9 @@ import { type Feed, pipe } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { find } from "@grafctory/flow/sinks";
 import { map, trim, when } from "@grafctory/flow/tasks";
-import { digest } from "@grafctory/mime-json";
 import { log } from "@grafctory/tape";
 import { failure } from "./failure.js";
-import { day, filed, recall, record } from "./records.js";
+import { day, entered, filed, recall, record } from "./records.js";
 
 
 const logger = log(import.meta.url);
@@ -34,6 +33,16 @@ const logger = log(import.meta.url);
  * What a source answers when asked whether it has a page.
  */
 type Answer = "present" | "absent";
+
+/**
+ * What asking about a page settled: the answer standing for it and, if it differs from the one kept, its record.
+ */
+type Probed = {
+
+	readonly answer: Optional<string>
+	readonly delta?: Delta
+
+}
 
 /**
  * The keeper of the answers a source gave when asked whether it has a page, over a run.
@@ -74,25 +83,27 @@ export type Prober = {
  * last gave a different one. An answer is replaced only by a different one: a request the source fails to serve leaves
  * it as it stands, and is logged. An address is asked about once a run, however many times the run names it.
  *
- * @param pipeline The name of the pipe asking, which the answers are filed under
  * @param options The options governing how answers are kept
+ * @param options.pipeline The name of the pipe asking, which the answers are filed under
+ * @param options.today The day of the run, as an ISO date; defaults to the current day
  *
  * @returns The prober of the pages `pipeline` asks about
  *
  * @throws {@link !Error Error} If no execution is running, as the answers kept are looked up at once
  */
-export function prober(pipeline: string, {
+export function prober({
+
+	pipeline,
 
 	today = day()
 
 }: {
 
-	/**
-	 * The day of the run, as an ISO date; defaults to the current day.
-	 */
+	readonly pipeline: string
+
 	readonly today?: string
 
-} = {}): Prober {
+}): Prober {
 
 	const source = filed(`${pipeline}/probes`);
 
@@ -100,14 +111,14 @@ export function prober(pipeline: string, {
 
 	// filled as questions are asked: an address is asked once a run, so everything naming it gets the same answer
 
-	const asked = new Map<string, Promise<Readonly<{ answer: Optional<string>, delta?: Delta }>>>();
+	const asked = new Map<string, Promise<Probed>>();
 
 
 	return {
 
 		async resolves(url) {
 
-			const id = `${source}/${digest(url)}`;
+			const id = entered(source, url);
 
 			const probed = asked.get(id) ?? probe(id, url);
 
@@ -130,7 +141,7 @@ export function prober(pipeline: string, {
 	};
 
 
-	async function probe(id: string, url: string): Promise<Readonly<{ answer: Optional<string>, delta?: Delta }>> {
+	async function probe(id: string, url: string): Promise<Probed> {
 
 		const kept = (await records).get(id)?.digest;
 		const answer = await ask(url);

@@ -20,10 +20,9 @@ import { items } from "@grafctory/flow/feeds";
 import { toArray } from "@grafctory/flow/sinks";
 import { filter, flat, fork, map, tee } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
-import { digest } from "@grafctory/mime-json";
 import { log } from "@grafctory/tape";
-import type { Allowance } from "./allowance.js";
-import { day, filed, recall, record } from "./records.js";
+import { type Allowance, allowance } from "./allowance.js";
+import { day, delist, entered, filed, recall, record } from "./records.js";
 import { assess, attempted, type Standing, standing } from "./verdict.js";
 import { createWitness } from "./witness.js";
 
@@ -59,9 +58,76 @@ export type Weighed = {
 }
 
 /**
- * The keeper of the records of the entries a pipe reads from source records rather than from pages, over a run.
+ * How the entries of a source are completed.
+ */
+export type Completion<D> = {
+
+	/**
+	 * The most entries completed at the same time.
+	 */
+	readonly concurrency: number
+
+	/**
+	 * Computes the name the source lists a draft under.
+	 */
+	readonly name: (draft: D) => string
+
+	/**
+	 * Computes the identifier of the resource a draft stands for.
+	 */
+	readonly id: (draft: D) => string
+
+	/**
+	 * The task completing entries into the deltas stating their resources and whatever they name.
+	 */
+	readonly complete: Task<Entry<D>, Delta>
+
+}
+
+/**
+ * The keeper of the entries a pipe reads from source records rather than from pages, over a run.
  */
 export type Roster = {
+
+	/**
+	 * Creates a task completing the entries their records call for, while the allowance of the day lasts.
+	 *
+	 * An attempt succeeds if it states the resource the entry stands for, and whatever else it states is passed on even
+	 * if that resource was dropped. The change recording an attempt comes last, so a run cut short never leaves a record
+	 * claiming a resource that was not stated. Entries past the allowance are left as they stand for a later day.
+	 *
+	 * @typeParam D The type of the drafts the entries carry
+	 *
+	 * @param completion How the entries are completed
+	 *
+	 * @returns A task converting a feed of entries into the deltas stating the resources and record changes they call for
+	 */
+	attend<D>(completion: Completion<D>): Task<Entry<D>, Delta>
+
+	/**
+	 * Creates a task retiring the records of the entries the source no longer lists.
+	 *
+	 * Draws the whole scan and then retracts the records it never named, unless so many are missing at once that the
+	 * scan is more likely to be broken than the source to have been emptied.
+	 *
+	 * @returns A task converting the feed of the names the source lists its entries under into a feed of deltas
+	 * retracting stale records
+	 */
+	delist(): Task<string, Delta>
+
+	/**
+	 * Closes the run, once it has committed what it was admitted to complete, logging what became of its entries.
+	 *
+	 * @throws {@link !RangeError RangeError} If any entry was refused admission, naming how many
+	 */
+	close(): void
+
+}
+
+/**
+ * The keeper of the records of the entries a pipe reads from source records rather than from pages, over a run.
+ */
+export type Register = {
 
 	/**
 	 * The identifier of the source the records are filed under.
@@ -122,6 +188,65 @@ export type Roster = {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
+ * Creates the keeper of the entries a pipe reads from source records rather than from pages.
+ *
+ * Each entry is judged against a private record of the loader, as {@link register} states, so that only an entry
+ * reading differently from the last time it was completed is completed again, at the cost of a model call. A source
+ * the store already holds may have only a small share of its entries completed in a day, as {@link allowance} states:
+ * entries past that share are refused and fail the run when it closes, unless an operator lifted the limit.
+ *
+ * @param options The options governing how entries are tracked
+ * @param options.pipeline The name of the pipe reading the entries, which their records are filed under
+ * @param options.force Whether every entry is completed afresh, without limit; defaults to `false`
+ * @param options.known The keys stored with the resources completed before records were kept; defaults to none
+ * @param options.today The day of the run, as an ISO date; defaults to the current day
+ *
+ * @returns The roster of the entries of `pipeline`
+ *
+ * @throws {@link !Error Error} If no execution is running, as the account of the day is kept in the store
+ */
+export function roster(options: {
+
+	readonly pipeline: string
+
+	readonly force?: boolean
+
+	readonly known?: ReadonlySet<string> | Promise<ReadonlySet<string>>
+
+	readonly today?: string
+
+}): Roster {
+
+	const entries = register(options);
+
+	const quota = allowance({ source: options.pipeline, stored: entries.held });
+
+	return {
+
+		attend(completion) {
+			return attend(entries, quota, completion);
+		},
+
+		delist() {
+			return names => pipe(
+				(items(names))
+				(map(entries.filing))
+				(delist(entries.source))
+			);
+		},
+
+		close() {
+
+			entries.close();
+			quota.close();
+
+		}
+
+	};
+
+}
+
+/**
  * Creates the keeper of the records of the entries a pipe reads from source records.
  *
  * One record is kept per entry, whatever becomes of it: the same record kept for a source page, with no page to keep.
@@ -146,11 +271,11 @@ export type Roster = {
  * @param options.known The keys stored with the resources completed before records were kept; defaults to none
  * @param options.today The day of the run, as an ISO date; defaults to the current day
  *
- * @returns The roster of the entries of `pipeline`
+ * @returns The register of the entries of `pipeline`
  *
  * @throws {@link !Error Error} If no execution is running and `force` is not set, as the records are looked up at once
  */
-export function roster({
+export function register({
 
 	pipeline,
 
@@ -170,7 +295,7 @@ export function roster({
 
 	readonly today?: string
 
-}): Roster {
+}): Register {
 
 	const source = filed(pipeline);
 
@@ -253,7 +378,7 @@ export function roster({
 
 		service(createWitness)({
 			pipeline, id, name: entry, key, ...(stored?.digest === undefined ? {} : { recorded: stored.digest })
-		}); // resolved here rather than with the roster, which `force` lets be created outside an execution
+		}); // resolved here rather than with the register, which `force` lets be created outside an execution
 
 		const verdict = assess(stored, key, today);
 
@@ -304,7 +429,7 @@ export function roster({
 
 
 	function filing(entry: string): string {
-		return `${source}/${digest(entry)}`;
+		return entered(source, entry);
 	}
 
 }
@@ -317,17 +442,13 @@ export function roster({
  * resource the entry stands for, and whatever else it states is passed on even if that resource was dropped. The change
  * recording an attempt comes last, so a run cut short never leaves a record claiming a resource that was not stated.
  *
- * @param entries The roster the entries are judged and recorded with
+ * @param entries The register the entries are judged and recorded with
  * @param quota The allowance the entries due are admitted to completion through
- * @param options The options governing how entries are completed
- * @param options.concurrency The most entries completed at the same time
- * @param options.name The function computing the name the source lists a draft under
- * @param options.id The function computing the identifier of the resource a draft stands for
- * @param options.complete The task completing entries into the deltas stating their resources and whatever they name
+ * @param completion How the entries are completed
  *
  * @returns A task converting a feed of entries into the deltas stating the resources and record changes they call for
  */
-export function attend<D>(entries: Roster, quota: Allowance, {
+export function attend<D>(entries: Register, quota: Allowance, {
 
 	concurrency,
 
@@ -336,16 +457,7 @@ export function attend<D>(entries: Roster, quota: Allowance, {
 
 	complete
 
-}: {
-
-	readonly concurrency: number
-
-	readonly name: (draft: D) => string
-	readonly id: (draft: D) => string
-
-	readonly complete: Task<Entry<D>, Delta>
-
-}): Task<Entry<D>, Delta> {
+}: Completion<D>): Task<Entry<D>, Delta> {
 
 	return feed => pipe(
 		(items(feed))

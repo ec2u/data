@@ -30,9 +30,7 @@ import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
-import { allowance } from "../../_/sync/allowance.js";
-import { attend, roster } from "../../_/sync/entries.js";
-import { delist } from "../../_/sync/records.js";
+import { roster } from "../../_/sync/index.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 
@@ -135,7 +133,7 @@ export type Staffed = Classified & {
  * sheet costs a comparison per row. The first run keeping records takes over the digests stored with the units, so it
  * completes none of the rows an earlier run had already stated, as long as they still read the same.
  *
- * The remaining drafts are admitted to completion through the day's {@link allowance} of the source, then translated,
+ * The remaining drafts are admitted to completion through the day's allowance of the source, then translated,
  * classified and stated along with their heads, as {@link complete} describes. Drafts past the allowance are left as
  * they stand for a later day: the run states everything else and then fails, so it is reported like any other failed
  * run. Every attempt is recorded, whatever its outcome, and a draft dropped on the way is named in the log. It then
@@ -183,15 +181,13 @@ export function sync(university: Partner, {
 			known: force ? new Set<string>() : stated(university) // units completed before records were kept
 		});
 
-		const quota = allowance({ source: pipeline, stored: entries.held });
-
 		const tally = await pipe(
 			(items(drafts))
 			(tee(
 				drafts => pipe(
 					(items(drafts))
 					(map((draft): Entry => ({ hash: digest(draft), draft })))
-					(attend(entries, quota, {
+					(entries.attend<Draft>({
 						concurrency: analysis,
 						name: ({ id }) => id,
 						id: ({ id }) => getUnitId(university.id, id),
@@ -205,15 +201,14 @@ export function sync(university: Partner, {
 				),
 				drafts => pipe(
 					(items(drafts))
-					(map(({ id }) => entries.filing(id)))
-					(delist(entries.source))
+					(map(({ id }) => id))
+					(entries.delist())
 				)
 			))
 			(settle())
 		);
 
-		entries.close();
-		quota.close(); // what the run was admitted to state is committed: a refused entry now fails it
+		entries.close(); // what the run was admitted to state is committed: a refused entry now fails it
 
 		return tally;
 

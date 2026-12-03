@@ -26,6 +26,7 @@ import { pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toMap } from "@grafctory/flow/sinks";
 import { flat, map } from "@grafctory/flow/tasks";
+import { digest } from "@grafctory/mime-json";
 import { pack, type Snapshot } from "./snapshot.js";
 
 
@@ -41,7 +42,6 @@ const Survival = 0.5;
  */
 const terms = createNamespace(resolve(base, "terms#"), [
 	"Page",
-	"Spending",
 	"source",
 	"digest",
 	"fetched",
@@ -53,9 +53,7 @@ const terms = createNamespace(resolve(base, "terms#"), [
 	"location",
 	"media",
 	"asked",
-	"outcome",
-	"day",
-	"spent"
+	"outcome"
 ]);
 
 
@@ -126,14 +124,15 @@ export function listed(url: string): string {
 }
 
 /**
- * Names the record of what a source had extracted on a day.
+ * Names the record of an entry read from a source record after the name its source lists it under.
  *
- * @param source The source the record is kept for
+ * @param source The identifier of the source the record is filed under
+ * @param name The name the source lists the entry under
  *
- * @returns The identifier of the spending record of `source`
+ * @returns The identifier of the record of the entry `source` lists as `name`
  */
-export function charged(source: string): string {
-	return resolve(base, `/allowances/${encodeURIComponent(source)}`);
+export function entered(source: string, name: string): string {
+	return `${source}/${digest(name)}`;
 }
 
 /**
@@ -284,7 +283,7 @@ export function Page() {
  * Stated on its own, so that recording a failed request replaces neither the fingerprint nor the content kept from the
  * last time the page was served: a failure is never a change to the page.
  */
-export function Request() {
+export function Unserved() {
 	return resource({
 
 		space: terms,
@@ -315,41 +314,6 @@ export function Request() {
 
 			name: "Page Outcome",
 			description: "What the last failed request said about the page."
-
-		})
-
-	});
-}
-
-/**
- * The record of what a source had extracted on a day.
- *
- * Private bookkeeping of the loader, like the page records: it belongs to no dataset and is no resource of the hub.
- */
-export function Spending() {
-	return resource({
-
-		space: terms,
-		class: terms.Spending,
-
-		name: "Extraction Spending",
-		description: "The record the loader keeps of the entries it extracted from a source on a day."
-
-	}, {
-
-		id: id(),
-
-		day: required(date, {
-
-			name: "Spending Day",
-			description: "The day the entries were extracted."
-
-		}),
-
-		spent: required(integer({ minInclusive: 0 }), {
-
-			name: "Spending Count",
-			description: "The number of entries extracted on the day."
 
 		})
 

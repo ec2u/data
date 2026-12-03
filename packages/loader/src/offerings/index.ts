@@ -25,7 +25,7 @@ import { Pavia } from "./pipes/pavia.js";
 import { Poitiers } from "./pipes/poitiers.js";
 import { Salamanca } from "./pipes/salamanca.js";
 import { Umea } from "./pipes/umea.js";
-import { job } from "../_/sync/jobs.js";
+import { job } from "../_/sync/index.js";
 
 
 export function offerings(): Router {

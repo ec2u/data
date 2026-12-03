@@ -15,13 +15,16 @@
  */
 
 import { createStore, type Delta } from "@grafctory/data-store";
+import { pipe } from "@grafctory/flow";
+import { items } from "@grafctory/flow/feeds";
+import { toArray } from "@grafctory/flow/sinks";
 import { bind, executor } from "@grafctory/gear";
 import type { Store } from "@grafctory/keep";
 import { configureSync, resetSync } from "@grafctory/tape";
 import { describe, expect, it } from "vitest";
 import { main } from "../clean.js";
 import { type Failed, type Read, restore } from "./read.js";
-import { Page, pages, Request, type Stored } from "./records.js";
+import { Page, pages, type Stored, Unserved } from "./records.js";
 import { pack, type Snapshot } from "./snapshot.js";
 import { tracker } from "./track.js";
 import { createWitness, type Reading, type Witness } from "./witness.js";
@@ -148,21 +151,6 @@ describe("tracker()", () => {
 
 	}
 
-
-	describe("held", () => {
-
-		it("counts the records kept, or the keys carried over where they are more", async () => {
-
-			expect(await tracking({ digest: "a" }, () => track({ known: new Set(["a", "b", "c"]) }).held)).toBe(3);
-			expect(await tracking({ digest: "a" }, () => track({ known: new Set() }).held)).toBe(1);
-
-		});
-
-		it("counts nothing under force", async () => {
-			expect(await tracking({ digest: "a" }, () => track({ force: true, known: new Set(["a"]) }).held)).toBe(0);
-		});
-
-	});
 
 	describe("judge()", () => {
 
@@ -413,6 +401,53 @@ describe("tracker()", () => {
 
 			});
 
+			it("states the failure alone, leaving the key and the kept page as they were", async () => {
+
+				const { deltas: [failed] } = await tracking(undefined, async () => track().judge({
+					url, failure: { outcome: "missing", status: 404, reason: "Not Found" }
+				}));
+
+				expect(failed?.slice(0, 2)).toEqual([url, Unserved]);
+				expect(failed === undefined ? {} : state(failed))
+					.toEqual({ id: url, source, asked: today, outcome: "missing 404" });
+
+			});
+
+			it("states an unanswered request without a status", async () => {
+
+				const { deltas } = await tracking(undefined, async () => track().judge({
+					url, failure: { outcome: "unavailable", reason: "ETIMEDOUT" }
+				}));
+
+				expect(deltas.map(state)).toMatchObject([{ outcome: "unavailable" }]);
+
+			});
+
+			it("files the failure under the identifier given", async () => {
+
+				const id = "https://data.ec2u.eu/pages/units/test/lead";
+
+				const { deltas } = await tracking(undefined, async () => track().judge({
+					url, failure: { outcome: "unavailable", reason: "ETIMEDOUT" }
+				}, id));
+
+				expect(deltas.map(([entry]) => entry)).toEqual([id]);
+				expect(deltas.map(state)).toMatchObject([{ id }]);
+
+			});
+
+			it("files the pages of a pipe naming no source under the pipe itself", async () => {
+
+				const { deltas } = await tracking(undefined, async () =>
+					tracker<Read>({ pipeline, clean: main(), key: ({ document }) => document, today }).judge({
+						url, failure: { outcome: "unavailable", reason: "ETIMEDOUT" }
+					})
+				);
+
+				expect(deltas.map(state)).toMatchObject([{ source }]);
+
+			});
+
 		});
 
 		describe("record identifiers", () => {
@@ -536,44 +571,6 @@ describe("tracker()", () => {
 					url, failure: { outcome: "unavailable", status: 503, reason: "Service Unavailable" }
 				})).toEqual([]);
 			});
-
-		});
-
-	});
-
-	describe("failed()", () => {
-
-		it("states the failure alone, leaving the key and the kept page as they were", async () => {
-
-			const failed = await tracking(undefined, async () => track().failed({
-				url, failure: { outcome: "missing", status: 404, reason: "Not Found" }
-			}));
-
-			expect(failed.slice(0, 2)).toEqual([url, Request]);
-			expect(state(failed)).toEqual({ id: url, source, asked: today, outcome: "missing 404" });
-
-		});
-
-		it("states an unanswered request without a status", async () => {
-
-			const failed = await tracking(undefined, async () => track().failed({
-				url, failure: { outcome: "unavailable", reason: "ETIMEDOUT" }
-			}));
-
-			expect(state(failed)).toMatchObject({ outcome: "unavailable" });
-
-		});
-
-		it("files the failure under the identifier given", async () => {
-
-			const id = "https://data.ec2u.eu/pages/units/test/lead";
-
-			const failed = await tracking(undefined, async () => track().failed({
-				url, failure: { outcome: "unavailable", reason: "ETIMEDOUT" }
-			}, id));
-
-			expect(failed[0]).toBe(id);
-			expect(state(failed)).toMatchObject({ id });
 
 		});
 
@@ -750,6 +747,109 @@ describe("tracker()", () => {
 			expect(messages.at(-1)).toBe(`pages of <${pipeline}>: `
 				+"1 read, 1 repeated, 0 unchanged, 0 carried, 0 rekeyed, 0 waiting, 0 changed, 1 failed, 1 extracted, 0 dropped"
 			);
+
+		});
+
+	});
+
+	describe("allowance", () => {
+
+		/**
+		 * Runs `task` against a stand-in for the store holding `held` records for {@link source}, and keeping the
+		 * account of what the source had extracted today.
+		 */
+		async function accounting<V>(held: number, task: () => Promise<V>): Promise<V> {
+
+			const account: object[] = []; // filled as the day's account is replaced, the last entry standing
+
+			// ;(cast) a stand-in for the store, answering the listing of records and keeping the one account
+
+			const store = {
+
+				lookup: async ({ entry, shape }: { entry: string, shape: () => unknown }) => (shape(), entry === pages.id
+						? { id: pages.id, resources: Array.from({ length: held }, (_, index) => ({ id: `${url}/${index}` })) }
+						: { id: entry, ...account.at(-1) }
+				),
+
+				insert: async ({ state }: { state: object }) => { account.push(state); }
+
+			} as unknown as Store;
+
+			return executor(bind(createStore, () => store))(task);
+
+		}
+
+		async function admitting(held: number, count: number) {
+			return accounting(held, async () => {
+
+				const pages = track();
+				const reads = await Promise.all(Array.from({ length: count }, async (_, index) => ({
+					...await page(`text ${index}`), url: `${url}/${index}`
+				})));
+
+				const admitted = await pipe(
+					(items(reads))
+					(pages.admit())
+					(toArray())
+				);
+
+				return { admitted: admitted.map(({ url }) => url), close: () => pages.close() };
+
+			});
+		}
+
+		it("admits every page of a source the store does not hold yet", async () => {
+
+			const { admitted, close } = await admitting(0, 12);
+
+			expect(admitted).toHaveLength(12);
+			expect(close).not.toThrow();
+
+		});
+
+		it("admits the first pages of a source already held, up to the allowance of the day", async () => {
+
+			const { admitted } = await admitting(1, 12);
+
+			expect(admitted).toEqual(Array.from({ length: 10 }, (_, index) => `${url}/${index}`));
+
+		});
+
+		it("fails the run on closing once a page was refused", async () => {
+
+			const { close } = await admitting(1, 12);
+
+			expect(close).toThrow(RangeError);
+
+		});
+
+	});
+
+	describe("delist()", () => {
+
+		async function delisting(stored: readonly string[], scanned: readonly string[], along?: (url: string) => readonly Delta[]) {
+			return storing(Object.fromEntries(stored.map(id => [id, { source }])), () => pipe(
+				(items(scanned))
+				(track().delist(along))
+				(toArray())
+			));
+		}
+
+		it("retracts the records of the pages the scan no longer lists", async () => {
+
+			expect(await delisting([`${url}/a`, `${url}/b`, `${url}/c`], [`${url}/a`, `${url}/b`]))
+				.toEqual([[`${url}/c`, Page, null]]);
+
+		});
+
+		it("follows each retraction with what the page at its address takes with it", async () => {
+
+			expect(await delisting([`${url}%3Fid=1`, `${url}/b`, `${url}/c`], [`${url}/b`, `${url}/c`], address => [
+				[`${address}#event`, Page, null]
+			])).toEqual([
+				[`${url}%3Fid=1`, Page, null],
+				[`${url}?id=1#event`, Page, null]
+			]);
 
 		});
 

@@ -26,10 +26,7 @@ import { digest } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { main } from "../../_/clean.js";
-import { allowance } from "../../_/sync/index.js";
-import { type Failed, isRead, type Read, read } from "../../_/sync/read.js";
-import { delist, filed } from "../../_/sync/records.js";
-import { tracker } from "../../_/sync/track.js";
+import { type Failed, filed, isRead, type Read, read, tracker } from "../../_/sync/index.js";
 import { extract } from "../tasks/extract.js";
 import { complete, date, type Draft, identify, named, retract, stated } from "./sync.js";
 
@@ -83,7 +80,7 @@ type Leaf = Page & Read;
  * fetch and no model call, whatever became of that offering, and one that keeps reading differently is extracted at
  * growing intervals. Several leads listing the same page each keep a record of their own. A page read before records
  * were kept is recognised by the digest recorded with its offering, and is not extracted again. The remaining pages
- * are admitted to extraction through the day's {@link allowance} of the source. The offering of each admitted page is
+ * are admitted to extraction through the day's allowance of the source. The offering of each admitted page is
  * extracted from its content over its seed, then completed and stated as the sync sink does, one at a time, and the
  * attempt is recorded with the page whether or not it yielded an offering. A run cut short thus keeps what it has
  * stated, and a page whose offering is dropped along the way is not extracted again on every run.
@@ -97,7 +94,7 @@ type Leaf = Page & Read;
  * the offering the store holds for it is kept rather than retracted. The offerings the store holds for the source and
  * the scan never named are retracted once the scan has been drawn whole, along with the records of the pages no
  * longer listed. A scan naming too few of them points to a broken source rather than an emptied one: it retracts
- * nothing, as {@link retract} and {@link delist} describe, and the rest of the run still goes through.
+ * nothing, as {@link retract} and {@link tracker} describe, and the rest of the run still goes through.
  *
  * @param source The identifier of the source listing the offerings
  *
@@ -135,15 +132,12 @@ export function crawl(source: Reference, {
 	return async leads => {
 
 		const pages = tracker<Leaf>({
-			source: origin,
 			pipeline,
 			force,
 			clean: main(),
 			key: ({ lead, document }) => fingerprint(lead.seed, document),
 			known: force ? new Set<string>() : stated(source) // pages read before records were kept
 		});
-
-		const quota = allowance({ source: pipeline, stored: pages.held });
 
 		const draft = extract(pipeline);
 		const finish = complete(source, pipeline);
@@ -184,7 +178,7 @@ export function crawl(source: Reference, {
 							(items(judged))
 							(map(({ page }) => page))
 							(trim())
-							(quota.admit(({ lead, hash }) => ({ entry: lead.url, current: hash })))
+							(pages.admit())
 							(fork(analysis, pages => pipe(
 								(items(pages))
 								(flat(map(async page => items(await attempt(page)))))
@@ -200,14 +194,13 @@ export function crawl(source: Reference, {
 				leads => pipe(
 					(items(leads))
 					(map(filing))
-					(delist(origin))
+					(pages.delist())
 				)
 			))
 			(settle())
 		);
 
-		pages.close();
-		quota.close(); // what the run was admitted to state is committed: a refused page now fails it
+		pages.close(); // what the run was admitted to state is committed: a refused page now fails it
 
 		return tally;
 

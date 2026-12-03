@@ -39,29 +39,27 @@
  * | Entry point           | Purpose                                                                                 |
  * |-----------------------|-----------------------------------------------------------------------------------------|
  * | {@link read}          | Fetches source pages, keeping each as received and stating why a request failed         |
- * | {@link tracker}       | Judges the pages of a source against their records and records each extraction attempt  |
- * | {@link roster}        | Does the same for entries read from source records rather than from pages               |
- * | {@link attend}        | Completes the entries their records call for, within the allowance of the source        |
- * | {@link allowance}     | Admits to extraction what the source may still spend today                              |
- * | {@link delist}        | Retracts the records of the pages or entries a scan no longer names                     |
+ * | {@link tracker}       | Keeps the pages of a source: judges, admits, records and retires them                   |
+ * | {@link roster}        | Keeps the entries read from source records: completes, records and retires them         |
  * | {@link prober}        | Remembers whether a source has a page, asking for it without reading it                 |
  * | {@link job}           | Runs a pipe from an endpoint, lifting its allowances where the call asks for it         |
  * | {@link createWitness} | Observes what pipes read; bound by an execution to see it without changing what they do |
+ * | {@link unlimited}     | Runs a task with the extraction allowances lifted, as a probe of a pipe does            |
+ * | {@link difference}    | Describes how two readings of a page differ                                             |
  *
  * Records are private bookkeeping of the loader: they belong to no dataset, and nothing they hold is ever published.
  *
  * @module
  */
 
-export * from "./allowance.js";
-export * from "./difference.js";
-export * from "./entries.js";
-export * from "./failure.js";
-export * from "./jobs.js";
-export * from "./probe.js";
-export * from "./read.js";
-export * from "./records.js";
-export * from "./snapshot.js";
-export * from "./track.js";
-export * from "./verdict.js";
-export * from "./witness.js";
+export { unlimited } from "./allowance.js";
+export { difference } from "./difference.js";
+export { type Completion, type Entry, type Roster, roster } from "./entries.js";
+export type { Failure } from "./failure.js";
+export { job } from "./jobs.js";
+export { type Prober, prober } from "./probe.js";
+export { type Cleaner, type Failed, isRead, type Read, read } from "./read.js";
+export { filed } from "./records.js";
+export type { Snapshot } from "./snapshot.js";
+export { type Judged, type Tracker, tracker } from "./track.js";
+export { createWitness, type Reading, type Witness } from "./witness.js";

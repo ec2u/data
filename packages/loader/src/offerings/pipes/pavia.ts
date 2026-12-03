@@ -30,7 +30,7 @@ import { fetch } from "@grafctory/data-url";
 import { reject } from "@grafctory/http/reject";
 import { log } from "@grafctory/tape";
 import { execute } from "../../index.core.js";
-import { prober } from "../../_/sync/probe.js";
+import { prober } from "../../_/sync/index.js";
 import { type CourseDraft, type Draft, type ProgramDraft, sync } from "../sinks/sync.js";
 import { courses, type OfferRecord, type Page, pages, program, programs, qualify } from "./pavia.core.js";
 
@@ -85,7 +85,7 @@ export async function Pavia() {
 	const [url, user, password] = await Promise.all([vault(PlanURL), vault(PlanUser), vault(PlanPassword)]);
 	const authorization = `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`;
 
-	const probes = prober(Pipeline);
+	const probes = prober({ pipeline: Pipeline });
 
 	const harvests = await pipe(
 		(items(await listing(offer)))

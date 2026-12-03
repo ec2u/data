@@ -98,7 +98,7 @@ function state([, , state]: Delta): object {
 async function asking(stored: Readonly<Record<string, object>>, status: Optional<number>) {
 	return probing(stored, [status], async () => {
 
-		const probes = prober(pipeline, { today });
+		const probes = prober({ pipeline, today });
 
 		const answer = await probes.resolves(url);
 		const deltas = await pipe((probes.deltas())(toArray()));
@@ -219,7 +219,7 @@ describe("prober()", () => {
 
 			const replies = await probing({}, [200, 503], async () => {
 
-				const probes = prober(pipeline, { today });
+				const probes = prober({ pipeline, today });
 
 				const answers = [
 					...await Promise.all([probes.resolves(url), probes.resolves(url)]),
