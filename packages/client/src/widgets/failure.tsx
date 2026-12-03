@@ -15,7 +15,7 @@
  */
 
 import { useBoard } from "@grafctory/clay/board";
-import type { Problem } from "@grafctory/http/success";
+import type { Problem } from "@grafctory/http/reject";
 import { type ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 
