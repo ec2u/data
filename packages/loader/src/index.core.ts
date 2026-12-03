@@ -38,7 +38,6 @@ import { Metadata as courses } from "./courses/index.core.js";
 import { Metadata as documents } from "./documents/index.core.js";
 import { Metadata as events } from "./events/index.core.js";
 import { Metadata as organizations } from "./organizations/index.core.js";
-import { Metadata as pages } from "./pages/index.core.js";
 import { Metadata as persons } from "./persons/index.core.js";
 import { Metadata as programs } from "./programs/index.core.js";
 import { Metadata as taxonomies } from "./taxonomies/index.core.js";
@@ -100,8 +99,7 @@ if ( import.meta.main ) {
 		courses(),
 		documents(),
 		events(),
-		taxonomies(),
-		pages()
+		taxonomies()
 	]));
 }
 

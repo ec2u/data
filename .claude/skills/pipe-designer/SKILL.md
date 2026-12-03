@@ -204,6 +204,10 @@ an atomic source there is nothing left to read, and the branch only converts and
 	before reaching the model records nothing, and re-reading an entry already current costs a comparison and no write.
 	The record is held per source page, making the skip a property of the page, not of the entry drawn from it.
 
+- **Page records are private state of the loader** — defined in `loader/src/pages`, never among the shared models: a
+	record belongs to no dataset, carries no label and is no resource of the hub, so nothing it holds is published.
+	No stored directory lists the records, so they are read through a virtual lookup narrowed on their source.
+
 - **The digest covers what the source authored, and nothing that varies per fetch** — a skip is only as good as the
 	equality of two fetches of an unchanged page; anything the site redraws on every request is stripped before the
 	digest is taken (see [Stability](#stability)).

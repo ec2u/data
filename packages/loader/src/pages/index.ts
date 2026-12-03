@@ -14,62 +14,67 @@
  * limitations under the License.
  */
 
-import { base, Dataset, EC2U, ec2u, harvested, licenses } from "@ec2u/data-shared";
-import { Resource } from "@ec2u/data-shared/resources/index.js";
+import { base, ec2u } from "@ec2u/data-shared";
 import { reference } from "@grafctory/blue/reference";
-import { multiple, optional, required, resource } from "@grafctory/blue/resource";
+import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
 import { date, iri, string } from "@grafctory/blue/string";
 import { resolve } from "@grafctory/core/resource";
 import { immutable } from "@grafctory/core/values";
 
 
+/**
+ * The directory of the page records.
+ *
+ * Names the records as a whole, so that they can be retrieved together. The directory itself is never stored: the
+ * records are private bookkeeping of the loader, not a dataset of the hub, and nothing they hold is published.
+ */
 export const pages = immutable({
 
-	id: resolve(base, "/pages/"),
-
-	dataset: base,
-
-	label: "EC2U Pages",
-
-	title: { en: "EC2U Source Pages" },
-	alternative: { en: "EC2U Pages" },
-	description: { en: harvested("Web pages from which EC2U Knowledge Hub content is derived.") },
-
-	publisher: EC2U,
-
-	rights: "Copyright © 2022-2025 EC2U Alliance",
-	license: [licenses.CCBYNCND40.id],
-
-	created: "2026-10-02"
+	id: resolve(base, "/pages/")
 
 });
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+/**
+ * The shape of the {@link pages | page record directory}, holding every record whatever source listed its page.
+ *
+ * No link from the directory to its records is stored, so the records can only be read through a virtual lookup.
+ */
 export function Pages() {
-	return resource(Dataset, {
+	return resource({
 
-		name: pages.alternative,
-		description: pages.description
+		name: "Page Records",
+		description: "The records the loader keeps of the source pages it read."
 
 	}, {
+
+		id: id(),
 
 		resources: multiple(reference(Page))
 
 	});
 }
 
+/**
+ * The record of a source page read by the loader, kept so that a page already read is not read again.
+ *
+ * A record belongs to no dataset and is no resource of the hub. It holds only what the loader needs to decide whether
+ * a page is to be read again, and nothing meant for publication.
+ */
 export function Page() {
-	return resource(Resource, {
+	return resource({
 
 		space: ec2u,
 		class: ec2u.Page,
 
-		name: "EC2U Page",
-		description: "A web page from which EC2U Knowledge Hub content is derived."
+		name: "Page Record",
+		description: "The record the loader keeps of a source page it read."
 
 	}, {
+
+		id: id(),
 
 		source: required(iri, {
 
@@ -81,7 +86,7 @@ export function Page() {
 		digest: required(string, {
 
 			name: "Page Digest",
-			description: "A unique identification of the content the page carried when it was read."
+			description: "A fingerprint of the content the page carried when it was last read."
 
 		}),
 

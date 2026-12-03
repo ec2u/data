@@ -14,13 +14,10 @@
  * limitations under the License.
  */
 
-import { LabelLength } from "@ec2u/data-shared";
 import { Event, Events, events, getEventId, isStaleEvent, Publisher } from "@ec2u/data-shared/events/index.js";
 import { getPartner } from "@ec2u/data-shared/index.core.js";
-import { Page, pages as directory, Pages } from "@ec2u/data-shared/pages/index.js";
 import { University } from "@ec2u/data-shared/universities/index.js";
 import { isString, type URLLike } from "@grafctory/core";
-import { clip } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import { type Feed, pipe, type Sink, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
@@ -30,6 +27,7 @@ import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
 import type { Failure } from "../../pages/failure.js";
+import { Page, pages as directory, Pages } from "../../pages/index.js";
 import { classify } from "../tasks/classify.js";
 import { convert } from "../tasks/convert.js";
 import { extract, type Retrieved } from "../tasks/extract.js";
@@ -127,6 +125,8 @@ export function sync({
 			const stored = force ? new Map<string, never>() : pipe(
 				(lookup({
 
+					virtual: true, // page records are listed by no stored directory
+
 					entry: directory.id,
 					shape: Pages,
 
@@ -165,8 +165,6 @@ export function sync({
 
 				return delta(url, Page, immutable({
 					id: url,
-					label: clip(url, LabelLength),
-					dataset: directory.id,
 					source: publisher.id,
 					digest: digest(document),
 					fetched: today,
@@ -263,6 +261,8 @@ export function sync({
 
 			const existing = pipe(
 				(lookup({
+
+					virtual: true,
 
 					entry: directory.id,
 					shape: Pages,

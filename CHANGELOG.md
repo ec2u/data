@@ -88,6 +88,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 	labels aside, so a pipe storing one without English fails its run instead of leaving English readers with nothing
 - Loader reads of event, unit and offering pages are told why a request yielded no page, whether the source no longer
 	has it or failed to answer, instead of seeing nothing; an error page is never read as content, a change or an absence
+- Page records are private bookkeeping of the loader, no longer a dataset of resources: the `Pages` and `Page` shapes
+	leave `@ec2u/data-shared`, and new records state no label and no dataset
 
 ### Removed
 
