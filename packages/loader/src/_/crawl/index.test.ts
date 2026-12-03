@@ -16,8 +16,8 @@
 
 import { base, ec2u } from "@ec2u/data-shared";
 import { resolve } from "@grafctory/core/resource";
-import { date, iri, string } from "@grafctory/blue/string";
 import { describe, expect, it } from "vitest";
+import { Memory } from "../sync/records.js";
 import { address, listed, Page, Pages, Unserved } from "./index.core.js";
 import * as crawl from "./index.js";
 
@@ -88,52 +88,28 @@ describe("Page()", () => {
 		expect(() => Page()).not.toThrow();
 	});
 
-	it("extends no hub resource", async () => {
-		expect(Page().parents).toEqual([]);
+	it("extends the record kept of every entry, and no hub resource", async () => {
+		expect(Page().parents).toEqual([Memory]);
 	});
 
-	it("states no dataset membership and no label", async () => {
-		expect(Object.keys(Page().members)).toEqual([
-			"id", "source", "digest", "tried", "succeeded", "changes", "failures", "content", "size", "location", "media",
-			"asked", "outcome"
-		]);
+	it("states what every record states and what a kept page adds, with no dataset membership and no label", async () => {
+		expect(Object.keys(Page().members).sort()).toEqual([
+			...Object.keys(Memory().members), "content", "size", "location", "media", "asked", "outcome"
+		].sort());
 	});
 
 	it("names every property of its own in the hub vocabulary", async () => {
 
-		const { id, tried, succeeded, ...properties } = Page().members; // the two stored under their first names
+		const inherited = Object.keys(Memory().members);
+		const own = Object.entries(Page().members).filter(([name]) => !inherited.includes(name));
 
-		expect(Object.entries(properties).map(([name, { forward }]) => [name, forward]))
-			.toEqual(Object.keys(properties).map(name => [name, resolve(base, `terms#${name}`)]));
+		expect(own.map(([name, { forward }]) => [name, forward]))
+			.toEqual(own.map(([name]) => [name, resolve(base, `terms#${name}`)]));
 
 	});
 
-	describe("records already stored", () => {
-
-		// records written under the previous model must keep reading: class, predicates and ranges are frozen
-
-		const { source, digest, tried, succeeded } = Page().members;
-
-		it("keeps the class", async () => {
-			expect(Page().class).toBe(ec2u.Page);
-		});
-
-		it("keeps the predicates", async () => {
-			expect([source.forward, digest.forward, tried.forward, succeeded.forward])
-				.toEqual([ec2u.source, ec2u.digest, ec2u.fetched, ec2u.crawled]);
-		});
-
-		it("keeps the value types", async () => {
-			expect([source.range.shape, digest.range.shape, tried.range.shape, succeeded.range.shape])
-				.toEqual([iri, string, date, date]);
-		});
-
-		it("keeps the cardinalities", async () => {
-			expect([source.range, digest.range, tried.range, succeeded.range].map(({ minCount, maxCount }) => [
-				minCount, maxCount
-			])).toEqual([[1, 1], [undefined, 1], [undefined, 1], [undefined, 1]]); // a page that only ever failed has no digest
-		});
-
+	it("keeps the class of the records already stored", async () => {
+		expect(Page().class).toBe(ec2u.Page);
 	});
 
 });
@@ -158,7 +134,7 @@ describe("Unserved()", () => {
 		const page = Page().members;
 
 		expect([source.forward, asked.forward, outcome.forward])
-			.toEqual([page.source.forward, page.asked.forward, page.outcome.forward]);
+			.toEqual([Memory().members.source.forward, page.asked.forward, page.outcome.forward]);
 
 	});
 

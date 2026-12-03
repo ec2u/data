@@ -27,12 +27,12 @@ import { base } from "@ec2u/data-shared";
 import { integer } from "@grafctory/blue/number";
 import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
-import { date, string } from "@grafctory/blue/string";
+import { date, iri, string } from "@grafctory/blue/string";
 import { createNamespace, resolve } from "@grafctory/core/resource";
 import { immutable } from "@grafctory/core/values";
 import { delta, type Delta, lookup } from "@grafctory/data-store";
 import type { Feed } from "@grafctory/flow";
-import { directory, members, stated, type Stored } from "../sync/records.js";
+import { directory, Memory, stated, type Stored } from "../sync/records.js";
 import { pack, type Snapshot } from "./snapshot.js";
 
 
@@ -41,6 +41,7 @@ import { pack, type Snapshot } from "./snapshot.js";
  */
 const terms = createNamespace(resolve(base, "terms#"), [
 	"Page",
+	"source",
 	"content",
 	"size",
 	"location",
@@ -117,7 +118,7 @@ export function Pages() {
  * as it was last received. Nothing in it is meant for publication.
  */
 export function Page() {
-	return resource({
+	return resource(Memory, {
 
 		space: terms,
 		class: terms.Page,
@@ -126,8 +127,6 @@ export function Page() {
 		description: "The record the loader keeps of a source page it read."
 
 	}, {
-
-		...members(),
 
 		content: optional(string, {
 
@@ -181,9 +180,6 @@ export function Page() {
  * last time the page was served: a failure is never a change to the page.
  */
 export function Unserved() {
-
-	const { id, source } = members();
-
 	return resource({
 
 		space: terms,
@@ -194,8 +190,14 @@ export function Unserved() {
 
 	}, {
 
-		id,
-		source,
+		id: id(),
+
+		source: required(iri, {
+
+			name: "Page Source",
+			description: "The source listing the page among its contents."
+
+		}),
 
 		asked: required(date, {
 
@@ -212,7 +214,6 @@ export function Unserved() {
 		})
 
 	});
-
 }
 
 

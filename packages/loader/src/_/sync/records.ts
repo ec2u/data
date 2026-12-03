@@ -152,16 +152,7 @@ export function Memory() {
 		name: "Record",
 		description: "The record the loader keeps of a source entry it read."
 
-	}, members());
-}
-
-/**
- * States the properties every record carries, for the shapes of records that keep more about their entries.
- *
- * @returns The properties of a {@link Memory | record}, each bound to the term it is stored under
- */
-export function members() {
-	return {
+	}, {
 
 		id: id(),
 
@@ -219,7 +210,7 @@ export function members() {
 
 		})
 
-	};
+	});
 }
 
 

@@ -136,6 +136,12 @@ describe("Memory()", () => {
 				.toEqual([iri, string, date, date]);
 		});
 
+		it("keeps the cardinalities", async () => {
+			expect([source.range, digest.range, tried.range, succeeded.range].map(({ minCount, maxCount }) => [
+				minCount, maxCount
+			])).toEqual([[1, 1], [undefined, 1], [undefined, 1], [undefined, 1]]); // a record of failures alone has no key
+		});
+
 	});
 
 });
