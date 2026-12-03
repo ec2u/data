@@ -45,7 +45,7 @@ desirable; not fetching is what makes it affordable.
 # Requirements
 
 - **Stable** — an unchanged source page yields the same document, and so the same digest, on every run: a run started
-	right after another extracts nothing. See [Stability](#stability), which gates every pipe change.
+	right after another extracts nothing. See [Stability](#stability).
 - **Frugal** — each run does only the work the store hasn't already got.
 - **Restartable** — a run always tries to complete, but one aborted or failed part way leaves the store consistent and
 	the next run carries on from what was committed, never from scratch.
@@ -60,49 +60,54 @@ desirable; not fetching is what makes it affordable.
 
 # Stability
 
-> [!CAUTION]
-> **An unstable pipe is a broken pipe, however correct its data.** A page that renders differently on every fetch
-> defeats the digest skip: every run extracts it again with the model, paying for the whole source night after night
-> while every log line looks healthy. Nothing fails, nothing alerts, and the store looks right, so only the gate below
-> catches it. **No pipe change is done, and no pipe is reported stable, until the deployed pipe has passed it.**
+A page that reads differently on every fetch defeats the skip: it is extracted again with the model run after run,
+while nothing fails and the store looks right. No step has to be passed to guard against it. The loader remembers
+what it read, tells an edit from an instability by itself, bounds what either can cost, and reports with evidence.
 
-**The gate**, mandatory after deploying a new pipe or any change to a pipe, its readers, its cleaning rules
-(`denoise()` and the like) or what its digest covers:
+**The design rules**:
 
-1. **Run the deployed job twice, back to back**, through its scheduler job on the deployed environment: never a local
-	run, whose disk cache hides the very page variation the gate looks for
-2. **Check each run succeeded and count its extraction calls**: the Cloud Run request log of the loader gives the run's
-	status, start and latency; a run that did not answer `200` fails the gate outright, as an aborted run proves nothing.
-	Over the run's window, count the model `request attempt` lines of the loader, one per extracted entry per model, and
-	run the pipes one at a time so that windows never overlap; `deployment-manager` names the project to read from
-3. **Expect a first run that may extract**: a change to what feeds the digest leaves stored digests stale once, unless
-	they were repaired as the project `CLAUDE.md` prescribes (§Keeping Runs Incremental Across Pipe Changes); it should
-	extract about as many entries as the probe run before the change counted
-4. **Require the second run to extract nothing**: any entry it extracts must be shown to have changed at the source
-	between the two runs, by diffing the two documents the pipe produced; an entry nobody can account for fails the gate
-5. **Record the evidence**: the call counts of both runs go in the change's issue or pull request, never only in chat
+- **Stability is a property of reading, not of extracting** — the key of a page is taken from the document its
+	cleaning yields, before any model call, so whatever varies must be cleaned away where the page is read
+- **A page changing once is an edit, one changing again is an instability** — one or two changes in a row are
+	extracted at once; the second is logged with the lines that differ from the kept copy; from the third the page
+	waits 1, 2, 4 … 30 days
+- **A failed request is never content** — it is recorded as an attempt with its outcome and is no change, no absence
+	and nothing to extract
+- **An entry dropped after extraction still leaves a record** — every attempt is recorded, so a page or row that
+	yields nothing waits rather than being sent to the model again on every run
+- **A workstation read is not what the cloud reads** — sites serve the two differently and vary over days as well as
+	between requests, so a clean local read proves nothing about a deployed run
 
-**Probing before deploying**: the probe of the project `CLAUDE.md` (§Probing a Pipe) reads a pipe twice from the
-workstation, minutes apart, calling no model and writing nothing, and lists every page reading differently with the
-lines that differ. Run it while designing the cleaning of a new pipe and again to check a fix, until it lists nothing.
-It cannot see a source that blocks the workstation or serves the cloud differently: the deployed runs report those.
+**The safety net**, working on every run with nothing to set up:
 
-**Reading a failure**: a second run extracting as much as the first, or as much as last night's run, means pages vary
-between fetches. Probe the pipe: it shows each affected page with what differs between the two documents the pipe's
-own reading and cleaning produce, not the raw HTML, as only what survives cleaning reaches the digest. The usual
-culprits:
+- **A record per page, with a copy** — the page as received is kept, so a change in cleaning re-keys the stored pages
+	from their copies on the next run and extracts nothing
+- **A daily limit** — the allowance in [Insert](#insert) bounds what an instability can cost before anyone looks
+- **An account per run** — each source logs how many pages it read, found unchanged, carried over, re-keyed, left
+	waiting, found changed, failed to fetch, extracted and dropped
+- **An alert** — a page or entry changing twice in a row reaches the chat space of failed runs, naming the pipe and
+	the page (`deployment-manager`)
+
+**The probe**, for designing the cleaning of a new pipe and for checking a fix: the project `CLAUDE.md` (§Probing a
+Pipe) reads a pipe twice from the workstation, calling no model and writing nothing, and lists every page reading
+differently minutes apart, from the copy the deployed loader kept and from the last probe, each with the lines that
+differ. The comparison with the kept copies is the one that finds what varies over days or between workstation and
+cloud, and it has copies to compare only once a deployed run has kept them.
+
+**Reading a report**: the lines that differ name the cause, as only what survives cleaning reaches the key. The
+usual culprits:
 
 - **Rotating query parameters** — cache busters (`?v=`, `?t=`, `?_=`), signed or expiring media URLs, tracking ids
 - **Per-request tokens** — CSRF and form nonces, CSP `nonce` attributes, session ids in links
 - **Clocks and counters** — "generated at" stamps, relative dates ("3 days ago"), view and seat counters
-- **Unordered or rotating blocks** — randomised related items, teasers, banners, recommendations
+- **Unordered or rotating blocks** — randomised related items, banners, recommendations, embedded news and event
+	feeds
+- **Links served in either language** — the same target linked under its address in one language or another
 
-**Fixing a failure**: strip the variation in the pipe's cleaning step, scoped to the site that produces it and to the
+**Fixing a cause**: strip the variation in the pipe's cleaning step, scoped to the site that produces it and to the
 exact feature that varies, never by dropping content the extractor needs. Pin the fix with a test asserting that two
-variants of the same page yield the same document, probe the pipe again, then run the gate on the redeployed pipe.
-
-**Watching for regressions**: sources change their markup without notice, so a pipe stable today can turn unstable
-tomorrow. A nightly run extracting a large share of what it scanned, run after run, is the signal: apply the gate.
+variants of the same page yield the same document, then probe the pipe again: it should list nothing, and report the
+stored pages as re-keyed rather than changed.
 
 # Pipe Architecture
 
@@ -361,29 +366,29 @@ Both branches close on one sink, and how that sink commits is the only place the
 5. **Wire the Branches**: skip inside `insert`, census and floor inside `remove`, both closing on one sink
 6. **Probe the Pipe**: run the probe and fix the cleaning of the site until no page reads differently minutes apart
 7. **Document the Source**: write the integration notes as the project `CLAUDE.md` prescribes
-8. **Pass the Stability Gate**: deploy, then run the [Stability](#stability) gate; the pipe is not done until it passes
+8. **Deploy and Probe Again**: once a deployed run has kept its copies, probe against them and fix what differs
 
 ## For a Pipe Change
 
 1. **Check What Feeds the Digest**: if the change touches reading, cleaning, the digest or identity, probe the pipe
 	before committing and, where its count calls for it, repair the keys or identifiers in the same change, both as the
 	project `CLAUDE.md` prescribes (§Keeping Runs Incremental Across Pipe Changes)
-2. **Pass the Stability Gate**: deploy, then run the [Stability](#stability) gate; the change is not done until it passes
+2. **Deploy and Read the Account**: the first run should report the stored pages as re-keyed, not as changed
 
 ## For a Pipe Review
 
 1. **Check the Class**: confirm the sink commits as the source class demands
 2. **Walk the Invariants**: one item at a time, one predicate, one identity helper, evidenced removal, safe overlap
 3. **Walk the Branches**: hold scan, `insert`, `remove` and commit to the guidelines above, one bullet at a time
-4. **Check Stability**: compare the extraction counts of recent nightly runs with what each scanned; a share that stays
-	high run after run fails the review until the gate passes
+4. **Check Stability**: read the accounts of recent nightly runs and the page records of the source; pages changed
+	twice in a row or left waiting on a change are findings, each with the difference the run logged
 
 # Quality Validation
 
 Before finalising a pipe or a review, verify:
 
-- **The stability gate passed on the deployed pipe**: a second back-to-back run extracting nothing unaccounted for,
-	with the call counts of both runs recorded in the issue or pull request
+- The probe lists no page reading differently, minutes apart or from the kept copies, and every cleaning rule added
+	is pinned by a test yielding one document from two variants
 - No skip upstream of the split: `remove` sees the scan entire
 - No identity derived from a retrieved page rather than from the scan listing
 - No retraction stated before the scan is over, nor past the floor without an operator override
