@@ -187,6 +187,35 @@ describe("roster()", () => {
 
 		});
 
+		describe("entries listed again with other content", () => {
+
+			async function listing(second: string): Promise<readonly string[]> {
+
+				const [, messages] = await logged(() => storing({}, async () => {
+
+					const entries = roster({ pipeline, today });
+
+					await entries.judge(entry, "key");
+					await entries.judge(entry, second);
+
+				}));
+
+				return messages;
+
+			}
+
+			it("names the entry left out in the log", async () => {
+				expect(await listing("other")).toEqual([
+					`entry <${entry}> of <${pipeline}> listed again with other content: left out`
+				]);
+			});
+
+			it("logs nothing about an entry listed again as it was", async () => {
+				expect(await listing("key")).toEqual([]);
+			});
+
+		});
+
 		describe("entries reading as recorded", () => {
 
 			it("leaves the entry and its record alone", async () => {

@@ -87,7 +87,8 @@ export type Roster = {
 	/**
 	 * Judges an entry against its record.
 	 *
-	 * An entry is judged once a run: listed again, under whatever key, it states nothing more and is not due.
+	 * An entry is judged once a run: listed again, it states nothing more and is not due, and is named in the log if
+	 * it reads differently from the first listing, as the source then holds two entries under one name.
 	 *
 	 * @param entry The name the source lists the entry under
 	 * @param key The key of the entry as read now
@@ -178,7 +179,7 @@ export function roster({
 
 	const admitted = new Map<string, { readonly changes: number, readonly failures: number, readonly crawled?: string }>();
 
-	const judged = new Set<string>(); // filled as entries go by: a source may list an entry more than once
+	const judged = new Map<string, string>(); // filled as entries go by: a source may list an entry more than once
 
 	const counts = { // mutated as entries go by, to account for the run when it closes
 		read: 0, repeated: 0, unchanged: 0, carried: 0, waiting: 0, changed: 0, completed: 0, dropped: 0
@@ -201,11 +202,15 @@ export function roster({
 
 				counts.repeated++;
 
+				if ( judged.get(id) !== key ) { // two entries under one name: the source states only the first
+					logger.warning`entry <${entry}> of <${pipeline}> listed again with other content: left out`;
+				}
+
 				return { deltas: [], due: false };
 
 			} else {
 
-				judged.add(id);
+				judged.set(id, key);
 
 				return reading(entry, key, id);
 
