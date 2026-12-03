@@ -158,14 +158,16 @@ implausibly short states none at all.
 	them (`loader/src/pages/index.ts`), and recover the address with `address()`; never state a raw address as the
 	name of an entry, as one page listed with a query string is enough to fail the run of its whole source.
 
-- **An entry is handled once a run, however often the source lists it** — indexes repeat themselves as a
-	matter of course: an event under several listings or on several days, a unit under each parent, a row per
-	language or per cohort. Until its record is written a repeated entry reads as new each time, so every
-	listing would fetch it, send it to the model and spend the day's limit on a single page. A scan drops the
-	repeats it knows of with `distinct()` on the identity of the entry, the page-reading sinks drop repeated
-	addresses before fetching them, and the tracker and the roster judge each record once a run whatever
-	reaches them, counting the rest as `repeated` in the run's account. Never rely on a source listing its
-	entries once, and read a `repeated` count that grows as a scan worth tightening.
+- **An entry is handled once a run, however often the source lists it** — indexes repeat themselves as a matter of
+	course: an event under several listings or on several days, a unit under each parent, a row per language or per
+	cohort. Until its record is written a repeated entry reads as new each time, so every listing would fetch it,
+	send it to the model and spend the day's limit on a single page. A scan drops the repeats it knows of with
+	`distinct()` on the identity of the entry, the page-reading sinks drop repeated addresses before fetching them,
+	and the tracker and the roster judge each record once a run whatever reaches them, counting the rest as
+	`repeated` in the run's account. Never rely on a source listing its entries once, and read a `repeated` count
+	that grows as a scan worth tightening. The guard holds within one sink: a pipe closing several listings on a
+	sink each, as Jena events does for its ten calendars, is covered only while the listings share no page, so
+	check that when adding a listing and merge overlapping ones into a single feed.
 
 - **Removal takes evidence** — an entry goes on a positive fact: its own state condemning it, or a scan that named
 	everything else and not it. The first is a fact about the entry and stands on its own; the second is a fact about the
