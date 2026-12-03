@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import type { Optional } from "@grafctory/core";
+import { opt, type Optional } from "@grafctory/core";
 import { immutable } from "@grafctory/core/values";
 import { createStore, delta, type Delta, lookup, retire } from "@grafctory/data-store";
 import { pipe, type Task } from "@grafctory/flow";
@@ -26,6 +26,7 @@ import { log } from "@grafctory/tape";
 import { Page, pages, Pages, Request } from "./index.js";
 import { type Cleaner, type Failed, isRead, type Read, restore } from "./read.js";
 import { pack, unpack } from "./snapshot.js";
+import { createWitness } from "./witness.js";
 
 
 const logger = log(import.meta.url);
@@ -172,6 +173,8 @@ export type Tracker<P extends Read> = {
  *
  * Under `force` every page is extracted afresh, whatever its record states.
  *
+ * Every page read is shown to the {@link createWitness witness} of the execution, whatever becomes of it next.
+ *
  * @param options The options governing how pages are tracked
  * @param options.source The identifier of the source listing the pages, which their records are filed under
  * @param options.pipeline The name of the pipe reading the pages, naming them in logs
@@ -184,7 +187,7 @@ export type Tracker<P extends Read> = {
  *
  * @returns The tracker of the pages of `source`
  *
- * @throws {@link !Error Error} If no execution is running, as the store is resolved when the tracker is created
+ * @throws {@link !Error Error} If no execution is running, as the store and the witness are resolved with the tracker
  */
 export function tracker<P extends Read>({
 
@@ -217,6 +220,7 @@ export function tracker<P extends Read>({
 }): Tracker<P> {
 
 	const store = service(createStore);
+	const witness = service(createWitness);
 
 	const { records, legacy, held } = recall({ source, force, known });
 
@@ -277,6 +281,17 @@ export function tracker<P extends Read>({
 
 		const current = key(page);
 		const stored = (await records).get(id);
+
+		witness({
+			pipeline,
+			id,
+			name: page.url,
+			key: current,
+			...(stored?.digest === undefined ? {} : { recorded: stored.digest }),
+			document: page.document,
+			kept: async () => opt(await kept(id, page), before => ({ key: key(before), document: before.document }))
+		});
+
 		const verdict = assess(stored, current, today);
 
 		if ( verdict === "waiting" ) {

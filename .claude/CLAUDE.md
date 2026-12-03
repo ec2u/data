@@ -224,99 +224,59 @@ pipe or a retrieval model will move it. Reach for the two probes above only once
 
 ## Keeping Runs Incremental Across Pipe Changes
 
-A pipe skips an entry only while the digest stored with it matches the one the current code computes, and finds it
-only under the identifier the current code derives. A change to what feeds either (page reading and cleaning, such as
-`denoise()`, the fields a fingerprint covers, the identity rule) leaves every stored entry looking new, so the next runs
-extract the whole source again with the model, at a cost in tokens that cut-short cloud runs pay over and over.
+A pipe skips a page or an entry only while the key the loader recorded for it matches the one the current code
+computes, and finds it only under the identifier the current code derives. What a change to either costs depends on
+what the pipe reads.
 
-### Counting Re-Extractions
+- **Pages** (events, unit and offering crawls): the loader keeps each page as received, so a change to how pages are
+  read or cleaned, such as `denoise()`, re-keys the stored pages from their kept copies on the next run and extracts
+  nothing. Nothing is to be counted or repaired, and the run logs how many pages it re-keyed.
+- **Entries read from source records** (unit, offering and document rows): no copy is kept, so a change to what feeds
+  the key leaves every stored entry looking changed, and the next runs complete the whole source again with the
+  model, a share a day under the daily limit, failing night after night until done.
+- **Identifiers**: a change to the identity rule leaves every entry looking new under either kind of pipe.
 
-Before committing a change to what feeds the digest or the identity, run a **census**: the changed pipe run locally with
-every model call refused and every store write dropped, counting the entries its next real run would extract again. It
-costs no tokens, leaves the store untouched and needs no change to the pipe. Changes leaving both alone need no census.
+### Probing a Pipe
 
-- **Reading the count**: zero confirms the stored digests still hold; a handful may be left to the next run; anything a
-  cut-short cloud run would pay for over and over calls for the repair below
-- **Checking the outcome**: the first deployed run of the change should extract about as many entries as the census
-  counted, less any repaired; a wide gap means the census and the deployed pipe read different pages
-- **Limits**: it runs on the workstation, so it estimates the cost of a change and never stands in for the stability gate
-  of `pipe-designer`; a site that blocks the workstation, as `360.uaic.ro` does, leaves its pages out of the count
+The probe runs a pipe twice from the workstation, a few minutes apart, with every model call answered empty and every
+store write dropped, and reports what read differently. It costs no tokens, leaves the store untouched and needs no
+change to the pipe.
 
-Write it as `~census.ts` under `packages/loader/src/`, import the changed pipe in place of `UmeaUniversity`, run it as
-[Probing the Store](#probing-the-store) prescribes, then delete it. It reads through the server credentials, without
-transactions, as the server does, so the store refuses any write that escapes the dry wrapper. Refused calls get an
-empty answer rather than an error, as an error aborts the whole run; the extractor logs each one as an incomplete
-generation naming its page, which tells which entries the count covers.
-
-The census replaces the bindings of `src/index.core.ts` rather than extending them: it must restate every service the
-pipes read there (paths, secrets), swapping only the store, the model and the cache. When a binding is added to
-`index.core.ts`, add it here too, or the census fails on the pipes using it (`undefined secret <…>` for a missing
-vault).
-
-```ts
-import { createStore } from "@grafctory/data-store";
-import { bind, executor } from "@grafctory/gear";
-import { createGCPVault } from "@grafctory/gear-gcp/secrets";
-import { getPackage, getPath } from "@grafctory/gear/space";
-import { createVault } from "@grafctory/gear/vault";
-import { createFetch } from "@grafctory/http";
-import { basic } from "@grafctory/http/basic";
-import type { Store, StoreClient } from "@grafctory/keep";
-import { createSPARQLStore } from "@grafctory/keep-sparql";
-import { createGoogleAI, GenerateContentResponse } from "@grafctory/llms-google";
-import { createHTTPRepository } from "@grafctory/wire-sparql-http";
-import { UmeaUniversity as pipe } from "./events/pipes/umea-university.js";
-
-const vault = createGCPVault();
-const requests = new Set<string>(); // keyed on contents, so fallback models retrying a request count it once
-
-await executor( // no cache binding: pages are fetched fresh, as the deployed pipe fetches them
-	bind(getPath, () => getPackage(import.meta.dirname)),
-	bind(createVault, createGCPVault), // pipes read their source endpoints and credentials from Secret Manager
-	bind(createStore, async () => dry(createSPARQLStore(createHTTPRepository({
-		query: "https://graphdb.ec2u.net/repositories/data-edge",
-		fetch: createFetch(basic(await vault("edge-gdb-server-usr"), await vault("edge-gdb-server-pwd")))
-	})))),
-	bind(createGoogleAI, () => {
-		const ai = createGoogleAI({ apiKey: "census" });
-		ai.models.generateContent = async ({ contents }) => {
-			requests.add(JSON.stringify(contents));
-			return new GenerateContentResponse();
-		};
-		return ai;
-	})
-)(pipe);
-
-console.log(`census: ${requests.size} entries to extract`);
-
-function dry(store: Store): Store {
-	const client: StoreClient = {
-		lookup: (request, scope) => store.lookup(request, scope),
-		create: async ({ entry }) => entry,
-		update: async ({ entry }) => entry,
-		delete: async ({ entry }) => entry,
-		insert: async ({ entry }) => entry,
-		remove: async ({ entry }) => entry
-	};
-	return { ...client, observe: () => () => {}, execute: async task => task(client), close: () => store.close() };
-}
+```sh
+npm run probe -w packages/loader -- events/pipes/umea-university.ts UmeaUniversity [minutes]
 ```
 
-The `settle` log lines of a census record what a real run would write, not what was written.
+The module is given relative to `packages/loader/src`, followed by the name the pipe is exported under and, if two
+minutes do not suit, by the minutes to wait between the two reads. The report lists the pages and entries:
+
+- **reading differently minutes apart**: the source varies between requests; fix the cleaning of that site
+- **reading differently from what the deployed loader kept**: the kept page, read by the code on the workstation,
+  against a fresh read; the source varies over days, serves the workstation and the cloud differently, or the page
+  was edited
+- **with a key other than the one recorded, and no kept page to compare**: what the next deployed run would send to
+  the model; for a pipe reading source records this is the count to take before committing a change to its key
+- **reading differently from the last probe on this workstation**: the same against the previous probe, kept under
+  `packages/loader/cache/probes`, which is all there is for a pipe not yet deployed
+
+Each page is shown with the lines found on one side only. The probe reads through the server credentials, as the
+server does, so the store refuses any write that escapes it. It runs on the workstation: a site that blocks it, as
+`360.uaic.ro` does, cannot be probed, and a source serving the cloud differently shows on the first deployed runs,
+where the loader reports it by itself.
 
 ### Repairing the Store
 
-Where the census calls for it, bring the store in line in the same change instead of letting the runs rebuild it:
+Where a change to a pipe reading source records would complete most of its source again, bring the store in line in
+the same change instead of letting the runs rebuild it:
 
-- **Digests**: recompute each entry's digest with the new code and replace only the stored value, in a dry run counting
-  the mismatches first, which should match the census; entries with no stored counterpart are left to the next run
+- **Keys**: recompute the key of each entry with the new code and replace only the value recorded for it, in a dry
+  run counting the mismatches first, which should match the probe; entries with no record are left to the next run
 - **Identifiers**: move or retract entries under the old names before the new code runs, so no duplicate survives
-- **Trade-off**: an entry whose source genuinely changed since its last extraction now looks current until it changes
-  again; accept it only where the change is known to alter the computation and not the content
+- **Trade-off**: an entry whose source genuinely changed since it was last completed now looks current until it
+  changes again; accept it only where the change is known to alter the computation and not the content
 
-Drive the repair from the pipe itself, so scan, fingerprint and identity are exactly those of the code: a temporary
-branch in its sink, reverted once applied, works for every source the sink serves. Stored sources are string literals,
-not IRIs, so match them with `str(?source)`.
+Drive the repair from the pipe itself, so scan, key and identity are exactly those of the code: a temporary branch
+in its sink, reverted once applied, works for every source the sink serves. Stored sources are string literals, not
+IRIs, so match them with `str(?source)`.
 
 # Issue Tracking
 

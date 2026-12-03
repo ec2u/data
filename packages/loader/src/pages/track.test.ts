@@ -23,7 +23,7 @@ import type { Store } from "@grafctory/keep";
 import { configureSync, resetSync } from "@grafctory/tape";
 import { describe, expect, it } from "vitest";
 import { Page, pages, Request } from "./index.js";
-import { main, type Read, restore } from "./read.js";
+import { type Failed, main, type Read, restore } from "./read.js";
 import { pack, type Snapshot } from "./snapshot.js";
 import {
 	assess,
@@ -37,6 +37,7 @@ import {
 	tracker,
 	type Verdict
 } from "./track.js";
+import { createWitness, type Reading, type Witness } from "./witness.js";
 
 
 const today = "2026-11-24";
@@ -48,9 +49,13 @@ const url = "https://example.com/page";
 
 /**
  * Runs `task` against a stand-in for the store holding the records `stored`, answering both the listing of the records
- * of {@link source} and the retrieval of a single record.
+ * of {@link source} and the retrieval of a single record, with `witness` told about what is read.
  */
-async function storing<V>(stored: Readonly<Record<string, object>>, task: () => Promise<V>): Promise<V> {
+async function storing<V>(
+	stored: Readonly<Record<string, object>>,
+	task: () => Promise<V>,
+	witness: Witness = createWitness()
+): Promise<V> {
 
 	// ;(cast) a stand-in for the store, answering only the two retrievals the page records take
 
@@ -63,7 +68,7 @@ async function storing<V>(stored: Readonly<Record<string, object>>, task: () => 
 
 	} as unknown as Store;
 
-	return executor(bind(createStore, () => store))(task);
+	return executor(bind(createStore, () => store), bind(createWitness, () => witness))(task);
 
 }
 
@@ -403,6 +408,98 @@ describe("tracker()", () => {
 
 				expect(judged.page).toBe(read);
 
+			});
+
+		});
+
+		describe("witness", () => {
+
+			/**
+			 * Judges `page` against `record`, filed under `id`, returning what the witness was told, each reading paired
+			 * with the kept page it resolves to while the execution lasts.
+			 */
+			async function witnessed(record: undefined | object, page: Read | Failed, {
+
+				key,
+				id = url
+
+			}: {
+
+				readonly key?: (page: Read) => string
+				readonly id?: string
+
+			} = {}): Promise<readonly (readonly [Reading, unknown])[]> {
+
+				const readings: Reading[] = []; // filled by the witness as pages are judged
+
+				return storing(record === undefined ? {} : { [id]: record }, async () => {
+
+					await track(key === undefined ? {} : { key }).judge(page, id);
+
+					return Promise.all(readings.map(async reading => [reading, await reading.kept?.()] as const));
+
+				}, reading => { readings.push(reading); });
+
+			}
+
+			it.each([
+				["reading as recorded", "same", { size: 1 }],
+				["reading differently", "before", { changes: 0, size: 1 }],
+				["left waiting", "before", { fetched: today, crawled: today, changes: 2, size: 1 }]
+			])("tells about a page %s", async (_, text, stored) => {
+
+				const read = await page("same");
+				const record = recorded(text, { ...stored, digest: (await page(text)).document });
+
+				expect((await witnessed(record, read)).map(([reading]) => reading)).toEqual([
+					expect.objectContaining({ name: url, key: read.document, document: read.document })
+				]);
+
+			});
+
+			it("tells what was read under the identifier given, with the kept page keyed by the current code", async () => {
+
+				const id = "https://data.ec2u.eu/pages/units/test/lead";
+
+				const read = await page("second");
+				const before = await page("first");
+
+				expect(await witnessed(recorded("first", { digest: "v1", size: 1 }), read, {
+					id, key: ({ document }) => `v2 ${document}`
+				})).toEqual([[
+					{
+						pipeline, id, name: url, key: `v2 ${read.document}`, recorded: "v1", document: read.document,
+						kept: expect.any(Function)
+					},
+					{ key: `v2 ${before.document}`, document: before.document }
+				]]);
+
+			});
+
+			it("tells no recorded key and resolves no kept page for a page never recorded", async () => {
+
+				const read = await page("same");
+
+				expect(await witnessed(undefined, read)).toStrictEqual([[
+					{
+						pipeline, id: url, name: url, key: read.document, document: read.document,
+						kept: expect.any(Function)
+					},
+					undefined
+				]]);
+
+			});
+
+			it("resolves no kept page for a record keeping none", async () => {
+				expect((await witnessed({ digest: "first" }, await page("second"))).map(([, kept]) => kept)).toEqual([
+					undefined
+				]);
+			});
+
+			it("tells nothing about a failed request", async () => {
+				expect(await witnessed(undefined, {
+					url, failure: { outcome: "unavailable", status: 503, reason: "Service Unavailable" }
+				})).toEqual([]);
 			});
 
 		});

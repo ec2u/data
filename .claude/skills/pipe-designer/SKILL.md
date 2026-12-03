@@ -77,14 +77,20 @@ desirable; not fetching is what makes it affordable.
 	run the pipes one at a time so that windows never overlap; `deployment-manager` names the project to read from
 3. **Expect a first run that may extract**: a change to what feeds the digest leaves stored digests stale once, unless
 	they were repaired as the project `CLAUDE.md` prescribes (§Keeping Runs Incremental Across Pipe Changes); it should
-	extract about as many entries as the census taken before the change counted
+	extract about as many entries as the probe run before the change counted
 4. **Require the second run to extract nothing**: any entry it extracts must be shown to have changed at the source
 	between the two runs, by diffing the two documents the pipe produced; an entry nobody can account for fails the gate
 5. **Record the evidence**: the call counts of both runs go in the change's issue or pull request, never only in chat
 
+**Probing before deploying**: the probe of the project `CLAUDE.md` (§Probing a Pipe) reads a pipe twice from the
+workstation, minutes apart, calling no model and writing nothing, and lists every page reading differently with the
+lines that differ. Run it while designing the cleaning of a new pipe and again to check a fix, until it lists nothing.
+It cannot see a source that blocks the workstation or serves the cloud differently: the deployed runs report those.
+
 **Reading a failure**: a second run extracting as much as the first, or as much as last night's run, means pages vary
-between fetches. Fetch one affected page twice and diff the two documents the pipe's own reading and cleaning produce,
-not the raw HTML, as only what survives cleaning reaches the digest. The usual culprits:
+between fetches. Probe the pipe: it shows each affected page with what differs between the two documents the pipe's
+own reading and cleaning produce, not the raw HTML, as only what survives cleaning reaches the digest. The usual
+culprits:
 
 - **Rotating query parameters** — cache busters (`?v=`, `?t=`, `?_=`), signed or expiring media URLs, tracking ids
 - **Per-request tokens** — CSRF and form nonces, CSP `nonce` attributes, session ids in links
@@ -93,7 +99,7 @@ not the raw HTML, as only what survives cleaning reaches the digest. The usual c
 
 **Fixing a failure**: strip the variation in the pipe's cleaning step, scoped to the site that produces it and to the
 exact feature that varies, never by dropping content the extractor needs. Pin the fix with a test asserting that two
-variants of the same page yield the same document, then run the gate again on the redeployed pipe.
+variants of the same page yield the same document, probe the pipe again, then run the gate on the redeployed pipe.
 
 **Watching for regressions**: sources change their markup without notice, so a pipe stable today can turn unstable
 tomorrow. A nightly run extracting a large share of what it scanned, run after run, is the signal: apply the gate.
@@ -352,14 +358,15 @@ Both branches close on one sink, and how that sink commits is the only place the
 3. **Define Identity**: write the single helper naming an entry from what the scan listed, shared by both branches
 4. **Define Staleness**: write the single predicate judging an entry of the kind from its own state
 5. **Wire the Branches**: skip inside `insert`, census and floor inside `remove`, both closing on one sink
-6. **Document the Source**: write the integration notes as the project `CLAUDE.md` prescribes
-7. **Pass the Stability Gate**: deploy, then run the [Stability](#stability) gate; the pipe is not done until it passes
+6. **Probe the Pipe**: run the probe and fix the cleaning of the site until no page reads differently minutes apart
+7. **Document the Source**: write the integration notes as the project `CLAUDE.md` prescribes
+8. **Pass the Stability Gate**: deploy, then run the [Stability](#stability) gate; the pipe is not done until it passes
 
 ## For a Pipe Change
 
-1. **Check What Feeds the Digest**: if the change touches reading, cleaning, the digest or identity, run a census before
-	committing and, where its count calls for it, the digest or identifier repair, in the same change, both as the project
-	`CLAUDE.md` prescribes (§Keeping Runs Incremental Across Pipe Changes)
+1. **Check What Feeds the Digest**: if the change touches reading, cleaning, the digest or identity, probe the pipe
+	before committing and, where its count calls for it, repair the keys or identifiers in the same change, both as the
+	project `CLAUDE.md` prescribes (§Keeping Runs Incremental Across Pipe Changes)
 2. **Pass the Stability Gate**: deploy, then run the [Stability](#stability) gate; the change is not done until it passes
 
 ## For a Pipe Review

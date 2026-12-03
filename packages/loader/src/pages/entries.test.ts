@@ -26,6 +26,7 @@ import { describe, expect, it } from "vitest";
 import type { Allowance, Extraction } from "../allowance.js";
 import { attend, type Entry, roster } from "./entries.js";
 import { Page, pages } from "./index.js";
+import { createWitness, type Reading, type Witness } from "./witness.js";
 
 
 const today = "2026-11-24";
@@ -36,9 +37,14 @@ const entry = "unit-1";
 
 
 /**
- * Runs `task` against a stand-in for the store listing the records `stored` for {@link source}.
+ * Runs `task` against a stand-in for the store listing the records `stored` for {@link source}, with `witness` told
+ * about what is read.
  */
-async function storing<V>(stored: Readonly<Record<string, object>>, task: () => Promise<V>): Promise<V> {
+async function storing<V>(
+	stored: Readonly<Record<string, object>>,
+	task: () => Promise<V>,
+	witness: Witness = createWitness()
+): Promise<V> {
 
 	// ;(cast) a stand-in for the store, answering only the listing of records the roster takes
 
@@ -51,7 +57,7 @@ async function storing<V>(stored: Readonly<Record<string, object>>, task: () => 
 
 	} as unknown as Store;
 
-	return executor(bind(createStore, () => store))(task);
+	return executor(bind(createStore, () => store), bind(createWitness, () => witness))(task);
 
 }
 
@@ -272,6 +278,39 @@ describe("roster()", () => {
 
 				expect(judged).toEqual({ deltas: [], due: true });
 
+			});
+
+		});
+
+		describe("witness", () => {
+
+			/**
+			 * Judges {@link entry} under `key` against the records `stored`, returning what the witness was told.
+			 */
+			async function witnessed(stored: Readonly<Record<string, object>>, key: string): Promise<readonly Reading[]> {
+
+				const readings: Reading[] = []; // filled by the witness as entries are judged
+
+				await storing(stored, () => roster({ pipeline, today }).judge(entry, key), reading => {
+					readings.push(reading);
+				});
+
+				return readings;
+
+			}
+
+			it.each([
+				["reading as recorded", { digest: "key", changes: 0 }],
+				["reading differently", { digest: "old", changes: 0 }],
+				["left waiting", { digest: "old", fetched: today, crawled: today, changes: 2 }]
+			])("tells the name, the key and the recorded key of an entry %s", async (_, record) => {
+				expect(await witnessed({ [filing()]: record }, "key")).toStrictEqual([
+					{ pipeline, id: filing(), name: entry, key: "key", recorded: record.digest }
+				]);
+			});
+
+			it("tells no recorded key for an entry never recorded", async () => {
+				expect(await witnessed({}, "key")).toStrictEqual([{ pipeline, id: filing(), name: entry, key: "key" }]);
 			});
 
 		});

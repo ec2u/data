@@ -24,6 +24,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 	the sidebar: the endpoint serving it, the shapes it extends and the properties referring to it, followed by a table of
   the properties it declares, with shapes linked to the introductions documenting them
 
+- A probe command reads a pipe twice from a workstation, minutes apart, calling no model and writing nothing, and lists
+  the pages and entries reading differently between the two reads, from the copy the deployed loader kept and from the
+  last probe, each page with the lines that differ, so the cleaning of a source is settled before it is deployed
+
 ### Changed
 
 - Taxonomy entries are typed as `ec2u:Concept` rather than `ec2u:Topic` and shown as concepts throughout, since several

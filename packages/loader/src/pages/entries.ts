@@ -20,11 +20,13 @@ import { pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toArray } from "@grafctory/flow/sinks";
 import { filter, flat, fork, map, tee } from "@grafctory/flow/tasks";
+import { service } from "@grafctory/gear";
 import { digest } from "@grafctory/mime-json";
 import { log } from "@grafctory/tape";
 import type { Allowance } from "../allowance.js";
 import { filed, Page } from "./index.js";
 import { assess, recall, type Stored, streak } from "./track.js";
+import { createWitness } from "./witness.js";
 
 
 const logger = log(import.meta.url);
@@ -89,6 +91,8 @@ export type Roster = {
 	 * @param key The key of the entry as read now
 	 *
 	 * @returns A promise resolving to the record changes the reading calls for and to whether the entry is due
+	 *
+	 * @throws {@link !Error Error} If no execution is running, as the reading is shown to the witness of the execution
 	 */
 	judge(entry: string, key: string): Promise<Weighed>
 
@@ -126,11 +130,13 @@ export type Roster = {
  *
  * Every attempt at completing an entry is recorded, whatever its outcome. An entry whose completion failed waits 1,
  * 2, 4 … 30 days, doubling with every failure in a row, so a passing failure clears on the next run and an entry
- * dropped time after time stops costing a model call on every run. Under `force` the records are ignored when entries are judged, so
- * every entry is completed afresh, but each attempt is still recorded as usual.
+ * dropped time after time stops costing a model call on every run. Under `force` the records are ignored when entries
+ * are judged, so every entry is completed afresh, but each attempt is still recorded as usual.
  *
  * An entry with no record whose key is among the `known` ones was completed before records were kept: it gets a record
  * carrying that key over, and is not completed again, so the first run keeping records completes nothing a second time.
+ *
+ * Every entry judged is shown to the {@link createWitness witness} of the execution, whatever becomes of it next.
  *
  * @param options The options governing how entries are tracked
  * @param options.pipeline The name of the pipe reading the entries, which their records are filed under
@@ -189,6 +195,11 @@ export function roster({
 
 			const id = filing(entry);
 			const stored = (await records).get(id);
+
+			service(createWitness)({
+				pipeline, id, name: entry, key, ...(stored?.digest === undefined ? {} : { recorded: stored.digest })
+			}); // resolved here rather than with the roster, which `force` lets be created outside an execution
+
 			const verdict = assess(stored, key, today);
 
 			if ( verdict === "waiting" ) {
