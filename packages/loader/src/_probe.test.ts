@@ -15,7 +15,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { type Probed, report, variations } from "./probe.js";
+import { type Probed, report, variations } from "./_probe.js";
 
 
 const id = "https://data.ec2u.eu/pages/units/test/page";
