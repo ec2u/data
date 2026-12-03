@@ -28,12 +28,11 @@ import {
 } from "@grafctory/core";
 import { type Some, some } from "@grafctory/core/arrays";
 import { type Markdown, markdown } from "@grafctory/core/strings";
-import { pipe, type Task } from "@grafctory/flow";
+import { pipe } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { coalesce, map, trim, when } from "@grafctory/flow/tasks";
+import { coalesce, map, trim } from "@grafctory/flow/tasks";
 import { denoise, focus, html, untag, unwrap } from "@grafctory/mime-xml";
-import { fetch } from "@grafctory/data-url";
-import { type Failure, failure } from "../../pages/failure.js";
+import type { Cleaner } from "../../pages/read.js";
 import { Embedded } from "../../pages/render.js";
 import { unbust } from "../../pages/umea.js";
 
@@ -77,9 +76,9 @@ type EmbeddedEvent = {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Creates a source page harvester.
+ * Creates the cleaner of event pages.
  *
- * Reads each source page into a markdown document for the extractor: the main content of the page, free of navigation
+ * Reads each served page into a markdown document for the extractor: the main content of the page, free of navigation
  * and listings, or, if the page carries no main content, the schema.org `Event` it embeds as JSON-LD, rendered as a
  * document of its own. A page rendering its content client-side thus still yields its event if the site publishes
  * structured data for it. A page yielding neither is skipped and left to the next run.
@@ -92,37 +91,26 @@ type EmbeddedEvent = {
  * frontmatter block stating its title and web address. Blocks that fail to parse are skipped, so a malformed block
  * cannot hide an event. An event stating any malformed fact, such as a date that is not text, is rejected as a whole.
  *
- * A page the source fails to serve, as when it answers with an error or its host cannot be reached, yields the
- * {@link Failure} of its request in place of a document. One failing page thus costs that page alone, rather than
- * every page listed after it in the feed.
- *
- * @returns A task converting a feed of page addresses into a feed of documents or failures, at most one per page
+ * @returns A cleaner converting a served event page into its document; a page yielding none is read into nothing
  */
-export function harvest(): Task<URLLike, Markdown | Failure> {
+export function harvest(): Cleaner {
 
-	return urls => pipe(
-		(items(urls))
-		(fetch())
-		(when<Response, Markdown | Failure>(response => response.ok,
-			responses => pipe(
-				(items(responses))
-				(html())
-				(denoise(unbust))
-				(coalesce(
-					trees => pipe(
-						items(trees)
-						(focus())
-						(untag({ embedded: Embedded }))
-					),
-					trees => pipe(
-						items(trees)
-						(unwrap())
-						(trim(map(values => values.find(isEvent))))
-						(map(render))
-					)
-				))
+	return location => responses => pipe(
+		(items(responses))
+		(html(location))
+		(denoise(unbust))
+		(coalesce(
+			trees => pipe(
+				items(trees)
+				(focus())
+				(untag({ embedded: Embedded }))
 			),
-			failure()
+			trees => pipe(
+				items(trees)
+				(unwrap())
+				(trim(map(values => values.find(isEvent))))
+				(map(render))
+			)
 		))
 	);
 

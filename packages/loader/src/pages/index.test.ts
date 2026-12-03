@@ -18,13 +18,25 @@ import { base, ec2u } from "@ec2u/data-shared";
 import { date, iri, string } from "@grafctory/blue/string";
 import { resolve } from "@grafctory/core/resource";
 import { describe, expect, it } from "vitest";
-import { Page, pages, Pages } from "./index.js";
+import { filed, Page, pages, Pages, Request } from "./index.js";
 
 
 describe("pages", () => {
 
 	it("states nothing but its identifier, as the records form no dataset of the hub", async () => {
 		expect(pages).toEqual({ id: resolve(base, "/pages/") });
+	});
+
+});
+
+describe("filed()", () => {
+
+	it("files the pages of a pipe under the page record directory", async () => {
+		expect(filed("/units/test")).toBe(resolve(base, "/pages/units/test"));
+	});
+
+	it("files a pipe named with or without its leading slash under the same source", async () => {
+		expect(filed("/units/test")).toBe(filed("units/test"));
 	});
 
 });
@@ -56,7 +68,18 @@ describe("Page()", () => {
 	});
 
 	it("states no dataset membership and no label", async () => {
-		expect(Object.keys(Page().members)).toEqual(["id", "source", "digest", "fetched", "crawled"]);
+		expect(Object.keys(Page().members)).toEqual([
+			"id", "source", "digest", "fetched", "crawled", "changes", "content", "size", "location", "media", "asked", "outcome"
+		]);
+	});
+
+	it("names every property in the hub vocabulary", async () => {
+
+		const { id, ...properties } = Page().members;
+
+		expect(Object.entries(properties).map(([name, { forward }]) => [name, forward]))
+			.toEqual(Object.keys(properties).map(name => [name, resolve(base, `terms#${name}`)]));
+
 	});
 
 	describe("records already stored", () => {
@@ -82,8 +105,34 @@ describe("Page()", () => {
 		it("keeps the cardinalities", async () => {
 			expect([source.range, digest.range, fetched.range, crawled.range].map(({ minCount, maxCount }) => [
 				minCount, maxCount
-			])).toEqual([[1, 1], [1, 1], [undefined, 1], [undefined, 1]]);
+			])).toEqual([[1, 1], [undefined, 1], [undefined, 1], [undefined, 1]]); // a page that only ever failed has no digest
 		});
+
+	});
+
+});
+
+describe("Request()", () => {
+
+	it("assembles", async () => {
+		expect(() => Request()).not.toThrow();
+	});
+
+	it("states a failed request on the record of its page", async () => {
+		expect(Request().class).toBe(Page().class);
+	});
+
+	it("leaves the fingerprint and the content of the page alone", async () => {
+		expect(Object.keys(Request().members)).toEqual(["id", "source", "asked", "outcome"]);
+	});
+
+	it("names its properties as the page record does", async () => {
+
+		const { source, asked, outcome } = Request().members;
+		const page = Page().members;
+
+		expect([source.forward, asked.forward, outcome.forward])
+			.toEqual([page.source.forward, page.asked.forward, page.outcome.forward]);
 
 	});
 

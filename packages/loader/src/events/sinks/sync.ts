@@ -21,41 +21,56 @@ import { isString, type URLLike } from "@grafctory/core";
 import { immutable } from "@grafctory/core/values";
 import { type Feed, pipe, type Sink, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { find, toArray, toMap } from "@grafctory/flow/sinks";
-import { filter, flat, fork, map, mix, tee, when } from "@grafctory/flow/tasks";
+import { find, toArray } from "@grafctory/flow/sinks";
+import { filter, flat, fork, map, mix, tee, trim, when } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
-import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
-import type { Failure } from "../../pages/failure.js";
-import { Page, pages as directory, Pages } from "../../pages/index.js";
+import { delta, type Delta, lookup, settle, type Tally } from "@grafctory/data-store";
 import { type Allowance, allowance } from "../../allowance.js";
+import { type Read, read } from "../../pages/read.js";
+import { delist, type Tracker, tracker } from "../../pages/track.js";
 import { classify } from "../tasks/classify.js";
 import { convert } from "../tasks/convert.js";
-import { extract, type Retrieved } from "../tasks/extract.js";
+import { extract } from "../tasks/extract.js";
 import { harvest } from "../tasks/harvest.js";
 
 
 const retrieval = 10; // the number of pages fetched at the same time from the source site // !!! as option
 const analysis = 10; // the number of pages analysed at the same time by the model // !!! as option
 
-const survival = 0.5; // the smallest fraction of the stored events a single run must leave in place // !!! as option
-
-const backoff = 30; // the most days a failing page waits before it is read again
-
-
-/**
- * An event page the source failed to serve, along with the address the scan listed it under.
- */
-type Failed = {
-
-	readonly url: string
-	readonly failure: Failure
-
-}
-
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+/**
+ * Creates a sink keeping the events a publisher describes one per web page in line with a crawl of those pages.
+ *
+ * The scan is the feed of page addresses, each naming the event its page describes. Every page is read with the
+ * {@link harvest} cleaner and judged against the record kept of it, as {@link tracker} describes: a page reading as
+ * it did when its event was last extracted costs a fetch and no model call, whatever became of that event, and one
+ * that keeps reading differently is extracted at growing intervals. The remaining pages are admitted to extraction
+ * through the day's {@link allowance} of the source. The event of each admitted page is extracted and classified, and
+ * the attempt is recorded with the page whether or not it yielded an event. An event worth publishing is stated, and
+ * a page that is no longer worth publishing withdraws the event it once stated from the dataset.
+ *
+ * Pages past the allowance are left as they stand for a later day: the run states everything else and then fails, so
+ * it is reported like any other failed run. Under `force` the page records are ignored, so the source counts as not
+ * held yet: every page is extracted and stated afresh, without limit and with no account kept of what is extracted.
+ *
+ * A page the source fails to serve is left to the next run: the failed request is recorded with the page, and is
+ * neither content nor a change. The records of the pages the scan no longer lists are retracted along with their
+ * events, once the scan has been drawn whole and as {@link delist} describes. The events of the university of the
+ * publisher that are over are retracted on every run, whether or not their pages are still listed.
+ *
+ * @param options The options governing how pages are stated
+ * @param options.force Whether every page is extracted afresh, ignoring both the page records and the extraction
+ * allowance of the source; defaults to `false`
+ * @param options.publisher The publisher the pages are listed by, stated along with its events
+ * @param options.pipeline The name of the pipe running the sink, which the cost of its model calls is charged to
+ *
+ * @returns A sink drawing a feed of event page addresses and resolving to a tally of what it did
+ *
+ * @throws {@link !RangeError RangeError} After stating everything else, if the extraction allowance of the source
+ * refused any page, leaving it for a later day
+ */
 export function sync({
 
 	force = false,
@@ -76,15 +91,21 @@ export function sync({
 
 	return async urls => {
 
-		const stored = Promise.resolve(force ? new Map<string, never>() : recorded());
+		const pages = tracker<Read>({
+			source: publisher.id,
+			pipeline,
+			force,
+			clean: harvest(),
+			key: ({ document }) => digest(document)
+		});
 
-		const quota = allowance({ source: pipeline, stored: stored.then(stored => stored.size) });
+		const quota = allowance({ source: pipeline, stored: pages.held });
 
 		const tally = await pipe(
 			(items(urls))
 			(tee(
-				insert(stored, quota),
-				delist()
+				insert(pages, quota),
+				retract()
 			))
 			(mix(
 				define(),
@@ -93,6 +114,7 @@ export function sync({
 			(settle())
 		);
 
+		pages.close();
 		quota.close(); // what the run was admitted to state is committed: a refused page now fails it
 
 		return tally;
@@ -112,23 +134,7 @@ export function sync({
 
 	}
 
-	function recorded() {
-		return pipe(
-			(lookup({
-
-				virtual: true, // page records are listed by no stored directory
-
-				entry: directory.id,
-				shape: Pages,
-
-				model: { resources: { id: {}, digest: {}, fetched: {}, crawled: {}, "?source": [publisher.id] } } // !!! DSL
-
-			}))
-			(toMap(page => page.id))
-		);
-	}
-
-	function insert(stored: ReturnType<typeof recorded>, quota: Allowance): Task<URLLike, Delta> {
+	function insert(pages: Tracker<Read>, quota: Allowance): Task<URLLike, Delta> {
 
 		// a city is named as it is known locally, the way documents name the cities they place venues in
 
@@ -149,18 +155,7 @@ export function sync({
 
 		return urls => {
 
-			const today = new Date().toISOString().slice(0, 10);
-
-
-			function isRetrieved(read: Retrieved | Failed): read is Retrieved {
-				return "document" in read;
-			}
-
-			async function pending({ url, document }: Retrieved) {
-				return isPending((await stored).get(url), digest(document), today);
-			}
-
-			async function attempt(page: Retrieved) {
+			async function attempt(page: Read) {
 				return {
 					page,
 					payloads: await pipe(
@@ -172,74 +167,59 @@ export function sync({
 				};
 			}
 
-			async function record({ page: { url, document }, payloads }: Awaited<ReturnType<typeof attempt>>): Promise<Delta> {
-
-				// a page yielding nothing keeps the day of its last success, so it waits before it is read again
-
-				const crawled = payloads.length > 0 ? today : (await stored).get(url)?.crawled;
-
-				return delta(url, Page, immutable({
-					id: url,
-					source: publisher.id,
-					digest: digest(document),
-					fetched: today,
-					...(crawled === undefined ? {} : { crawled })
-				}));
-
-			}
-
 
 			// a page travels with the address the scan listed it under, which names the event it states: what the
 			// page says about its own address is data, not identity, and the two branches must agree on the name
 
-			return pipe(urls
+			return pipe(
+				(items(urls))
+				(map(String))
 				(fork(retrieval, urls => pipe(
 					(items(urls))
-					(flat(map(url => pipe(
-						(items([url]))
-						(harvest())
-						(map((read): Retrieved | Failed => isString(read)
-							? { url: String(url), document: read }
-							: { url: String(url), failure: read }
-						))
-					))))
-					(filter(isRetrieved)) // a failed request is no content and no change: its page is left alone
-					(filter(pending))
+					(read(harvest()))
+					(map(read => pages.judge(read)))
 				)))
-				(quota.admit(async ({ url, document }) => ({
-					entry: url,
-					stored: (await stored).get(url)?.digest,
-					current: digest(document)
-				})))
-				(fork(analysis, retrieved => pipe(
-					(items(retrieved))
-					(map(attempt))
-					(tee(
-						attempts => pipe( // every page read states its digest, so the crawl won't offer it again
-							(items(attempts))
-							(map(record))
-						),
-						attempts => pipe(
-							(items(attempts))
-							(flat(map(({ payloads }) => items(payloads))))
-							(when(payload => payload.publishable,
-								publishable => pipe(
-									(items(publishable))
-									(convert(publisher, city))
-									(map(event =>
-										delta(event.id, Event, event)
-									))
+				(tee(
+					judged => pipe( // what a reading settles about the record of its page with no extraction
+						(items(judged))
+						(flat(map(({ deltas }) => items(deltas))))
+					),
+					judged => pipe(
+						(items(judged))
+						(map(({ page }) => page))
+						(trim())
+						(quota.admit(({ url, document }) => ({ entry: url, current: digest(document) })))
+						(fork(analysis, retrieved => pipe(
+							(items(retrieved))
+							(map(attempt))
+							(tee(
+								attempts => pipe( // every page extracted states the attempt, whatever came of it
+									(items(attempts))
+									(map(({ page, payloads }) => pages.attempted(page, payloads.length > 0)))
 								),
-								withdrawn => pipe( // a page not worth publishing withdraws the event it once stated
-									(items(withdrawn))
-									(map(({ url }) =>
-										delta(getEventId(url), Event, null)
-									))
-								))
-							)
-						)
-					))
-				)))
+								attempts => pipe(
+									(items(attempts))
+									(flat(map(({ payloads }) => items(payloads))))
+									(when(payload => payload.publishable,
+										publishable => pipe(
+											(items(publishable))
+											(convert(publisher, city))
+											(map(event =>
+												delta(event.id, Event, event)
+											))
+										),
+										withdrawn => pipe( // a page not worth publishing withdraws the event it once stated
+											(items(withdrawn))
+											(map(({ url }) =>
+												delta(getEventId(url), Event, null)
+											))
+										))
+									)
+								)
+							))
+						)))
+					)
+				))
 			);
 
 		};
@@ -275,81 +255,14 @@ export function sync({
 
 	}
 
-	function delist(): Task<URLLike, Delta> {
-
-		return urls => {
-
-			const existing = pipe(
-				(lookup({
-
-					virtual: true,
-
-					entry: directory.id,
-					shape: Pages,
-
-					model: { resources: { id: {}, "?source": [publisher.id] } }
-
-				}))
-				(map(page => page.id))
-			);
-
-			return pipe(
-				(items(urls))
-				(map(String))
-				(retire({ survival, existing }))
-				(flat(map(url => items([ // a page the source no longer lists takes its event with it
-					delta(url, Page, null),
-					delta(getEventId(url), Event, null)
-				]))))
-			);
-
-		};
-
+	function retract(): Task<URLLike, Delta> {
+		return urls => pipe(
+			(items(urls))
+			(map(String))
+			(delist(publisher.id, url => [ // a page the source no longer lists takes its event with it
+				delta(getEventId(url), Event, null)
+			]))
+		);
 	}
 
-}
-
-/**
- * Checks whether a page is to be read again.
- *
- * A page is current, and skipped, while its last reading succeeded and the digest stored with it matches its document.
- * A page whose last reading failed is read again once the days since that reading reach the days the failure has lasted
- * since the last success, kept between 1 and 30, so a page failing on every run is read at growing intervals and one
- * that never succeeded is read once a month; a transient failure clears on the next reading.
- *
- * @param page The state stored for the page, if any
- * @param digest The digest of the document the page carries now
- * @param today The day of the run, as an ISO date
- *
- * @returns `true` if the page is to be read
- */
-export function isPending(page: undefined | Readonly<{
-
-	digest: string
-	fetched?: string
-	crawled?: string
-
-}>, digest: string, today: string): boolean {
-
-	if ( page === undefined ) {
-
-		return true;
-
-	} else if ( page.fetched === undefined || page.fetched === page.crawled ) {
-
-		return page.digest !== digest;
-
-	} else {
-
-		const lasted = page.crawled === undefined ? backoff : days(page.crawled, page.fetched);
-
-		return days(page.fetched, today) >= Math.min(Math.max(lasted, 1), backoff);
-
-	}
-
-}
-
-
-function days(from: string, to: string): number {
-	return Math.round((Date.parse(to)-Date.parse(from))/(24*60*60*1000));
 }

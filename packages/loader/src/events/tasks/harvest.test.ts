@@ -16,13 +16,8 @@
 
 import type { Optional } from "@grafctory/core";
 import type { Markdown } from "@grafctory/core/strings";
-import { pipe } from "@grafctory/flow";
-import { items } from "@grafctory/flow/feeds";
-import { toArray } from "@grafctory/flow/sinks";
-import { bind, executor } from "@grafctory/gear";
-import { createFetch, type Fetch } from "@grafctory/http";
 import { describe, expect, it } from "vitest";
-import type { Failure } from "../../pages/failure.js";
+import { restore } from "../../pages/read.js";
 import { Embedded } from "../../pages/render.js";
 import { harvest } from "./harvest.js";
 
@@ -36,71 +31,16 @@ function page(...scripts: readonly string[]): string {
 
 describe("harvest()", () => {
 
-	const unreachable = "https://unreachable.example.com/event";
-	const reachable = "https://reachable.example.com/event";
-
-	const concert = page(JSON.stringify({
-		"@type": "Event",
-		name: "Concert",
-		description: "A concert.",
-		url: reachable
-	}));
-
 	/**
-	 * Fetches the pages of `reachable`, failing to connect to `unreachable` as a client does to a host not answering.
+	 * Cleans a single page served as `page`.
 	 */
-	const client: Fetch = async input => {
-
-		const url = input instanceof Request ? input.url : String(input);
-
-		return url.startsWith(unreachable)
-			? Promise.reject(new TypeError("fetch failed", { cause: Object.assign(new Error(), { code: "ETIMEDOUT" }) }))
-			: new Response(concert, { headers: { "Content-Type": "text/html" } });
-
-	};
-
-	/**
-	 * Harvests a single page serving `page`.
-	 */
-	async function render(page: string): Promise<Optional<Markdown | Failure>> {
-
-		const [document] = await executor(bind(createFetch, () => async () => new Response(page, {
-			headers: { "Content-Type": "text/html" }
-		})))(() =>
-			pipe((items([reachable]))(harvest())(toArray()))
-		);
-
-		return document;
-
+	async function render(page: string): Promise<Optional<Markdown>> {
+		return restore(harvest(), {
+			location: "https://example.com/event",
+			media: "text/html",
+			body: new TextEncoder().encode(page)
+		});
 	}
-
-
-	it("reports a page failing to be retrieved, reading the pages after it", async () => {
-
-		const harvested = await executor(bind(createFetch, () => client))(() =>
-			pipe((items([unreachable, reachable]))(harvest())(toArray()))
-		);
-
-		expect(harvested).toEqual([
-			{ outcome: "unavailable", reason: expect.stringContaining("ETIMEDOUT") },
-			expect.stringContaining("Concert")
-		]);
-
-	});
-
-	it("reports a page the source no longer has as missing, never reading its error page as content", async () => {
-
-		const harvested = await executor(bind(createFetch, () => async () => new Response(concert, {
-			status: 404,
-			statusText: "Not Found",
-			headers: { "Content-Type": "text/html" }
-		})))(() =>
-			pipe((items([reachable]))(harvest())(toArray()))
-		);
-
-		expect(harvested).toEqual([{ outcome: "missing", status: 404, reason: "Not Found" }]);
-
-	});
 
 
 	describe("noise", () => {
@@ -176,7 +116,6 @@ describe("harvest()", () => {
 		});
 
 	});
-
 
 	describe("structured data", () => {
 

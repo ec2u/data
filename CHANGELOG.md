@@ -93,6 +93,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A source extracts with the model at most the larger of 10 entries and 5% of its stored entries a day, each logged as
 	it is admitted; a run going over commits the rest and then fails, and calling its endpoint with `allowance=lifted`
 	lifts the limit for that run alone
+- The loader remembers every event, unit and offering page it reads, keeping a compressed copy as received: a page
+	changing on every read is reported with what changed and waits between 1 and 30 days from its third change in a row,
+	a change in how pages are cleaned re-keys stored pages without extracting them again, failed requests are recorded,
+	and each run logs how many pages it read, skipped, re-keyed, left waiting, extracted and dropped
 
 ### Removed
 

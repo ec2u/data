@@ -14,12 +14,34 @@
  * limitations under the License.
  */
 
-import { base, ec2u } from "@ec2u/data-shared";
+import { base } from "@ec2u/data-shared";
+import { integer } from "@grafctory/blue/number";
 import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
 import { date, iri, string } from "@grafctory/blue/string";
-import { resolve } from "@grafctory/core/resource";
+import { createNamespace, resolve } from "@grafctory/core/resource";
 import { immutable } from "@grafctory/core/values";
+
+
+/**
+ * The terms page records are stated with.
+ *
+ * Declared here rather than among the shared vocabularies, as nothing a record states is published.
+ */
+const terms = createNamespace(resolve(base, "terms#"), [
+	"Page",
+	"source",
+	"digest",
+	"fetched",
+	"crawled",
+	"changes",
+	"content",
+	"size",
+	"location",
+	"media",
+	"asked",
+	"outcome"
+]);
 
 
 /**
@@ -33,6 +55,21 @@ export const pages = immutable({
 	id: resolve(base, "/pages/")
 
 });
+
+
+/**
+ * Names the source the pages read by a pipe are filed under.
+ *
+ * Meant for pipes with no resource of their own to file their pages under, as event pipes file theirs under their
+ * publisher. The name is derived from the pipe alone, so every run of it finds the records kept by earlier runs.
+ *
+ * @param pipeline The name of the pipe reading the pages, as a root-relative path
+ *
+ * @returns The identifier of the source of the pages of `pipeline`
+ */
+export function filed(pipeline: string): string {
+	return resolve(pages.id, pipeline.replace(/^\/+/, ""));
+}
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -58,16 +95,17 @@ export function Pages() {
 }
 
 /**
- * The record of a source page read by the loader, kept so that a page already read is not read again.
+ * The record of a source page read by the loader, kept so that a page is read again only when it has to be.
  *
- * A record belongs to no dataset and is no resource of the hub. It holds only what the loader needs to decide whether
- * a page is to be read again, and nothing meant for publication.
+ * A record belongs to no dataset and is no resource of the hub. It holds what the loader needs to tell a page that
+ * changed from one that did not, a page edited from one that never reads the same twice, and a page that is gone from
+ * one that failed to answer, along with the page as it was last received. Nothing in it is meant for publication.
  */
 export function Page() {
 	return resource({
 
-		space: ec2u,
-		class: ec2u.Page,
+		space: terms,
+		class: terms.Page,
 
 		name: "Page Record",
 		description: "The record the loader keeps of a source page it read."
@@ -79,14 +117,14 @@ export function Page() {
 		source: required(iri, {
 
 			name: "Page Source",
-			description: "The publisher listing the page among its contents."
+			description: "The source listing the page among its contents."
 
 		}),
 
-		digest: required(string, {
+		digest: optional(string, {
 
 			name: "Page Digest",
-			description: "A fingerprint of the content the page carried when it was last read."
+			description: "A fingerprint of what was read from the page when content was last extracted from it."
 
 		}),
 
@@ -101,6 +139,98 @@ export function Page() {
 
 			name: "Page Crawled",
 			description: "The day content was last extracted from the page successfully."
+
+		}),
+
+		changes: optional(integer({ minInclusive: 0 }), {
+
+			name: "Page Changes",
+			description: "The number of extractions in a row that found the page changed since the one before."
+
+		}),
+
+		content: optional(string, {
+
+			name: "Page Content",
+			description: "The page as it was received when content was last extracted from it, compressed and encoded."
+
+		}),
+
+		size: optional(integer({ minInclusive: 0 }), {
+
+			name: "Page Size",
+			description: "The length of the kept page content, as stored."
+
+		}),
+
+		location: optional(string, {
+
+			name: "Page Location",
+			description: "The address the kept page content was served from, which its references are resolved against."
+
+		}),
+
+		media: optional(string, {
+
+			name: "Page Media Type",
+			description: "The media type the kept page content was served with."
+
+		}),
+
+		asked: optional(date, {
+
+			name: "Page Asked",
+			description: "The day the source last failed to serve the page."
+
+		}),
+
+		outcome: optional(string, {
+
+			name: "Page Outcome",
+			description: "What the last failed request said about the page; absent once the page is served again."
+
+		})
+
+	});
+}
+
+/**
+ * The part of a {@link Page | page record} stating a request the source failed to serve.
+ *
+ * Stated on its own, so that recording a failed request replaces neither the fingerprint nor the content kept from the
+ * last time the page was served: a failure is never a change to the page.
+ */
+export function Request() {
+	return resource({
+
+		space: terms,
+		class: terms.Page,
+
+		name: "Page Request",
+		description: "The record the loader keeps of a request for a source page that failed."
+
+	}, {
+
+		id: id(),
+
+		source: required(iri, {
+
+			name: "Page Source",
+			description: "The source listing the page among its contents."
+
+		}),
+
+		asked: required(date, {
+
+			name: "Page Asked",
+			description: "The day the source last failed to serve the page."
+
+		}),
+
+		outcome: required(string, {
+
+			name: "Page Outcome",
+			description: "What the last failed request said about the page."
 
 		})
 

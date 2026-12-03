@@ -19,17 +19,16 @@ import type { Markdown } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import { pipe, type Sink } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { filter, flat, fork, map, tee, when } from "@grafctory/flow/tasks";
+import { toArray } from "@grafctory/flow/sinks";
+import { filter, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
-import { denoise, focus, html, untag } from "@grafctory/mime-xml";
-import { settle, type Tally } from "@grafctory/data-store";
-import { fetch } from "@grafctory/data-url";
+import { type Delta, settle, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { type Failure, failure } from "../../pages/failure.js";
 import { allowance } from "../../allowance.js";
-import { Embedded } from "../../pages/render.js";
-import { unbust } from "../../pages/umea.js";
+import { filed } from "../../pages/index.js";
+import { type Failed, isRead, main, type Read, read } from "../../pages/read.js";
+import { delist, tracker } from "../../pages/track.js";
 import { extract } from "../tasks/extract.js";
 import { complete, date, type Draft, identify, named, retract, stated } from "./sync.js";
 
@@ -66,14 +65,9 @@ export type Page = {
 }
 
 /**
- * An offering page the source failed to serve, along with the lead listing it.
+ * An offering page as read, along with the lead listing it and the page as received.
  */
-type Failed = {
-
-	readonly lead: Lead
-	readonly failure: Failure
-
-}
+type Leaf = Page & Read;
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -83,35 +77,39 @@ type Failed = {
  *
  * The scan is the feed of leads, each naming the offering its page describes. Leads are dated as the sync sink dates
  * drafts, so a page stating no academic year names an offering in the year current at retrieval. Every page is read
- * for its main content, cleared of the noise that changes on every request, and a page whose content, along with its
- * seed, matches the digest recorded with the offering the store holds is skipped before extraction, so an unchanged
- * page costs a fetch and no model call. The remaining pages are admitted to extraction through the day's
- * {@link allowance} of the source. The offering of each admitted page is extracted from its content over its seed,
- * then completed and stated as the sync sink does, one at a time, so a run cut short keeps what it has stated and the
- * next one carries on from there.
+ * for its main content, cleared of the noise that changes on every request, and judged against the record kept of it
+ * over its seed, as {@link tracker} describes: a page reading as it did when its offering was last extracted costs a
+ * fetch and no model call, whatever became of that offering, and one that keeps reading differently is extracted at
+ * growing intervals. Several leads listing the same page each keep a record of their own. A page read before records
+ * were kept is recognised by the digest recorded with its offering, and is not extracted again. The remaining pages
+ * are admitted to extraction through the day's {@link allowance} of the source. The offering of each admitted page is
+ * extracted from its content over its seed, then completed and stated as the sync sink does, one at a time, and the
+ * attempt is recorded with the page whether or not it yielded an offering. A run cut short thus keeps what it has
+ * stated, and a page whose offering is dropped along the way is not extracted again on every run.
  *
  * Pages past the allowance are left as they stand for a later day: the run states everything else and then fails, so
- * it is reported like any other failed run. Under `force` the stored digests are ignored, so the source counts as not
+ * it is reported like any other failed run. Under `force` the page records are ignored, so the source counts as not
  * held yet: every page is extracted and stated afresh, without limit and with no account kept of what is extracted.
  *
- * A page the source fails to serve states nothing and is left to the next run, even if the source answers that the
- * page is gone: a failed request is neither content nor a change. While the page stays in the scan, the offering the
- * store holds for it is kept rather than retracted. The offerings the store holds for the source and the scan never
- * named are retracted once the scan has been drawn whole, behind the same floor.
+ * A page the source fails to serve is left to the next run, even if the source answers that the page is gone: the
+ * failed request is recorded with the page, and is neither content nor a change. While the page stays in the scan,
+ * the offering the store holds for it is kept rather than retracted. The offerings the store holds for the source and
+ * the scan never named are retracted once the scan has been drawn whole, along with the records of the pages no
+ * longer listed. A scan naming too few of them points to a broken source rather than an emptied one: it retracts
+ * nothing, as {@link retract} and {@link delist} describe, and the rest of the run still goes through.
  *
  * @param source The identifier of the source listing the offerings
  *
  * @param options The options governing how pages are stated
- * @param options.force Whether every page is extracted afresh, ignoring stored digests and the extraction allowance of
- * the source, as needed after a change to the extraction prompt that unchanged pages would otherwise never pick up;
- * defaults to `false`
+ * @param options.force Whether every page is extracted afresh, ignoring the page records and the extraction allowance
+ * of the source, as needed after a change to the extraction prompt that unchanged pages would otherwise never pick
+ * up; defaults to `false`
  * @param options.pipeline The name of the pipe running the sink, labelling its model calls so their cost is charged to it
  *
  * @returns A sink drawing a feed of offering leads and resolving to a tally of what it did
  *
- * @throws {@link !RangeError RangeError} While the feed is consumed, if the run would leave in place less than three
- * quarters of the stored offerings, or if the store rejects an offering as invalid, with the offerings the run stated
- * before the failure kept in the store exactly as they were written, each committed on its own
+ * @throws {@link !RangeError RangeError} While the feed is consumed, if the store rejects an offering as invalid, with
+ * the offerings stated before the failure kept exactly as they were written, each committed on its own
  *
  * @throws {@link !RangeError RangeError} After stating everything else, if the extraction allowance of the source
  * refused any page, leaving it for a later day
@@ -130,11 +128,36 @@ export function crawl(source: Reference, {
 
 	const year = getAcademicYear(new Date()); // taken once, so a run straddling the rollover dates all leads alike
 
+	const origin = filed(pipeline);
+
 	return async leads => {
 
-		const digests = Promise.resolve(force ? new Set<string>() : stated(source));
+		const pages = tracker<Leaf>({
+			source: origin,
+			pipeline,
+			force,
+			clean: main(),
+			key: ({ lead, document }) => fingerprint(lead.seed, document),
+			known: force ? new Set<string>() : stated(source) // pages read before records were kept
+		});
 
-		const quota = allowance({ source: pipeline, stored: digests.then(digests => digests.size) });
+		const quota = allowance({ source: pipeline, stored: pages.held });
+
+		const draft = extract(pipeline);
+		const finish = complete(source, pipeline);
+
+		async function attempt(page: Leaf): Promise<readonly Delta[]> {
+
+			const deltas = await pipe(
+				(items([page]))
+				(draft)
+				(finish)
+				(toArray())
+			);
+
+			return [pages.attempted(page, deltas.length > 0, filing(page.lead)), ...deltas];
+
+		}
 
 		const tally = await pipe(
 			(items(leads))
@@ -145,32 +168,55 @@ export function crawl(source: Reference, {
 					(items(leads))
 					(fork(retrieval, leads => pipe(
 						(items(leads))
-						(flat(map(read)))
-						(filter(isPage))
+						(flat(map(scan)))
+						(map(read => pages.judge(read, filing(read.lead))))
 					)))
-					(filter(async ({ hash }) => !(await digests).has(hash)))
-					(quota.admit(({ lead, hash }) => ({ entry: lead.url, current: hash })))
-					(fork(analysis, pages => pipe(
-						(items(pages))
-						(extract(pipeline))
-					)))
-					(complete(source, pipeline))
+					(tee(
+						judged => pipe( // what a reading settles about the record of its page with no extraction
+							(items(judged))
+							(flat(map(({ deltas }) => items(deltas))))
+						),
+						judged => pipe(
+							(items(judged))
+							(map(({ page }) => page))
+							(trim())
+							(quota.admit(({ lead, hash }) => ({ entry: lead.url, current: hash })))
+							(fork(analysis, pages => pipe(
+								(items(pages))
+								(flat(map(async page => items(await attempt(page)))))
+							)))
+						)
+					))
 				),
 				leads => pipe(
 					(items(leads))
 					(flat(map(({ seed }) => named(source, seed))))
 					(retract(source))
+				),
+				leads => pipe(
+					(items(leads))
+					(map(filing))
+					(delist(origin))
 				)
 			))
 			(settle())
 		);
 
+		pages.close();
 		quota.close(); // what the run was admitted to state is committed: a refused page now fails it
 
 		return tally;
 
 	};
 
+
+	/**
+	 * Names the record of the page a lead lists: several leads may share a page, each reading it over its own seed,
+	 * so the record is named after the lead rather than after the address of the page.
+	 */
+	function filing({ url, seed }: Lead): string {
+		return `${origin}/${digest({ url, offering: identify(seed) ?? seed.key })}`;
+	}
 
 	function identified({ url, seed }: Lead): boolean {
 
@@ -188,30 +234,15 @@ export function crawl(source: Reference, {
 
 	}
 
-	function read(lead: Lead) {
+	function scan(lead: Lead) {
 		return pipe(
 			(items([lead.url]))
-			(fetch())
-			(when<Response, Page | Failed>(response => response.ok,
-				responses => pipe(
-					(items(responses))
-					(html())
-					(denoise(unbust))
-					(focus())
-					(untag({ embedded: Embedded }))
-					(map(document => immutable({ lead, document, hash: fingerprint(lead.seed, document) })))
-				),
-				responses => pipe(
-					(items(responses))
-					(failure())
-					(map(failure => immutable({ lead, failure })))
-				)
+			(read(main()))
+			(map((read): Leaf | Failed & { readonly lead: Lead } => isRead(read)
+				? immutable({ ...read, lead, hash: fingerprint(lead.seed, read.document) })
+				: immutable({ ...read, lead })
 			))
 		);
-	}
-
-	function isPage(read: Page | Failed): read is Page {
-		return "document" in read;
 	}
 
 }

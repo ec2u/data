@@ -200,12 +200,27 @@ an atomic source there is nothing left to read, and the branch only converts and
 	for `fetch(reject())`, which drops unsuccessful responses once they are logged. A bare `fetch()` followed by a
 	reader hands error pages to the reader, and through it to the model.
 
-- **Every extraction attempt is recorded, and only a success clears it** — a page sent to the model records its digest
-	and the day it was tried (`fetched`), and a success also the day it succeeded (`crawled`). A page tried since its
-	last success is failing, and waits as many days as its failure has lasted, between 1 and 30, before it is read again:
-	a transient failure clears on the next run, a lasting one stops costing a model call every night. A read that dies
-	before reaching the model records nothing, and re-reading an entry already current costs a comparison and no write.
-	The record is held per source page, making the skip a property of the page, not of the entry drawn from it.
+- **Every page read is remembered, as received** — a sink reading entry pages goes through `tracker()`
+	(`loader/src/pages/track.ts`), which keeps one record per source page: its key, one compressed copy of the page as
+	served, before any cleaning, the count of changes in a row, and the day of the last attempt (`fetched`) and of the
+	last success (`crawled`). The skip is thus a property of the page, not of the entry drawn from it, and a page
+	already current costs one comparison and no write, however many entries the run goes on to read.
+
+- **An edit is extracted, an instability waits** — one or two changes in a row are edits and are extracted at once,
+	the second logged with the difference between the kept copy and the new one; from the third the page waits 1, 2,
+	4 and up to 30 days between attempts, as a page whose extraction keeps failing does. A page that varies on every
+	fetch thus stops costing a model call every night, and its log line shows what varies.
+
+- **A cleaning change re-keys, it never re-extracts** — when a key moves and the kept copy, read again by the current
+	code, gives the new key, the page did not change and the code did: the key is replaced and nothing is sent to the
+	model. A page with no record whose key the store already holds for its entry gets its record the same way. Both
+	rest on the sink reading arriving pages and kept copies through one `Cleaner` (`loader/src/pages/read.ts`).
+
+- **A failed request is recorded, and changes nothing else** — the outcome and the day it was asked are written on the
+	record, leaving key, copy and count as they were, so an outage never reads as a change.
+
+- **Every run accounts for its pages** — on closing, the tracker logs one line per source: read, unchanged, carried,
+	re-keyed, waiting, changed, failed, extracted and dropped. A run that cannot be explained from that line is a defect.
 
 - **Page records are private state of the loader** — defined in `loader/src/pages`, never among the shared models: a
 	record belongs to no dataset, carries no label and is no resource of the hub, so nothing it holds is published.
