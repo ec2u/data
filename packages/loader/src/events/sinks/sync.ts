@@ -29,6 +29,7 @@ import { filter, flat, fork, map, mix, tee, when } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
+import type { Failure } from "../../pages/failure.js";
 import { classify } from "../tasks/classify.js";
 import { convert } from "../tasks/convert.js";
 import { extract, type Retrieved } from "../tasks/extract.js";
@@ -41,6 +42,17 @@ const analysis = 10; // the number of pages analysed at the same time by the mod
 const survival = 0.5; // the smallest fraction of the stored events a single run must leave in place // !!! as option
 
 const backoff = 30; // the most days a failing page waits before it is read again
+
+
+/**
+ * An event page the source failed to serve, along with the address the scan listed it under.
+ */
+type Failed = {
+
+	readonly url: string
+	readonly failure: Failure
+
+}
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -125,6 +137,10 @@ export function sync({
 			);
 
 
+			function isRetrieved(read: Retrieved | Failed): read is Retrieved {
+				return "document" in read;
+			}
+
 			async function pending({ url, document }: Retrieved) {
 				return isPending((await stored).get(url), digest(document), today);
 			}
@@ -169,8 +185,12 @@ export function sync({
 					(flat(map(url => pipe(
 						(items([url]))
 						(harvest())
-						(map(document => ({ url: String(url), document })))
+						(map((read): Retrieved | Failed => isString(read)
+							? { url: String(url), document: read }
+							: { url: String(url), failure: read }
+						))
 					))))
+					(filter(isRetrieved)) // a failed request is no content and no change: its page is left alone
 					(filter(pending))
 				)))
 				(fork(analysis, retrieved => pipe(

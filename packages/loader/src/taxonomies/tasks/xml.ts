@@ -22,6 +22,7 @@ import { items } from "@grafctory/flow/feeds";
 import { flat, map } from "@grafctory/flow/tasks";
 import { string, type Target, xml as parse, xpath } from "@grafctory/mime-xml";
 import { fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 import type { Document } from "domhandler";
 import type { Draft } from "../sinks/sync.js";
 
@@ -54,7 +55,7 @@ export function xml(namespace: string): Task<URLLike, Draft> {
 
 	return urls => pipe(
 		(items(urls))
-		(fetch())
+		(fetch(reject()))
 		(parse())
 		(flat(map<Document, readonly Draft[]>(read)))
 	);

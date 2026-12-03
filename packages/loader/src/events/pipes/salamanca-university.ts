@@ -23,6 +23,7 @@ import { items } from "@grafctory/flow/feeds";
 import { filter, fork, map } from "@grafctory/flow/tasks";
 import { html, link, string, xpath } from "@grafctory/mime-xml";
 import { crawl, fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 import { execute } from "../../index.core.js";
 import { sync } from "../sinks/sync.js";
 
@@ -74,7 +75,7 @@ export async function SalamancaUniversity() {
 					body: "keyword="
 
 				})))
-				(fetch())
+				(fetch(reject()))
 				(html())
 				(xpath())
 			)),

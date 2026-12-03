@@ -22,6 +22,7 @@ import { items } from "@grafctory/flow/feeds";
 import { map } from "@grafctory/flow/tasks";
 import { csv as parse, type Record } from "@grafctory/mime-csv";
 import { fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 import type { Draft } from "../sinks/sync.js";
 
 
@@ -55,7 +56,7 @@ export function csv(): Task<URLLike, Draft> {
 
 	return urls => pipe(
 		(items(urls))
-		(fetch())
+		(fetch(reject()))
 		(parse(CSVFormat))
 		(map(draft))
 	);

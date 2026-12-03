@@ -21,6 +21,7 @@ import { items } from "@grafctory/flow/feeds";
 import { map, trim } from "@grafctory/flow/tasks";
 import { denoise, focus, html, untag } from "@grafctory/mime-xml";
 import { fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 import { execute } from "../../index.core.js";
 import { Embedded } from "../../pages/render.js";
 import { crawl } from "../sinks/crawl.js";
@@ -56,7 +57,7 @@ export async function PaviaDoctorates() {
 
 	return pipe(
 		(items([IndexURL]))
-		(fetch())
+		(fetch(reject()))
 		(html())
 		(denoise())
 		(focus())

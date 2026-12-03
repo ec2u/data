@@ -22,6 +22,7 @@ import { flat, map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { createVault } from "@grafctory/gear/vault";
 import { fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 import { execute } from "../../index.core.js";
 import { crawl, type Lead } from "../sinks/crawl.js";
 import type { Draft } from "../sinks/sync.js";
@@ -96,7 +97,7 @@ function listing(url: string, label: string, kind: Draft["kind"]): Feed<Lead> {
 			})
 
 		})]))
-		(fetch())
+		(fetch(reject()))
 		(flat(map(async response => leads(await response.json(), kind))))
 	);
 }

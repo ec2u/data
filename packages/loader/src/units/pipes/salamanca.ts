@@ -26,6 +26,7 @@ import { service } from "@grafctory/gear";
 import { createVault } from "@grafctory/gear/vault";
 import { csv } from "@grafctory/mime-csv";
 import { fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { execute } from "../../index.core.js";
@@ -118,7 +119,7 @@ async function memberships(url: string): Promise<ReadonlyMap<string, readonly Re
 
 	const records = await pipe(
 		(items(url))
-		(fetch())
+		(fetch(reject()))
 		(csv({ header: true, skip: true, trim: true }))
 		(toArray())
 	);
@@ -168,7 +169,7 @@ function groups(memberships: ReadonlyMap<string, readonly Reference[]>): Task<Re
 
 	return requests => pipe(
 		(items(requests))
-		(fetch())
+		(fetch(reject()))
 		(flat(map(async response => {
 
 			const json: unknown = await response.json();

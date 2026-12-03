@@ -23,6 +23,7 @@ import { service } from "@grafctory/gear";
 import { createVault } from "@grafctory/gear/vault";
 import { csv } from "@grafctory/mime-csv";
 import { fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 import { execute } from "../../index.core.js";
 import { identify, sync } from "../sinks/sync.js";
 import { row } from "./lll.core.js";
@@ -50,7 +51,7 @@ export async function LLL() {
 
 	return pipe(
 		(items(await vault(DataURL)))
-		(fetch())
+		(fetch(reject()))
 		(csv({ header: true, skip: true, trim: true }))
 		(flat(map(row)))
 		(distinct(draft => identify(draft) ?? draft.key))

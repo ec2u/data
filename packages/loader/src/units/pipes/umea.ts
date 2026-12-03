@@ -21,6 +21,7 @@ import { items } from "@grafctory/flow/feeds";
 import { distinct, filter, flat, map } from "@grafctory/flow/tasks";
 import { html, link, xpath } from "@grafctory/mime-xml";
 import { fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 import { execute } from "../../index.core.js";
 import { crawl } from "../sinks/crawl.js";
 
@@ -97,7 +98,7 @@ export async function Umea() {
 function follow(pages: Feed<string>, selector: string): Feed<string> {
 	return pipe(
 		(items(pages))
-		(fetch())
+		(fetch(reject()))
 		(html())
 		(xpath())
 		(flat(map(path => pipe(

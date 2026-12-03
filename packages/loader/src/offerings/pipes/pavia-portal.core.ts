@@ -20,6 +20,7 @@ import { items } from "@grafctory/flow/feeds";
 import { distinct, fork } from "@grafctory/flow/tasks";
 import { html, link, string, type Target, xpath, type XPath } from "@grafctory/mime-xml";
 import { crawl, fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 
 
 const retrieval = 4; // the number of catalogue pages fetched at the same time from the portal // !!! as option
@@ -81,7 +82,7 @@ export function catalogue(): Task<string, Card> {
 		(crawl(
 			fork(retrieval, pages => pipe(
 				(items(pages))
-				(fetch())
+				(fetch(reject()))
 				(html())
 				(xpath())
 			)),

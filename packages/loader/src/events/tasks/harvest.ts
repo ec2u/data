@@ -30,9 +30,10 @@ import { type Some, some } from "@grafctory/core/arrays";
 import { type Markdown, markdown } from "@grafctory/core/strings";
 import { pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { coalesce, map, trim } from "@grafctory/flow/tasks";
+import { coalesce, map, trim, when } from "@grafctory/flow/tasks";
 import { denoise, focus, html, untag, unwrap } from "@grafctory/mime-xml";
 import { fetch } from "@grafctory/data-url";
+import { type Failure, failure } from "../../pages/failure.js";
 import { Embedded } from "../../pages/render.js";
 import { unbust } from "../../pages/umea.js";
 
@@ -91,30 +92,37 @@ type EmbeddedEvent = {
  * frontmatter block stating its title and web address. Blocks that fail to parse are skipped, so a malformed block
  * cannot hide an event. An event stating any malformed fact, such as a date that is not text, is rejected as a whole.
  *
- * A page that fails to be read, as when its host cannot be reached, is skipped and left to the next run as well, so
- * that one unreachable page costs that page alone rather than every page listed after it in the feed.
+ * A page the source fails to serve, as when it answers with an error or its host cannot be reached, yields the
+ * {@link Failure} of its request in place of a document. One failing page thus costs that page alone, rather than
+ * every page listed after it in the feed.
  *
- * @returns A task converting a feed of page addresses into a feed of documents, at most one per page
+ * @returns A task converting a feed of page addresses into a feed of documents or failures, at most one per page
  */
-export function harvest(): Task<URLLike, Markdown> {
+export function harvest(): Task<URLLike, Markdown | Failure> {
 
 	return urls => pipe(
 		(items(urls))
 		(fetch())
-		(html())
-		(denoise(unbust))
-		(coalesce(
-			trees => pipe(
-				items(trees)
-				(focus())
-				(untag({ embedded: Embedded }))
+		(when<Response, Markdown | Failure>(response => response.ok,
+			responses => pipe(
+				(items(responses))
+				(html())
+				(denoise(unbust))
+				(coalesce(
+					trees => pipe(
+						items(trees)
+						(focus())
+						(untag({ embedded: Embedded }))
+					),
+					trees => pipe(
+						items(trees)
+						(unwrap())
+						(trim(map(values => values.find(isEvent))))
+						(map(render))
+					)
+				))
 			),
-			trees => pipe(
-				items(trees)
-				(unwrap())
-				(trim(map(values => values.find(isEvent))))
-				(map(render))
-			)
+			failure()
 		))
 	);
 

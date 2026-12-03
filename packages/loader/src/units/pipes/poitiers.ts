@@ -22,6 +22,7 @@ import { pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { flat, map } from "@grafctory/flow/tasks";
 import { fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 import { log } from "@grafctory/tape";
 import { execute } from "../../index.core.js";
 import { type Draft, type Name, sync } from "../sinks/sync.js";
@@ -108,7 +109,7 @@ function structures(): Task<URLLike, Draft> {
 
 	return urls => pipe(
 		(items(urls))
-		(fetch())
+		(fetch(reject()))
 		(flat(map(async response => {
 
 			const json: unknown = await response.json();

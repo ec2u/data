@@ -19,11 +19,12 @@ import type { Markdown } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import { pipe, type Sink } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { filter, flat, fork, map, tee } from "@grafctory/flow/tasks";
+import { filter, flat, fork, map, tee, when } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { denoise, focus, html, untag } from "@grafctory/mime-xml";
 import { settle, type Tally } from "@grafctory/data-store";
 import { fetch } from "@grafctory/data-url";
+import { type Failure, failure } from "../../pages/failure.js";
 import { Embedded } from "../../pages/render.js";
 import { unbust } from "../../pages/umea.js";
 import { extract } from "../tasks/extract.js";
@@ -47,6 +48,16 @@ export type Page = {
 
 }
 
+/**
+ * A unit page the source failed to serve, along with the address the scan listed it under.
+ */
+type Failed = {
+
+	readonly url: string
+	readonly failure: Failure
+
+}
+
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -60,9 +71,10 @@ export type Page = {
  * from its content, then completed and stated as {@link complete} describes, one at a time, so a run cut short keeps
  * what it has stated and the next one carries on with the pages whose units are still missing or out of date.
  *
- * A page that fails to be read is skipped and left to the next run, while it stays in the scan, so the unit the store
- * holds for it is kept rather than retracted on the strength of a fetch failure. The units the store holds for the
- * university and the scan never named are retracted as {@link retract} describes, once the scan has been drawn whole.
+ * A page the source fails to serve states nothing and is left to the next run, even if the source answers that the
+ * page is gone: a failed request is neither content nor a change. While the page stays in the scan, the unit the store
+ * holds for it is kept rather than retracted. The units the store holds for the university and the scan never named
+ * are retracted as {@link retract} describes, once the scan has been drawn whole.
  *
  * @param university The university the units are attributed to
  *
@@ -100,6 +112,7 @@ export function crawl(university: Partner, {
 					(fork(retrieval, urls => pipe(
 						(items(urls))
 						(flat(map(read)))
+						(filter(isPage))
 					)))
 					(filter(async ({ document }) => !(await digests).has(digest(document))))
 					(fork(analysis, pages => pipe(
@@ -123,12 +136,26 @@ export function crawl(university: Partner, {
 		return pipe(
 			(items([url]))
 			(fetch())
-			(html())
-			(denoise(unbust))
-			(focus())
-			(untag({ embedded: Embedded }))
-			(map((document): Page => immutable({ url, document })))
+			(when<Response, Page | Failed>(response => response.ok,
+				responses => pipe(
+					(items(responses))
+					(html())
+					(denoise(unbust))
+					(focus())
+					(untag({ embedded: Embedded }))
+					(map(document => immutable({ url, document })))
+				),
+				responses => pipe(
+					(items(responses))
+					(failure())
+					(map(failure => immutable({ url, failure })))
+				)
+			))
 		);
+	}
+
+	function isPage(read: Page | Failed): read is Page {
+		return "document" in read;
 	}
 
 }

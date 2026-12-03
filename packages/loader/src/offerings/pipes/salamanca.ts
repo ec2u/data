@@ -25,6 +25,7 @@ import { flat, map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { createVault } from "@grafctory/gear/vault";
 import { fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 import { log } from "@grafctory/tape";
 import { execute } from "../../index.core.js";
 import { type Draft, sync } from "../sinks/sync.js";
@@ -139,7 +140,7 @@ async function listing<R>(url: string): Promise<readonly R[]> {
 function records<R>(): Task<string, R> {
 	return urls => pipe(
 		(items(urls))
-		(fetch())
+		(fetch(reject()))
 		(flat(map(async response => {
 
 			const json: unknown = await response.json();

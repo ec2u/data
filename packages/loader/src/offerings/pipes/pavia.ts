@@ -26,6 +26,7 @@ import { service } from "@grafctory/gear";
 import { createVault } from "@grafctory/gear/vault";
 import { xml, xpath, type XPath } from "@grafctory/mime-xml";
 import { fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 import { log } from "@grafctory/tape";
 import { execute } from "../../index.core.js";
 import { type CourseDraft, type Draft, type ProgramDraft, sync } from "../sinks/sync.js";
@@ -156,7 +157,7 @@ export async function Pavia() {
 					+`</ws:ProgrammazioneDidattica></soap:Body></soap:Envelope>`
 
 			})]))
-			(fetch())
+			(fetch(reject()))
 			(xml())
 			(xpath())
 			(toArray())
@@ -173,7 +174,7 @@ async function listing(offer: number, start = 0): Promise<readonly OfferRecord[]
 
 	const page = await pipe(
 		(items([`${OfferURL}?aaOffId=${offer}&start=${start}&limit=${PageSize}`]))
-		(fetch())
+		(fetch(reject()))
 		(flat(map(async response => opt(await response.json(), (json: unknown) => isArray<OfferRecord>(json) ? json : []) ?? [])))
 		(toArray())
 	);
@@ -197,7 +198,7 @@ async function first<P extends Page>(pages: readonly P[]): Promise<Optional<P>> 
 async function resolves(url: string): Promise<boolean> {
 	return (await pipe(
 		(items([new Request(url, { method: "HEAD" })]))
-		(fetch())
+		(fetch(reject()))
 		(toArray())
 	)).length > 0;
 }

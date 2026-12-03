@@ -86,6 +86,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 	thirty, rather than on every run; pages record the days of their last extraction attempt and of their last success
 - Shapes require an English entry in every localised name and text a resource states, alternative and hidden concept
 	labels aside, so a pipe storing one without English fails its run instead of leaving English readers with nothing
+- Loader reads of event, unit and offering pages are told why a request yielded no page, whether the source no longer
+	has it or failed to answer, instead of seeing nothing; an error page is never read as content, a change or an absence
 
 ### Removed
 

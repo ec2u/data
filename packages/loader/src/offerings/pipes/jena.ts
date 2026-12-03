@@ -23,6 +23,7 @@ import { toArray } from "@grafctory/flow/sinks";
 import { distinct, flat, fork, map } from "@grafctory/flow/tasks";
 import { html, link, unwrap, xpath } from "@grafctory/mime-xml";
 import { fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 import { log } from "@grafctory/tape";
 import { execute } from "../../index.core.js";
 import { type ProgramDraft, sync } from "../sinks/sync.js";
@@ -63,7 +64,7 @@ if ( import.meta.main ) {
 export async function Jena() {
 	return pipe(
 		(items([CatalogueURL]))
-		(fetch())
+		(fetch(reject()))
 		(html())
 		(xpath())
 		(flat(map(path => path("//li[@data-filter]/a/@href").map(link))))
@@ -105,7 +106,7 @@ async function embedded(url: string): Promise<Optional<readonly Value[]>> {
 
 	const lists = await pipe(
 		(items([url]))
-		(fetch())
+		(fetch(reject()))
 		(html())
 		(unwrap())
 		(toArray())

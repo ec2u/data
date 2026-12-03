@@ -187,10 +187,15 @@ an atomic source there is nothing left to read, and the branch only converts and
 	speed of the reads. What sets that speed is the branch's own window, several pages in flight at once, and
 	`remove` keeps up on the cost of a set insertion.
 
-- **The retrieval settles nothing about delisting** — a fetch drops an unsuccessful response the way it drops nothing at
-	all, so a page answering that it is gone reaches the branch as silence, indistinguishable from one that timed out.
-	Nothing here retires an entry the index still lists, and delisting rests on the scan alone. Telling the two apart
-	would take a retrieval reporting its own outcome, which nothing else in the branch has any use for.
+- **A failed request is reported, and is never content, a change or an absence** — `fetch()` hands on every response,
+	so the read of an entry page routes the unsuccessful ones through `failure()` (`loader/src/pages/failure.ts`) and
+	the sink is told whether the source no longer has the page (`missing`: `404`, `410`) or may still have it
+	(`unavailable`: an error, a refusal, a rate limit, no answer at all). The entry is left as it stands either way:
+	nothing here retires an entry the index still lists, and delisting rests on the scan alone.
+
+- **Every other read opts out, explicitly** — a read with no use for failures, a scan of index pages among them, asks
+	for `fetch(reject())`, which drops unsuccessful responses once they are logged. A bare `fetch()` followed by a
+	reader hands error pages to the reader, and through it to the model.
 
 - **Every extraction attempt is recorded, and only a success clears it** — a page sent to the model records its digest
 	and the day it was tried (`fetched`), and a success also the day it succeeded (`crawled`). A page tried since its

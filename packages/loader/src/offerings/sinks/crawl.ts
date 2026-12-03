@@ -19,13 +19,14 @@ import type { Markdown } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import { pipe, type Sink } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { filter, flat, fork, map, tee } from "@grafctory/flow/tasks";
+import { filter, flat, fork, map, tee, when } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { denoise, focus, html, untag } from "@grafctory/mime-xml";
 import { settle, type Tally } from "@grafctory/data-store";
 import { fetch } from "@grafctory/data-url";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
+import { type Failure, failure } from "../../pages/failure.js";
 import { Embedded } from "../../pages/render.js";
 import { unbust } from "../../pages/umea.js";
 import { extract } from "../tasks/extract.js";
@@ -63,6 +64,16 @@ export type Page = {
 
 }
 
+/**
+ * An offering page the source failed to serve, along with the lead listing it.
+ */
+type Failed = {
+
+	readonly lead: Lead
+	readonly failure: Failure
+
+}
+
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -77,9 +88,10 @@ export type Page = {
  * remaining page is extracted from its content over its seed, then completed and stated as the sync sink does, one at
  * a time, so a run cut short keeps what it has stated and the next one carries on from there.
  *
- * A page that fails to be read is skipped and left to the next run, while it stays in the scan, so the offering the
- * store holds for it is kept rather than retracted on the strength of a fetch failure. The offerings the store holds
- * for the source and the scan never named are retracted once the scan has been drawn whole, behind the same floor.
+ * A page the source fails to serve states nothing and is left to the next run, even if the source answers that the
+ * page is gone: a failed request is neither content nor a change. While the page stays in the scan, the offering the
+ * store holds for it is kept rather than retracted. The offerings the store holds for the source and the scan never
+ * named are retracted once the scan has been drawn whole, behind the same floor.
  *
  * @param source The identifier of the source listing the offerings
  *
@@ -122,6 +134,7 @@ export function crawl(source: Reference, {
 					(fork(retrieval, leads => pipe(
 						(items(leads))
 						(flat(map(read)))
+						(filter(isPage))
 					)))
 					(filter(async ({ hash }) => !(await digests).has(hash)))
 					(fork(analysis, pages => pipe(
@@ -162,12 +175,26 @@ export function crawl(source: Reference, {
 		return pipe(
 			(items([lead.url]))
 			(fetch())
-			(html())
-			(denoise(unbust))
-			(focus())
-			(untag({ embedded: Embedded }))
-			(map((document): Page => immutable({ lead, document, hash: fingerprint(lead.seed, document) })))
+			(when<Response, Page | Failed>(response => response.ok,
+				responses => pipe(
+					(items(responses))
+					(html())
+					(denoise(unbust))
+					(focus())
+					(untag({ embedded: Embedded }))
+					(map(document => immutable({ lead, document, hash: fingerprint(lead.seed, document) })))
+				),
+				responses => pipe(
+					(items(responses))
+					(failure())
+					(map(failure => immutable({ lead, failure })))
+				)
+			))
 		);
+	}
+
+	function isPage(read: Page | Failed): read is Page {
+		return "document" in read;
 	}
 
 }

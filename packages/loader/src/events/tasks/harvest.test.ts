@@ -22,6 +22,7 @@ import { toArray } from "@grafctory/flow/sinks";
 import { bind, executor } from "@grafctory/gear";
 import { createFetch, type Fetch } from "@grafctory/http";
 import { describe, expect, it } from "vitest";
+import type { Failure } from "../../pages/failure.js";
 import { Embedded } from "../../pages/render.js";
 import { harvest } from "./harvest.js";
 
@@ -38,6 +39,13 @@ describe("harvest()", () => {
 	const unreachable = "https://unreachable.example.com/event";
 	const reachable = "https://reachable.example.com/event";
 
+	const concert = page(JSON.stringify({
+		"@type": "Event",
+		name: "Concert",
+		description: "A concert.",
+		url: reachable
+	}));
+
 	/**
 	 * Fetches the pages of `reachable`, failing to connect to `unreachable` as a client does to a host not answering.
 	 */
@@ -47,21 +55,14 @@ describe("harvest()", () => {
 
 		return url.startsWith(unreachable)
 			? Promise.reject(new TypeError("fetch failed", { cause: Object.assign(new Error(), { code: "ETIMEDOUT" }) }))
-			: new Response(page(JSON.stringify({
-				"@type": "Event",
-				name: "Concert",
-				description: "A concert.",
-				url: reachable
-			})), {
-				headers: { "Content-Type": "text/html" }
-			});
+			: new Response(concert, { headers: { "Content-Type": "text/html" } });
 
 	};
 
 	/**
 	 * Harvests a single page serving `page`.
 	 */
-	async function render(page: string): Promise<Optional<Markdown>> {
+	async function render(page: string): Promise<Optional<Markdown | Failure>> {
 
 		const [document] = await executor(bind(createFetch, () => async () => new Response(page, {
 			headers: { "Content-Type": "text/html" }
@@ -74,14 +75,30 @@ describe("harvest()", () => {
 	}
 
 
-	it("skips a page failing to be retrieved, reading the pages after it", async () => {
+	it("reports a page failing to be retrieved, reading the pages after it", async () => {
 
-		const documents = await executor(bind(createFetch, () => client))(() =>
+		const harvested = await executor(bind(createFetch, () => client))(() =>
 			pipe((items([unreachable, reachable]))(harvest())(toArray()))
 		);
 
-		expect(documents).toHaveLength(1);
-		expect(documents[0]).toContain("Concert");
+		expect(harvested).toEqual([
+			{ outcome: "unavailable", reason: expect.stringContaining("ETIMEDOUT") },
+			expect.stringContaining("Concert")
+		]);
+
+	});
+
+	it("reports a page the source no longer has as missing, never reading its error page as content", async () => {
+
+		const harvested = await executor(bind(createFetch, () => async () => new Response(concert, {
+			status: 404,
+			statusText: "Not Found",
+			headers: { "Content-Type": "text/html" }
+		})))(() =>
+			pipe((items([reachable]))(harvest())(toArray()))
+		);
+
+		expect(harvested).toEqual([{ outcome: "missing", status: 404, reason: "Not Found" }]);
 
 	});
 

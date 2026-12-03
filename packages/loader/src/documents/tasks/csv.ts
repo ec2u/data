@@ -24,6 +24,7 @@ import { toArray } from "@grafctory/flow/sinks";
 import { filter, flat, map } from "@grafctory/flow/tasks";
 import { csv as parse, type Record } from "@grafctory/mime-csv";
 import { fetch } from "@grafctory/data-url";
+import { reject } from "@grafctory/http/reject";
 import { log } from "@grafctory/tape";
 import type { Agency, Draft, Name } from "../sinks/sync.js";
 
@@ -77,7 +78,7 @@ export function csv(university: Partner): Task<URLLike, Draft> {
 
 	return urls => pipe(
 		(items(urls))
-		(fetch())
+		(fetch(reject()))
 		(flat(map(async sheet => {
 
 			const records = await pipe(
