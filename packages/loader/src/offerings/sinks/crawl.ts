@@ -17,18 +17,18 @@
 import { getAcademicYear } from "@ec2u/data-shared/offerings/index.js";
 import type { Markdown } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
+import { type Delta, settle, type Tally } from "@grafctory/data-store";
 import { pipe, type Sink } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toArray } from "@grafctory/flow/sinks";
 import { filter, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
-import { type Delta, settle, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { allowance } from "../../_/sync/allowance.js";
-import { delist, filed } from "../../_/sync/records.js";
 import { main } from "../../_/clean.js";
+import { allowance } from "../../_/sync/index.js";
 import { type Failed, isRead, type Read, read } from "../../_/sync/read.js";
+import { delist, filed } from "../../_/sync/records.js";
 import { tracker } from "../../_/sync/track.js";
 import { extract } from "../tasks/extract.js";
 import { complete, date, type Draft, identify, named, retract, stated } from "./sync.js";
@@ -105,7 +105,8 @@ type Leaf = Page & Read;
  * @param options.force Whether every page is extracted afresh, ignoring the page records and the extraction allowance
  * of the source, as needed after a change to the extraction prompt that unchanged pages would otherwise never pick
  * up; defaults to `false`
- * @param options.pipeline The name of the pipe running the sink, labelling its model calls so their cost is charged to it
+ * @param options.pipeline The name of the pipe running the sink, labelling its model calls so their cost is charged to
+ * it
  *
  * @returns A sink drawing a feed of offering leads and resolving to a tally of what it did
  *

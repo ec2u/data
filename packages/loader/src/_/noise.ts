@@ -16,7 +16,7 @@
 
 import { type AnyNode, cloneNode, type Element, isTag } from "domhandler";
 import { findAll, removeElement } from "domutils";
-import { base } from "./base.js";
+import { base } from "@kxta/mime-xml/base.js";
 
 
 /**

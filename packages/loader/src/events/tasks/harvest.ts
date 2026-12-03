@@ -34,8 +34,8 @@ import { coalesce, map, trim } from "@grafctory/flow/tasks";
 import { denoise, focus, html, untag, unwrap } from "@grafctory/mime-xml";
 import type { Cleaner } from "../../_/sync/read.js";
 import { Embedded } from "../../_/clean.js";
-import { unsign } from "../../_/facebook.js";
-import { unbust } from "../../_/umea.js";
+import { unsign } from "@kxta/mime-xml/denoise.js";
+import { unbust } from "../../_/noise.js";
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

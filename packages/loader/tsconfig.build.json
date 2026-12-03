@@ -22,6 +22,12 @@
       "path": "../_/core/tsconfig.build.json"
     },
     {
+      "path": "../_/llms/tsconfig.build.json"
+    },
+    {
+      "path": "../_/mime-xml/tsconfig.build.json"
+    },
+    {
       "path": "../_/open/tsconfig.build.json"
     },
     {

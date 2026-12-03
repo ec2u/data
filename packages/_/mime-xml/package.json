@@ -1,0 +1,24 @@
+{
+  "private": true,
+  "name": "@kxta/mime-xml",
+  "description": "Incubated X/HTML processing tools",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./*.js": {
+      "@ec2u/source": "./src/*.ts",
+      "default": "./lib/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json"
+  },
+  "dependencies": {
+    "domhandler": "^6.0.1",
+    "domutils": "^4.0.2"
+  },
+  "devDependencies": {
+    "@grafctory/flow": "^0.13.2",
+    "@grafctory/mime-xml": "^0.9.0"
+  }
+}

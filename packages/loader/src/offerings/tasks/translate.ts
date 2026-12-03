@@ -29,7 +29,7 @@ import { getResource } from "@grafctory/gear/space";
 import { createGoogleAI, FinishReason, json, ThinkingLevel } from "@grafctory/llms-google";
 import { validate } from "@grafctory/mime-jsonld";
 import { log, report } from "@grafctory/tape";
-import { budget, type Limits } from "../../_/llms/budget.js";
+import { budget, type Limits } from "@kxta/llms/budget.js";
 import type { Agency, Dictionary, Draft, Entry } from "../sinks/sync.js";
 
 

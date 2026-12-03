@@ -21,7 +21,7 @@ import { html } from "@grafctory/mime-xml";
 import { type AnyNode, type Element } from "domhandler";
 import { findAll, textContent } from "domutils";
 import { describe, expect, it } from "vitest";
-import { unbust, unfeed } from "./umea.js";
+import { unbust, unfeed } from "./noise.js";
 
 
 async function page(src: string, base?: string): Promise<AnyNode> {

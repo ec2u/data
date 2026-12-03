@@ -1,5 +1,5 @@
 /*
- * Copyright © 2020-2026 EC2U Alliance
+ * Copyright © 2026 Metreeca srl
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,7 +21,7 @@ import { html } from "@grafctory/mime-xml";
 import { type AnyNode, type Element } from "domhandler";
 import { findAll } from "domutils";
 import { describe, expect, it } from "vitest";
-import { unsign } from "./facebook.js";
+import { unsign } from "./denoise.js";
 
 
 async function page(src: string, base?: string): Promise<AnyNode> {
