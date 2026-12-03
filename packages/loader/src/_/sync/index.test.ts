@@ -28,19 +28,45 @@ const source = "https://data.ec2u.eu/pages/units/test";
 
 describe("public API", () => {
 
-	it("offers the entry points of a sink and of the probe of a pipe, and nothing else", async () => {
+	it("offers the entry points of a sink and of the probe of a pipe", async () => {
 
-		expect(Object.keys(sync).sort()).toEqual([
+		expect(Object.keys(sync)).toEqual(expect.arrayContaining([
 			"createWitness",
 			"difference",
 			"filed",
 			"job",
 			"roster",
 			"unlimited"
-		]);
+		]));
 
 	});
 
+	it("offers what a module extending the support to a kind of source builds on, and nothing else", async () => {
+
+		expect(Object.keys(sync).sort()).toEqual([
+			"Memory",
+			"allowance",
+			"assess",
+			"attempted",
+			"createWitness",
+			"day",
+			"delist",
+			"difference",
+			"directory",
+			"entered",
+			"filed",
+			"job",
+			"listing",
+			"recall",
+			"record",
+			"roster",
+			"standing",
+			"stated",
+			"terms",
+			"unlimited"
+		]);
+
+	});
 });
 
 describe("directory", () => {

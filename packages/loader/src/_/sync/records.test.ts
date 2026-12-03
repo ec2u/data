@@ -64,7 +64,7 @@ describe("delist()", () => {
 		));
 	}
 
-	it("retracts the records of the pages the scan no longer names", async () => {
+	it("retracts the records of the entries the scan no longer names", async () => {
 
 		expect(await delisting(["a", "b", "c"], ["a", "b"])).toEqual([["c", Memory, null]]);
 

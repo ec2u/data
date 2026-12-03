@@ -24,11 +24,10 @@ import { configureSync, resetSync } from "@grafctory/tape";
 import { describe, expect, it } from "vitest";
 import { main } from "../clean.js";
 import { type Failed, type Read, restore } from "./read.js";
-import { directory } from "../sync/index.core.js";
+import { createWitness, directory, type Reading, type Witness } from "../sync/index.js";
 import { type Kept, Page, Unserved } from "./index.core.js";
 import { pack, type Snapshot } from "./snapshot.js";
 import { tracker } from "./track.js";
-import { createWitness, type Reading, type Witness } from "../sync/witness.js";
 
 
 const today = "2026-11-24";

@@ -29,7 +29,7 @@ import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
 import { date, iri, string } from "@grafctory/blue/string";
 import { createNamespace, resolve } from "@grafctory/core/resource";
-import { type directory, Memory, type Stored, terms as common } from "../sync/index.core.js";
+import { type directory, Memory, type Stored, terms as common } from "../sync/index.js";
 
 
 /**

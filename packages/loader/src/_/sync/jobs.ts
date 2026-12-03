@@ -22,7 +22,7 @@ import { unlimited } from "./allowance.js";
 /**
  * Creates the handler of an endpoint running a pipe.
  *
- * The pipe runs once per call, under its extraction allowances as {@link schedule} applies them, and the call is
+ * The pipe runs once per call, under its completion allowances as {@link schedule} applies them, and the call is
  * answered once the run is over, so a run that fails is reported to whoever triggered it.
  *
  * @param pipe The pipe the endpoint runs
@@ -36,7 +36,7 @@ export function job(pipe: () => Promise<unknown>): RequestHandler {
 /**
  * Runs a pipe as a call asks for it.
  *
- * A call stating `allowance=lifted` among its query parameters runs the pipe with its extraction allowances lifted,
+ * A call stating `allowance=lifted` among its query parameters runs the pipe with its completion allowances lifted,
  * for that run alone: an operator states it by hand after establishing that a source really changed as a whole, and
  * the scheduler never does. Any other call, whatever else it states, runs the pipe under its allowances.
  *

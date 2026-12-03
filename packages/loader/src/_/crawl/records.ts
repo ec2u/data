@@ -17,8 +17,7 @@
 import { immutable } from "@grafctory/core/values";
 import { delta, type Delta, lookup } from "@grafctory/data-store";
 import type { Feed } from "@grafctory/flow";
-import { directory, type Stored } from "../sync/index.core.js";
-import { stated } from "../sync/records.js";
+import { directory, stated, type Stored } from "../sync/index.js";
 import { type Kept, Page, Pages } from "./index.core.js";
 import { pack, type Snapshot } from "./snapshot.js";
 

@@ -39,8 +39,21 @@
  * | {@link filed}         | Names the source the entries of a pipe are filed under                                  |
  * | {@link job}           | Runs a pipe from an endpoint, lifting its allowances where the call asks for it         |
  * | {@link createWitness} | Observes what pipes read; bound by an execution to see it without changing what they do |
- * | {@link unlimited}     | Runs a task with the extraction allowances lifted, as a probe of a pipe does            |
+ * | {@link unlimited}     | Runs a task with the completion allowances lifted, as a probe of a pipe does            |
  * | {@link difference}    | Describes how two readings of a text differ                                             |
+ *
+ * A module extending the support to one kind of source, as `crawl` does for web pages, builds on a second group of
+ * entry points, which no sink needs:
+ *
+ * | Entry point                                          | Purpose                                                    |
+ * |------------------------------------------------------|------------------------------------------------------------|
+ * | {@link Memory}, {@link terms}, {@link directory}     | The record of an entry, to be extended with what a kind adds |
+ * | {@link entered}                                      | Names the record of an entry after the name it is listed under |
+ * | {@link listing}, {@link recall}                      | Reads the records the store holds for a source             |
+ * | {@link stated}, {@link record}, {@link delist}       | States and retires records                                 |
+ * | {@link assess}, {@link standing}, {@link attempted}  | Judges a reading against its record and records an attempt |
+ * | {@link allowance}                                    | Admits to completion what the source may still spend today |
+ * | {@link day}                                          | Dates records                                              |
  *
  * Records are private bookkeeping of the loader: they belong to no dataset, and nothing they hold is ever published.
  * Sources made of web pages are kept through the `crawl` module, which adds what only a fetched page allows.
@@ -48,9 +61,11 @@
  * @module
  */
 
-export { unlimited } from "./allowance.js";
+export { allowance, unlimited } from "./allowance.js";
 export { difference } from "./difference.js";
 export { type Entry, roster } from "./entries.js";
-export { filed } from "./index.core.js";
+export { directory, entered, filed, Memory, type Stored, terms } from "./index.core.js";
 export { job } from "./jobs.js";
+export { day, delist, listing, recall, record, stated } from "./records.js";
+export { assess, attempted, type Standing, standing } from "./verdict.js";
 export { createWitness, type Reading, type Witness } from "./witness.js";

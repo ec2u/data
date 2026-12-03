@@ -27,12 +27,12 @@ import { day } from "./records.js";
 
 
 /**
- * The fewest entries a source already held may have extracted in a day, however few it holds.
+ * The fewest entries a source already held may have completed in a day, however few it holds.
  */
 const Floor = 10;
 
 /**
- * The share of the entries held for a source that may be extracted in a day.
+ * The share of the entries held for a source that may be completed in a day.
  */
 const Share = 0.05;
 
@@ -43,9 +43,9 @@ const lifted = new AsyncLocalStorage<true>();
 
 
 /**
- * What a sink states about an entry it is about to extract.
+ * What a sink states about an entry it is about to complete.
  */
-export type Extraction = {
+export type Admission = {
 
 	/**
 	 * The address or name the entry is known by.
@@ -60,31 +60,31 @@ export type Extraction = {
 }
 
 /**
- * The account of what a source had extracted today, shared by every run of the day.
+ * The account of what a source had completed today, shared by every run of the day.
  */
 export type Ledger = {
 
 	/**
-	 * Retrieves the number of entries already extracted today.
+	 * Retrieves the number of entries already completed today.
 	 */
 	spent(): Promise<number>
 
 	/**
-	 * Records the number of entries extracted today, replacing the one recorded before.
+	 * Records the number of entries completed today, replacing the one recorded before.
 	 *
-	 * @param count The number of entries extracted today, including the ones already recorded
+	 * @param count The number of entries completed today, including the ones already recorded
 	 */
 	spend(count: number): Promise<void>
 
 }
 
 /**
- * The extraction allowance of a source for a run.
+ * The completion allowance of a source for a run.
  */
 export type Allowance = {
 
 	/**
-	 * Creates a task admitting entries to extraction while the allowance lasts.
+	 * Creates a task admitting entries to completion while the allowance lasts.
 	 *
 	 * Admitted entries are passed on in source order, each logged with what `describe` states about it; entries past
 	 * the allowance are dropped and counted, with the feed drawn to its end all the same.
@@ -93,10 +93,10 @@ export type Allowance = {
 	 *
 	 * @returns A task passing on the entries the allowance admits
 	 */
-	admit<V>(describe: (entry: V) => Extraction | Promise<Extraction>): Task<V>
+	admit<V>(describe: (entry: V) => Admission | Promise<Admission>): Task<V>
 
 	/**
-	 * Closes the allowance once the run has committed what it was admitted to extract.
+	 * Closes the allowance once the run has committed what it was admitted to complete.
 	 *
 	 * @throws {@link !RangeError RangeError} If any entry was refused, naming how many
 	 */
@@ -108,11 +108,11 @@ export type Allowance = {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Creates the extraction allowance of a source for a run.
+ * Creates the completion allowance of a source for a run.
  *
  * Mirrors the floor under retractions: where the floor keeps a broken index from emptying the store, the allowance
- * keeps a source that suddenly looks all new, as an unstable one does on every run, from being extracted whole. A
- * source the store already holds may have at most the larger of 10 entries and 5% of the entries held extracted in
+ * keeps a source that suddenly looks all new, as an unstable one does on every run, from being completed whole. A
+ * source the store already holds may have at most the larger of 10 entries and 5% of the entries held completed in
  * a day; a source the store does not hold yet is not limited, so a first harvest runs whole.
  *
  * The allowance is the day's, not the run's: every admitted entry is entered in the {@link Ledger} of the source
@@ -122,16 +122,16 @@ export type Allowance = {
  * entries two of them enter at the very same moment, as the store offers no way to count them as one step.
  *
  * Entries past the allowance are left as they stand for a later day, while the run goes on to commit what it was
- * admitted to extract and whatever else it has to state. The sink then {@link Allowance.close closes} the allowance,
+ * admitted to complete and whatever else it has to state. The sink then {@link Allowance.close closes} the allowance,
  * which fails the run if any entry was refused, so that it is reported like any other failed run.
  *
  * A run {@link unlimited lifted} by an operator is not limited either. Neither such a run nor a first harvest keeps an
- * account, so what it extracts is not charged to the day's allowance.
+ * account, so what it completes is not charged to the day's allowance.
  *
  * @param options The options stating what the allowance is computed from
- * @param options.source The source the run extracts, as named in the log and in the failure
+ * @param options.source The source the run completes, as named in the log and in the failure
  * @param options.stored The number of entries the store holds for the source; zero leaves the run unlimited
- * @param options.ledger The account of what the source had extracted today; defaults to the one kept in the store
+ * @param options.ledger The account of what the source had completed today; defaults to the one kept in the store
  *
  * @returns The allowance of `source` for the run
  */
@@ -238,7 +238,7 @@ export function allowance({
 }
 
 /**
- * Creates the account of what a source had extracted today, as kept in the store.
+ * Creates the account of what a source had completed today, as kept in the store.
  *
  * @param source The source the account is kept for
  *
@@ -272,7 +272,7 @@ function account(source: string): Ledger {
 }
 
 /**
- * Runs a task with extraction allowances lifted.
+ * Runs a task with completion allowances lifted.
  *
  * Meant for the one run an operator asks for after establishing that a source really changed as a whole: every
  * allowance created while `task` runs admits whatever it is offered.

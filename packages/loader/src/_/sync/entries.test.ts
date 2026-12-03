@@ -23,7 +23,7 @@ import { bind, executor } from "@grafctory/gear";
 import type { Store } from "@grafctory/keep";
 import { configureSync, resetSync } from "@grafctory/tape";
 import { describe, expect, it } from "vitest";
-import type { Allowance, Extraction } from "./allowance.js";
+import type { Admission, Allowance } from "./allowance.js";
 import { attend, type Entry, register, roster } from "./entries.js";
 import { directory, Memory } from "./index.core.js";
 import { createWitness, type Reading, type Witness } from "./witness.js";
@@ -628,7 +628,7 @@ describe("attend()", () => {
 	} = {}) {
 
 		const completed: string[] = []; // filled by the completion stand-in as drafts are completed
-		const described: Extraction[] = []; // filled by the allowance stand-in as drafts are offered
+		const described: Admission[] = []; // filled by the allowance stand-in as drafts are offered
 
 		const quota: Allowance = {
 			admit: describe => feed => pipe(

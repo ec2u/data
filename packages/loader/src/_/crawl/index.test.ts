@@ -16,8 +16,9 @@
 
 import { base, ec2u } from "@ec2u/data-shared";
 import { resolve } from "@grafctory/core/resource";
+import { readdir, readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { Memory } from "../sync/index.core.js";
+import { Memory } from "../sync/index.js";
 import { address, listed, Page, Pages, Unserved } from "./index.core.js";
 import * as crawl from "./index.js";
 
@@ -26,6 +27,23 @@ describe("public API", () => {
 
 	it("offers the entry points of a sink reading web pages, and nothing else", async () => {
 		expect(Object.keys(crawl).sort()).toEqual(["isRead", "prober", "read", "tracker"]);
+	});
+
+});
+
+describe("dependencies", () => {
+
+	it("reaches the generic support through its public API alone", async () => {
+
+		const modules = (await readdir(import.meta.dirname)).filter(name => name.endsWith(".ts"));
+
+		const reached = (await Promise.all(modules.map(async name =>
+			[...(await readFile(`${import.meta.dirname}/${name}`, "utf8")).matchAll(/from "\.\.\/sync\/([^"]+)"/g)]
+				.map(([, module]) => module)
+		))).flat();
+
+		expect([...new Set(reached)]).toEqual(["index.js"]);
+
 	});
 
 });
