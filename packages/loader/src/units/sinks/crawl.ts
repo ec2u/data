@@ -19,7 +19,7 @@ import type { Markdown } from "@grafctory/core/strings";
 import { pipe, type Sink } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toArray } from "@grafctory/flow/sinks";
-import { flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
+import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { type Delta, settle, type Tally } from "@grafctory/data-store";
 import { allowance } from "../../allowance.js";
@@ -140,6 +140,7 @@ export function crawl(university: Partner, {
 			(tee(
 				urls => pipe(
 					(items(urls))
+					(distinct(String)) // a page the scan lists again is neither fetched nor judged twice
 					(fork(retrieval, urls => pipe(
 						(items(urls))
 						(read(main()))

@@ -118,8 +118,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   under its other language: unit pages are read without the news they list or tease, and with news items and the
   departments of a research group linked under their Swedish addresses
   ([#140](https://github.com/ec2u/data/issues/140))
-- An event, unit or offering page its source lists more than once is extracted once a run, rather than once for every
-  listing until its record is written, which spent the daily limit of the source on a single new page
+- A page or an entry its source lists more than once is fetched, extracted and completed once a run, rather than once
+  for every listing until its record is written, which spent the daily limit of the source on a single new page
 - Pavia program and course links no longer come and go with catalogue outages: the answer of each catalogue page probe
 	is kept, and a failed request leaves it as it stands instead of dropping the link or taking an older cohort page, so
 	the affected offerings are no longer translated and classified again on the nights the catalogue fails to answer

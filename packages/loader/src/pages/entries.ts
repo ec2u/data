@@ -87,6 +87,8 @@ export type Roster = {
 	/**
 	 * Judges an entry against its record.
 	 *
+	 * An entry is judged once a run: listed again, under whatever key, it states nothing more and is not due.
+	 *
 	 * @param entry The name the source lists the entry under
 	 * @param key The key of the entry as read now
 	 *
@@ -176,8 +178,10 @@ export function roster({
 
 	const admitted = new Map<string, { readonly changes: number, readonly failures: number, readonly crawled?: string }>();
 
+	const judged = new Set<string>(); // filled as entries go by: a source may list an entry more than once
+
 	const counts = { // mutated as entries go by, to account for the run when it closes
-		read: 0, unchanged: 0, carried: 0, waiting: 0, changed: 0, completed: 0, dropped: 0
+		read: 0, repeated: 0, unchanged: 0, carried: 0, waiting: 0, changed: 0, completed: 0, dropped: 0
 	};
 
 
@@ -191,57 +195,19 @@ export function roster({
 
 		async judge(entry, key) {
 
-			counts.read++;
-
 			const id = filing(entry);
-			const stored = (await records).get(id);
 
-			service(createWitness)({
-				pipeline, id, name: entry, key, ...(stored?.digest === undefined ? {} : { recorded: stored.digest })
-			}); // resolved here rather than with the roster, which `force` lets be created outside an execution
+			if ( judged.has(id) ) {
 
-			const verdict = assess(stored, key, today);
-
-			if ( verdict === "waiting" ) {
-
-				counts.waiting++;
-
-				logger.info`entry <${entry}> of <${pipeline}> left waiting: last tried on <${stored?.fetched ?? "no day"}> after <${
-					stored?.failures ?? 0
-				}> failures and <${stored?.changes ?? 0}> changes in a row`;
+				counts.repeated++;
 
 				return { deltas: [], due: false };
 
-			} else if ( verdict === "current" ) {
-
-				counts.unchanged++;
-
-				// written only to clear a count of changes the reading disproves
-
-				return { deltas: (stored?.changes ?? 0) > 0 ? [record(id, key, { ...stored, changes: 0 })] : [], due: false };
-
-			} else if ( verdict === "new" && (await legacy).has(key) ) {
-
-				counts.carried++;
-
-				return { deltas: [record(id, key, { changes: 0 })], due: false };
-
 			} else {
 
-				const changes = streak(verdict, stored);
+				judged.add(id);
 
-				if ( verdict === "changed" && changes === 2 ) { // no copy of an entry is kept to tell what changed
-					logger.warning`entry <${entry}> of <${pipeline}> changed twice in a row`;
-				}
-
-				if ( verdict === "changed" ) { counts.changed++; }
-
-				admitted.set(id, {
-					changes, failures: stored?.failures ?? 0,
-					...(stored?.crawled === undefined ? {} : { crawled: stored.crawled })
-				});
-
-				return { deltas: [], due: true };
+				return reading(entry, key, id);
 
 			}
 
@@ -277,6 +243,64 @@ export function roster({
 		}
 
 	};
+
+
+	async function reading(entry: string, key: string, id: string): Promise<Weighed> {
+
+		counts.read++;
+
+		const stored = (await records).get(id);
+
+		service(createWitness)({
+			pipeline, id, name: entry, key, ...(stored?.digest === undefined ? {} : { recorded: stored.digest })
+		}); // resolved here rather than with the roster, which `force` lets be created outside an execution
+
+		const verdict = assess(stored, key, today);
+
+		if ( verdict === "waiting" ) {
+
+			counts.waiting++;
+
+			logger.info`entry <${entry}> of <${pipeline}> left waiting: last tried on <${stored?.fetched ?? "no day"}> after <${
+				stored?.failures ?? 0
+			}> failures and <${stored?.changes ?? 0}> changes in a row`;
+
+			return { deltas: [], due: false };
+
+		} else if ( verdict === "current" ) {
+
+			counts.unchanged++;
+
+			// written only to clear a count of changes the reading disproves
+
+			return { deltas: (stored?.changes ?? 0) > 0 ? [record(id, key, { ...stored, changes: 0 })] : [], due: false };
+
+		} else if ( verdict === "new" && (await legacy).has(key) ) {
+
+			counts.carried++;
+
+			return { deltas: [record(id, key, { changes: 0 })], due: false };
+
+		} else {
+
+			const changes = streak(verdict, stored);
+
+			if ( verdict === "changed" && changes === 2 ) { // no copy of an entry is kept to tell what changed
+				logger.warning`entry <${entry}> of <${pipeline}> changed twice in a row`;
+			}
+
+			if ( verdict === "changed" ) { counts.changed++; }
+
+			admitted.set(id, {
+				changes, failures: stored?.failures ?? 0,
+				...(stored?.crawled === undefined ? {} : { crawled: stored.crawled })
+			});
+
+			return { deltas: [], due: true };
+
+		}
+
+	}
 
 
 	function filing(entry: string): string {

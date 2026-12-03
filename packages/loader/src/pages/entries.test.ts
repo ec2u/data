@@ -168,6 +168,25 @@ describe("roster()", () => {
 
 		});
 
+		describe("entries listed more than once", () => {
+
+			it("completes an entry once a run, however often the source lists it", async () => {
+
+				const [first, second] = await storing({}, async () => {
+
+					const entries = roster({ pipeline, today });
+
+					return Promise.all([entries.judge(entry, "key"), entries.judge(entry, "other")]);
+
+				});
+
+				expect(first).toEqual({ deltas: [], due: true });
+				expect(second).toEqual({ deltas: [], due: false });
+
+			});
+
+		});
+
 		describe("entries reading as recorded", () => {
 
 			it("leaves the entry and its record alone", async () => {
@@ -435,6 +454,7 @@ describe("roster()", () => {
 				await entries.judge("carried", "carried");
 				await entries.judge("waiting", "key");
 				await entries.judge("changed", "new");
+				await entries.judge("changed", "newer");
 
 				entries.attempted("new", "key", true);
 				entries.attempted("changed", "new", false);
@@ -443,7 +463,7 @@ describe("roster()", () => {
 			}));
 
 			expect(messages.at(-1)).toBe(`entries of <${pipeline}>: `
-				+"5 read, 1 unchanged, 1 carried, 1 waiting, 1 changed, 1 completed, 1 dropped"
+				+"5 read, 1 repeated, 1 unchanged, 1 carried, 1 waiting, 1 changed, 1 completed, 1 dropped"
 			);
 
 		});

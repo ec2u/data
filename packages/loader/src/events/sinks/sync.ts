@@ -22,7 +22,7 @@ import { immutable } from "@grafctory/core/values";
 import { type Feed, pipe, type Sink, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { find, toArray } from "@grafctory/flow/sinks";
-import { filter, flat, fork, map, mix, tee, trim, when } from "@grafctory/flow/tasks";
+import { distinct, filter, flat, fork, map, mix, tee, trim, when } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, settle, type Tally } from "@grafctory/data-store";
@@ -175,6 +175,7 @@ export function sync({
 			return pipe(
 				(items(urls))
 				(map(String))
+				(distinct()) // a page the scan lists again is neither fetched nor judged twice
 				(fork(retrieval, urls => pipe(
 					(items(urls))
 					(read(harvest()))
