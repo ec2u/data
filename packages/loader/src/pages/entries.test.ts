@@ -205,6 +205,31 @@ describe("roster()", () => {
 
 			});
 
+			it("names an entry left waiting in the log", async () => {
+
+				const stored = { [filing()]: { digest: "old", fetched: today, crawled: today, changes: 2 } };
+
+				const [, messages] = await logged(() => judging(stored, "new"));
+
+				expect(messages).toHaveLength(1);
+				expect(messages[0]).toContain(`<${entry}>`);
+				expect(messages[0]).toContain("left waiting");
+
+			});
+
+			it("names an entry changing for the second time in a row in the log", async () => {
+
+				const stored = { [filing()]: { digest: "old", fetched: "2026-11-23", crawled: "2026-11-23", changes: 1 } };
+
+				const [judged, messages] = await logged(() => judging(stored, "new"));
+
+				expect(judged.due).toBe(true);
+				expect(messages).toHaveLength(1);
+				expect(messages[0]).toContain(`<${entry}>`);
+				expect(messages[0]).toContain("changed twice in a row");
+
+			});
+
 		});
 
 		describe("entries whose completion failed", () => {

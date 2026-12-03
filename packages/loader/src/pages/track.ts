@@ -283,6 +283,10 @@ export function tracker<P extends Read>({
 
 			counts.waiting++;
 
+			logger.info`page <${page.url}> of <${pipeline}> left waiting: last tried on <${stored?.fetched ?? "no day"}> after <${
+				stored?.failures ?? 0
+			}> failures and <${stored?.changes ?? 0}> changes in a row`;
+
 			return { deltas: [] };
 
 		} else if ( verdict === "current" ) {

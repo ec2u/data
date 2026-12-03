@@ -195,6 +195,10 @@ export function roster({
 
 				counts.waiting++;
 
+				logger.info`entry <${entry}> of <${pipeline}> left waiting: last tried on <${stored?.fetched ?? "no day"}> after <${
+					stored?.failures ?? 0
+				}> failures and <${stored?.changes ?? 0}> changes in a row`;
+
 				return { deltas: [], due: false };
 
 			} else if ( verdict === "current" ) {
@@ -214,6 +218,10 @@ export function roster({
 			} else {
 
 				const changes = streak(verdict, stored);
+
+				if ( verdict === "changed" && changes === 2 ) { // no copy of an entry is kept to tell what changed
+					logger.warning`entry <${entry}> of <${pipeline}> changed twice in a row`;
+				}
 
 				if ( verdict === "changed" ) { counts.changed++; }
 
