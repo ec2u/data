@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
+import { createStore } from "@grafctory/data-store";
 import { pipe } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toArray } from "@grafctory/flow/sinks";
 import { map } from "@grafctory/flow/tasks";
+import { bind, executor } from "@grafctory/gear";
+import type { Store } from "@grafctory/keep";
 import { describe, expect, it, vi } from "vitest";
 import { type Allowance, allowance, type Ledger, unlimited } from "./allowance.js";
 
@@ -196,6 +199,30 @@ describe("allowance()", () => {
 			const limited = allowance({ source: "small", stored: 100, ledger: book(40) });
 
 			expect(await admitted(limited, entries(3))).toEqual([]);
+
+		});
+
+	});
+
+	describe("the account kept in the store", () => {
+
+		it("records each admitted entry under a shape the store can resolve", async () => {
+
+			const inserted: unknown[] = [];
+
+			// ;(cast) a stand-in for the store, answering only the two calls the account makes
+
+			const store = {
+				lookup: async ({ shape }: { shape: () => unknown }) => (shape(), undefined),
+				insert: async ({ shape, state }: { shape: () => unknown, state: unknown }) => (shape(), inserted.push(state))
+			} as unknown as Store;
+
+			const extracted = await executor(bind(createStore, () => store))(() =>
+				admitted(allowance({ source: "small", stored: 100 }), entries(2))
+			);
+
+			expect(extracted).toHaveLength(2);
+			expect(inserted).toMatchObject([{ spent: 1 }, { spent: 1 }]); // the stand-in never reads back what it wrote
 
 		});
 

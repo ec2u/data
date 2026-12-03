@@ -42,7 +42,7 @@ const logger = log(import.meta.url);
 
 const lifted = new AsyncLocalStorage<true>();
 
-const terms = createNamespace(resolve(base, "terms#"), ["Spending"]);
+const terms = createNamespace(resolve(base, "terms#"), ["Spending", "day", "spent"]);
 
 
 /**
