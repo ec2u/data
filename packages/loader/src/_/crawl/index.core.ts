@@ -29,15 +29,13 @@ import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
 import { date, iri, string } from "@grafctory/blue/string";
 import { createNamespace, resolve } from "@grafctory/core/resource";
-import { type directory, Memory, type Stored } from "../sync/index.core.js";
+import { type directory, Memory, type Stored, terms as common } from "../sync/index.core.js";
 
 
 /**
- * The terms page records are stated with, beyond those every record carries.
+ * The terms page records are stated with, beyond the {@link common | ones every record carries}.
  */
 const terms = createNamespace(resolve(base, "terms#"), [
-	"Page",
-	"source",
 	"content",
 	"size",
 	"location",
@@ -117,7 +115,7 @@ export function Page() {
 	return resource(Memory, {
 
 		space: terms,
-		class: terms.Page,
+		class: common.Page,
 
 		name: "Page Record",
 		description: "The record the loader keeps of a source page it read."
@@ -179,7 +177,7 @@ export function Unserved() {
 	return resource({
 
 		space: terms,
-		class: terms.Page,
+		class: common.Page,
 
 		name: "Page Request",
 		description: "The record the loader keeps of a request for a source page that failed."
@@ -189,6 +187,8 @@ export function Unserved() {
 		id: id(),
 
 		source: required(iri, {
+
+			forward: common.source,
 
 			name: "Page Source",
 			description: "The source listing the page among its contents."

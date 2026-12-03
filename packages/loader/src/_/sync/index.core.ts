@@ -36,20 +36,27 @@ import { digest } from "@grafctory/mime-json";
 /**
  * The terms records are stated with.
  *
- * Declared here rather than among the shared vocabularies, as nothing a record states is published. The names are
- * those of the first records kept, which were all of web pages: records already stored must keep reading.
+ * Declared here rather than among the shared vocabularies, as nothing a record states is published.
  */
-const terms = createNamespace(resolve(base, "terms#"), [
-	"Page",
+export const terms = createNamespace(resolve(base, "terms#"), [
+
 	"source",
 	"digest",
-	"fetched",
-	"crawled",
 	"changes",
 	"failures",
+
 	"Spending",
 	"day",
-	"spent"
+	"spent",
+
+	// !!! transient: the names of the first records kept, which were all of web pages; they belong to the vocabulary
+	// !!! of crawl and stand in here only until the stored records are upgraded, as ../_.md states, each to the
+	// !!! neutral name that follows it
+
+	"Page", // >> Record, leaving Page to crawl as the class of the records of pages alone
+	"fetched", // >> tried
+	"crawled" // >> succeeded
+
 ]);
 
 
@@ -61,7 +68,7 @@ const terms = createNamespace(resolve(base, "terms#"), [
  */
 export const directory = immutable({
 
-	id: resolve(base, "/pages/") // named after the first records kept, like the terms
+	id: resolve(base, "/pages/") // !!! transient, like the terms named after pages: >> /records/
 
 });
 
