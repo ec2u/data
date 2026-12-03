@@ -28,7 +28,7 @@ import { toArray, toSet } from "@grafctory/flow/sinks";
 import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
-import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
+import { delta, type Delta, lookup, retire, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
 import { roster } from "../../_/sync/index.js";
 import { type Classified, classify } from "../tasks/classify.js";
@@ -173,46 +173,27 @@ export function sync(university: Partner, {
 
 }): Sink<Draft, Tally> {
 
-	return async drafts => {
+	return drafts => roster<Draft>({ // set up as the run starts, inside its execution
 
-		const entries = roster({
-			pipeline,
-			force,
-			known: force ? new Set<string>() : stated(university) // units completed before records were kept
-		});
+		pipeline,
+		force,
+		known: () => stated(university), // units completed before records were kept
 
-		const tally = await pipe(
+		concurrency: analysis,
+
+		name: ({ id }) => id,
+		key: digest,
+		id: ({ id }) => getUnitId(university.id, id),
+
+		complete: complete(university, pipeline),
+
+		along: [drafts => pipe(
 			(items(drafts))
-			(tee(
-				drafts => pipe(
-					(items(drafts))
-					(map((draft): Entry => ({ hash: digest(draft), draft })))
-					(entries.attend<Draft>({
-						concurrency: analysis,
-						name: ({ id }) => id,
-						id: ({ id }) => getUnitId(university.id, id),
-						complete: complete(university, pipeline)
-					}))
-				),
-				drafts => pipe(
-					(items(drafts))
-					(map(({ id }) => id))
-					(retract(university))
-				),
-				drafts => pipe(
-					(items(drafts))
-					(map(({ id }) => id))
-					(entries.delist())
-				)
-			))
-			(settle())
-		);
+			(map(({ id }) => id))
+			(retract(university))
+		)]
 
-		entries.close(); // what the run was admitted to state is committed: a refused entry now fails it
-
-		return tally;
-
-	};
+	})(drafts);
 
 }
 

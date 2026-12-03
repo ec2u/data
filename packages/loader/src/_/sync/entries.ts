@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import type { Delta } from "@grafctory/data-store";
-import { pipe, type Task } from "@grafctory/flow";
+import { type Delta, settle, type Tally } from "@grafctory/data-store";
+import { pipe, type Sink, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toArray } from "@grafctory/flow/sinks";
 import { filter, flat, fork, map, tee } from "@grafctory/flow/tasks";
@@ -85,46 +85,6 @@ export type Completion<D> = {
 }
 
 /**
- * The keeper of the entries a pipe reads from its source, over a run.
- */
-export type Roster = {
-
-	/**
-	 * Creates a task completing the entries their records call for, while the allowance of the day lasts.
-	 *
-	 * An attempt succeeds if it states the resource the entry stands for, and whatever else it states is passed on even
-	 * if that resource was dropped. The change recording an attempt comes last, so a run cut short never leaves a record
-	 * claiming a resource that was not stated. Entries past the allowance are left as they stand for a later day.
-	 *
-	 * @typeParam D The type of the drafts the entries carry
-	 *
-	 * @param completion How the entries are completed
-	 *
-	 * @returns A task converting a feed of entries into the deltas stating the resources and record changes they call for
-	 */
-	attend<D>(completion: Completion<D>): Task<Entry<D>, Delta>
-
-	/**
-	 * Creates a task retiring the records of the entries the source no longer lists.
-	 *
-	 * Draws the whole scan and then retracts the records it never named, unless so many are missing at once that the
-	 * scan is more likely to be broken than the source to have been emptied.
-	 *
-	 * @returns A task converting the feed of the names the source lists its entries under into a feed of deltas
-	 * retracting stale records
-	 */
-	delist(): Task<string, Delta>
-
-	/**
-	 * Closes the run, once it has committed what it was admitted to complete, logging what became of its entries.
-	 *
-	 * @throws {@link !RangeError RangeError} If any entry was refused admission, naming how many
-	 */
-	close(): void
-
-}
-
-/**
  * The keeper of the records of the entries a pipe reads from its source, over a run.
  */
 export type Register = {
@@ -188,59 +148,107 @@ export type Register = {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Creates the keeper of the entries a pipe reads from its source.
+ * Creates a sink keeping the resources a pipe states in line with the entries it reads from its source.
  *
- * Each entry is judged against a private record of the loader, as {@link register} states, so that only an entry
- * reading differently from the last time it was completed is completed again, at the cost of a model call. A source
- * the store already holds may have only a small share of its entries completed in a day, as {@link allowance} states:
- * entries past that share are refused and fail the run when it closes, unless an operator lifted the limit.
+ * Each draft is judged against a private record of the loader, as {@link register} states, so that only an entry
+ * reading differently from the last time it was completed is completed again, at the cost of a model call. An attempt
+ * succeeds if it states the resource the entry stands for, and is recorded after whatever it states. The records of
+ * the entries the feed no longer names are retracted once it has been drawn whole, unless so many are missing at once
+ * that the feed is more likely to be broken than the source to have been emptied.
  *
- * @param options The options governing how entries are tracked
+ * A source the store already holds may have only a small share of its entries completed in a day: entries past that
+ * share are left as they stand for a later day, and the run fails once everything else is committed, unless an
+ * operator lifted the limit. Under `force` every entry is completed afresh, without limit.
+ *
+ * @typeParam D The type of the drafts the feed carries
+ *
+ * @param options The options governing how drafts are stated
  * @param options.pipeline The name of the pipe reading the entries, which their records are filed under
- * @param options.force Whether every entry is completed afresh, without limit; defaults to `false`
- * @param options.known The keys stored with the resources completed before records were kept; defaults to none
+ * @param options.force Whether every entry is completed afresh; defaults to `false`
+ * @param options.known Retrieves the keys stored with the resources completed before records were kept, asked for
+ * once a run and never under `force`; defaults to none
  * @param options.today The day of the run, as an ISO date; defaults to the current day
+ * @param options.concurrency The most entries completed at the same time
+ * @param options.name Computes the name the source lists a draft under
+ * @param options.key Computes the key a draft is judged by
+ * @param options.id Computes the identifier of the resource a draft stands for
+ * @param options.complete The task completing entries into the deltas stating their resources and whatever they name
+ * @param options.along The tasks stating what else the feed calls for, such as the retraction of the resources it no
+ * longer names, committed along with everything else; defaults to none
+ * @param options.atomic Whether the run commits as a whole or not at all; defaults to `false`
  *
- * @returns The roster of the entries of `pipeline`
+ * @returns A sink drawing a feed of drafts and resolving to a tally of what it committed
  *
- * @throws {@link !Error Error} If no execution is running, as the account of the day is kept in the store
+ * @throws {@link !RangeError RangeError} After committing everything else, if any entry was refused admission
  */
-export function roster(options: {
+export function roster<D>({
+
+	pipeline,
+
+	force = false,
+
+	known,
+
+	today,
+
+	concurrency,
+
+	name,
+	key,
+	id,
+
+	complete,
+
+	along = [],
+
+	atomic = false
+
+}: Completion<D> & {
 
 	readonly pipeline: string
 
 	readonly force?: boolean
 
-	readonly known?: ReadonlySet<string> | Promise<ReadonlySet<string>>
+	readonly known?: () => ReadonlySet<string> | Promise<ReadonlySet<string>>
 
 	readonly today?: string
 
-}): Roster {
+	readonly key: (draft: D) => string
 
-	const entries = register(options);
+	readonly along?: readonly Task<D, Delta>[]
 
-	const quota = allowance({ source: options.pipeline, stored: entries.held });
+	readonly atomic?: boolean
 
-	return {
+}): Sink<D, Tally> {
 
-		attend(completion) {
-			return attend(entries, quota, completion);
-		},
+	return async drafts => {
 
-		delist() {
-			return names => pipe(
-				(items(names))
-				(map(entries.filing))
-				(delist(entries.source))
-			);
-		},
+		const entries = register({ pipeline, force, known: force ? undefined : known?.(), today });
 
-		close() {
+		const quota = allowance({ source: pipeline, stored: entries.held });
 
-			entries.close();
-			quota.close();
+		const tally = await pipe(
+			(items(drafts))
+			(tee(
+				drafts => pipe(
+					(items(drafts))
+					(map(draft => ({ hash: key(draft), draft })))
+					(attend(entries, quota, { concurrency, name, id, complete }))
+				),
+				...along,
+				drafts => pipe(
+					(items(drafts))
+					(map(draft => entries.filing(name(draft))))
+					(delist(entries.source))
+				)
+			))
+			(settle({ atomic }))
+		);
 
-		}
+		entries.close();
+		quota.close(); // what the run was admitted to state is committed: a refused entry now fails it
+
+		return tally;
 
 	};
 

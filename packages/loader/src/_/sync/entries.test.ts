@@ -730,14 +730,29 @@ describe("roster()", () => {
 	}
 
 	/**
-	 * Runs `task` against a stand-in for the store holding the records `stored` for {@link source}, and keeping the
-	 * account of what the source had extracted today.
+	 * Runs the roster sink of {@link pipeline} over `drafts`, against a stand-in for the store holding the records
+	 * `stored` for {@link source} and keeping the account of what the source had extracted today.
+	 *
+	 * @returns The outcome of the run, the entries inserted and removed in order, and the calls for the known keys
 	 */
-	async function accounting<V>(stored: readonly string[], task: () => Promise<V>): Promise<V> {
+	async function running(stored: readonly string[], drafts: readonly string[], {
+
+		force = false,
+		along = []
+
+	}: {
+
+		readonly force?: boolean
+		readonly along?: readonly Task<string, Delta>[]
+
+	} = {}) {
 
 		const account: object[] = []; // filled as the day's account is replaced, the last entry standing
+		const inserted: string[] = []; // filled as the sink commits what it states
+		const removed: string[] = [];
+		const recalled: string[] = []; // filled as the known keys are asked for
 
-		// ;(cast) a stand-in for the store, answering the listing of records and keeping the one account
+		// ;(cast) a stand-in for the store, listing records, keeping the one account and taking the writes of the sink
 
 		const store = {
 
@@ -746,98 +761,80 @@ describe("roster()", () => {
 					: { id: entry, ...account.at(-1) }
 			),
 
-			insert: async ({ state }: { state: object }) => { account.push(state); }
+			insert: async ({ entry, state }: { entry: string, state: object }) => {
+				if ( entry.includes("/allowances/") ) { account.push(state); } else { inserted.push(entry); }
+			},
+
+			remove: async ({ entry }: { entry: string }) => { removed.push(entry); }
 
 		} as unknown as Store;
 
-		return executor(bind(createStore, () => store))(task);
+		const outcome = await executor(bind(createStore, () => store))(() => pipe(
+			(items(drafts))
+			(roster<string>({
+				pipeline,
+				force,
+				known: () => (recalled.push("known"), new Set<string>()),
+				today,
+				concurrency: 1,
+				name: draft => draft,
+				key: () => "key",
+				id: resource,
+				complete: feed => pipe(
+					(items(feed))
+					(map(({ draft }) => delta(resource(draft), Memory, { id: resource(draft), source })))
+				),
+				along
+			}))
+		)).then(tally => ({ tally }), (error: unknown) => ({ error }));
 
-	}
+		return { outcome, inserted, removed, recalled };
 
-	/**
-	 * Attends to `drafts` with a roster of {@link pipeline}, against the records `stored`.
-	 *
-	 * @returns The resources stated and the outcome of closing the roster
-	 */
-	async function attending(stored: readonly string[], drafts: readonly string[]) {
-		return accounting(stored, async () => {
-
-			const entries = roster({ pipeline, today });
-
-			const deltas = await pipe(
-				(items(drafts.map(draft => ({ hash: "key", draft }))))
-				(entries.attend<string>({
-					concurrency: 1,
-					name: draft => draft,
-					id: resource,
-					complete: feed => pipe(
-						(items(feed))
-						(map(({ draft }) => delta(resource(draft), Memory, { id: resource(draft), source })))
-					)
-				}))
-				(toArray())
-			);
-
-			return {
-				stated: deltas.map(([id]) => id).filter(id => !id.startsWith(source)),
-				recorded: deltas.map(([id]) => id).filter(id => id.startsWith(source)),
-				close: () => entries.close()
-			};
-
-		});
 	}
 
 	const drafts = Array.from({ length: 12 }, (_, index) => `unit-${index}`);
 
-	describe("attend()", () => {
+	it("completes, records and commits every entry of a source the store does not hold yet", async () => {
 
-		it("completes and records every entry of a source the store does not hold yet", async () => {
+		const { outcome, inserted } = await running([], drafts);
 
-			const { stated, recorded, close } = await attending([], drafts);
-
-			expect(stated).toEqual(drafts.map(resource));
-			expect(recorded).toEqual(drafts.map(filing));
-			expect(close).not.toThrow();
-
-		});
-
-		it("completes the first entries of a source already held, up to the allowance of the day", async () => {
-
-			const { stated } = await attending([filing("unit-held")], drafts);
-
-			expect(stated).toEqual(drafts.slice(0, 10).map(resource));
-
-		});
+		expect(inserted.filter(id => !id.startsWith(source))).toEqual(drafts.map(resource));
+		expect(inserted.filter(id => id.startsWith(source)).sort()).toEqual(drafts.map(draft => filing(draft)).sort());
+		expect(outcome).toMatchObject({ tally: { insert: 24, remove: 0 } });
 
 	});
 
-	describe("delist()", () => {
+	it("commits the first entries of a source already held, then fails the run for the ones refused", async () => {
 
-		it("retracts the records of the entries the source no longer names", async () => {
+		const { outcome, inserted } = await running([filing("unit-held"), ...drafts.map(draft => filing(draft))], drafts);
 
-			const stored = ["unit-1", "unit-2", "unit-3"].map(filing);
-
-			const deltas = await accounting(stored, () => pipe(
-				(items(["unit-1", "unit-2"]))
-				(roster({ pipeline, today }).delist())
-				(toArray())
-			));
-
-			expect(deltas).toEqual([[filing("unit-3"), Memory, null]]);
-
-		});
+		expect(inserted.filter(id => !id.startsWith(source))).toEqual(drafts.slice(0, 10).map(resource));
+		expect(outcome).toMatchObject({ error: expect.any(RangeError) });
 
 	});
 
-	describe("close()", () => {
+	it("retracts the records of the entries the source no longer names", async () => {
 
-		it("fails the run once an entry was refused", async () => {
+		const { removed } = await running(["unit-0", "unit-1", "unit-gone"].map(name => filing(name)), ["unit-0", "unit-1"]);
 
-			const { close } = await attending([filing("unit-held")], drafts);
+		expect(removed).toEqual([filing("unit-gone")]);
 
-			expect(close).toThrow(RangeError);
+	});
 
+	it("commits what the tasks running along state about the same drafts", async () => {
+
+		const { inserted } = await running([], ["unit-0"], {
+			along: [feed => pipe((items(feed))(map(draft => delta(`${resource(draft)}/along`, Memory, { id: draft, source }))))]
 		});
+
+		expect(inserted).toContain(`${resource("unit-0")}/along`);
+
+	});
+
+	it("asks for the known keys once a run, and never under force", async () => {
+
+		expect((await running([], drafts)).recalled).toEqual(["known"]);
+		expect((await running([], drafts, { force: true })).recalled).toEqual([]);
 
 	});
 

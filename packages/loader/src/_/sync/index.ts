@@ -35,7 +35,7 @@
  *
  * | Entry point           | Purpose                                                                                 |
  * |-----------------------|-----------------------------------------------------------------------------------------|
- * | {@link roster}        | Keeps the entries a pipe reads from its source: completes, records and retires them     |
+ * | {@link roster}        | Creates the sink keeping resources in line with the entries a pipe reads from its source |
  * | {@link filed}         | Names the source the entries of a pipe are filed under                                  |
  * | {@link job}           | Runs a pipe from an endpoint, lifting its allowances where the call asks for it         |
  * | {@link createWitness} | Observes what pipes read; bound by an execution to see it without changing what they do |
@@ -50,7 +50,7 @@
 
 export { unlimited } from "./allowance.js";
 export { difference } from "./difference.js";
-export { type Completion, type Entry, type Roster, roster } from "./entries.js";
+export { type Entry, roster } from "./entries.js";
 export { job } from "./jobs.js";
 export { filed } from "./records.js";
 export { createWitness, type Reading, type Witness } from "./witness.js";

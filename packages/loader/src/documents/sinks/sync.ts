@@ -30,8 +30,8 @@ import { toArray, toSet } from "@grafctory/flow/sinks";
 import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
-import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
-import { type Roster, roster } from "../../_/sync/index.js";
+import { delta, type Delta, lookup, retire, type Tally } from "@grafctory/data-store";
+import { roster } from "../../_/sync/index.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 
@@ -187,33 +187,25 @@ export function sync(university: Partner, {
 
 }): Sink<Draft, Tally> {
 
-	return async drafts => {
+	return drafts => roster<Draft>({ // set up as the run starts, inside its execution
 
-		const entries = roster({
-			pipeline,
-			force,
-			known: force ? new Set<string>() : stated() // documents completed before records were kept
-		});
+		pipeline,
+		force,
+		known: stated, // documents completed before records were kept
 
-		const tally = await pipe(
-			(items(drafts))
-			(tee(
-				insert(entries),
-				remove(),
-				drafts => pipe(
-					(items(drafts))
-					(map(({ id }) => id))
-					(entries.delist())
-				)
-			))
-			(settle({ atomic: true }))
-		);
+		concurrency: analysis,
 
-		entries.close(); // what the run was admitted to state is committed: a refused document now fails it
+		name: ({ id }) => id,
+		key: digest,
+		id: ({ id }) => getDocumentId(university.id, id),
 
-		return tally;
+		complete: finish,
 
-	};
+		along: [remove()],
+
+		atomic: true
+
+	})(drafts);
 
 
 	function stated(): Promise<ReadonlySet<string>> {
@@ -231,227 +223,211 @@ export function sync(university: Partner, {
 		);
 	}
 
-	function insert(entries: Roster): Task<Draft, Delta> {
+	function finish(entries: Feed<Entry>): Feed<Delta> {
+		return pipe(
+			(items(entries))
+			(fork(analysis, drafts => pipe(
+				(items(drafts))
+				(translate(university, pipeline))
+				(classify(pipeline))
+			)))
+			(map(attach))
+			(tee(
+				define(),
+				people(),
+				publishers(),
+				licenses()
+			))
+		);
+	}
 
-		return drafts => pipe(
-			(items(drafts))
-			(map((draft): Entry => ({ hash: digest(draft), draft })))
-			(entries.attend<Draft>({
-				concurrency: analysis,
-				name: ({ id }) => id,
-				id: ({ id }) => getDocumentId(university.id, id),
-				complete: finish
-			}))
+
+	/**
+	 * Settles the people, publisher and license a draft names, leaving out the ones that fail validation, so the
+	 * document links only resources that are stated alongside it in the same transaction, never dangling ones.
+	 */
+	async function attach(classified: Classified): Promise<Attached> {
+
+		const { draft: { creator, contributor = [], publisher, license } } = classified;
+
+		const [people, publishers, licenses] = await Promise.all([
+
+			pipe(
+				(items([creator, ...contributor]))
+				(trim())
+				(map(name => immutable({
+
+					...name,
+
+					id: person(name),
+
+					dataset: persons.id,
+					university: university.id,
+
+					label: clip(`${name.givenName} ${name.familyName}`, LabelLength)
+
+				})))
+				(distinct(person => person.id))
+				(validate(Person))
+				(toArray())
+			),
+
+			pipe(
+				(items([publisher]))
+				(trim())
+				(map(publisher => immutable({
+
+					id: organization(publisher),
+
+					dataset: organizations.id,
+					university: university.id,
+
+					label: Object.fromEntries(Object.entries(publisher.name).map(([tag, label]) =>
+						[tag, clip(label, LabelLength)]
+					)),
+
+					prefLabel: publisher.name,
+					homepage: opt(publisher.homepage, homepage => [homepage])
+
+				})))
+				(validate(Organization))
+				(toArray())
+			),
+
+			pipe(
+				(items([license]))
+				(trim())
+				(map(license => immutable({
+
+					id: license,
+					label: clip(license, LabelLength)
+
+				})))
+				(validate(Entity))
+				(toArray())
+			)
+
+		]);
+
+		return immutable({ ...classified, people, publisher: publishers[0], license: licenses[0] });
+
+	}
+
+	function define(): Task<Attached, Delta> {
+
+		return attached => pipe(
+			(items(attached))
+			(map(complete))
+			(validate(Document))
+			(map(document => delta(document.id, Document, document)))
 		);
 
 
-		function finish(entries: Feed<Entry>): Feed<Delta> {
-			return pipe(
-				(items(entries))
-				(fork(analysis, drafts => pipe(
-					(items(drafts))
-					(translate(university, pipeline))
-					(classify(pipeline))
-				)))
-				(map(attach))
-				(tee(
-					define(),
-					people(),
-					publishers(),
-					licenses()
-				))
-			);
-		}
+		function complete({
 
+			hash,
 
-		/**
-		 * Settles the people, publisher and license a draft names, leaving out the ones that fail validation, so the
-		 * document links only resources that are stated alongside it in the same transaction, never dangling ones.
-		 */
-		async function attach(classified: Classified): Promise<Attached> {
+			draft: {
 
-			const { draft: { creator, contributor = [], publisher, license } } = classified;
+				id,
 
-			const [people, publishers, licenses] = await Promise.all([
+				title,
+				description,
 
-				pipe(
-					(items([creator, ...contributor]))
-					(trim())
-					(map(name => immutable({
+				creator,
+				contributor = [],
+				publisher,
+				license,
 
-						...name,
+				relation = [],
 
-						id: person(name),
+				cues,
 
-						dataset: persons.id,
-						university: university.id,
+				...draft
 
-						label: clip(`${name.givenName} ${name.familyName}`, LabelLength)
+			},
 
-					})))
-					(distinct(person => person.id))
-					(validate(Person))
-					(toArray())
-				),
+			type,
+			audience,
 
-				pipe(
-					(items([publisher]))
-					(trim())
-					(map(publisher => immutable({
+			people,
+			publisher: stated,
+			license: granted
 
-						id: organization(publisher),
+		}: Attached) {
 
-						dataset: organizations.id,
-						university: university.id,
+			const valid = new Set(people.map(({ id }) => id));
 
-						label: Object.fromEntries(Object.entries(publisher.name).map(([tag, label]) =>
-							[tag, clip(label, LabelLength)]
-						)),
+			const linked = (name: Name) => opt(person(name), id => valid.has(id) ? id : undefined);
 
-						prefLabel: publisher.name,
-						homepage: opt(publisher.homepage, homepage => [homepage])
+			return immutable({
 
-					})))
-					(validate(Organization))
-					(toArray())
-				),
+				...draft,
 
-				pipe(
-					(items([license]))
-					(trim())
-					(map(license => immutable({
+				id: getDocumentId(university.id, id),
 
-						id: license,
-						label: clip(license, LabelLength)
+				dataset: documents.id,
+				university: university.id,
 
-					})))
-					(validate(Entity))
-					(toArray())
-				)
+				generated: true,
 
-			]);
+				label: Object.fromEntries(Object.entries(title).map(([tag, label]) =>
+					[tag, clip(label, LabelLength)]
+				)),
 
-			return immutable({ ...classified, people, publisher: publishers[0], license: licenses[0] });
+				comment: opt(description, description => Object.fromEntries(Object.entries(description).map(([tag, text]) =>
+					[tag, clip(text, CommentLength)]
+				))),
 
-		}
+				title,
+				description,
 
-		function define(): Task<Attached, Delta> {
+				creator: opt(creator, linked),
+				contributor: contributor.map(linked).flatMap(multiple),
+				publisher: stated?.id,
 
-			return attached => pipe(
-				(items(attached))
-				(map(complete))
-				(validate(Document))
-				(map(document => delta(document.id, Document, document)))
-			);
-
-
-			function complete({
-
-				hash,
-
-				draft: {
-
-					id,
-
-					title,
-					description,
-
-					creator,
-					contributor = [],
-					publisher,
-					license,
-
-					relation = [],
-
-					cues,
-
-					...draft
-
-				},
+				license: granted?.id,
 
 				type,
 				audience,
 
-				people,
-				publisher: stated,
-				license: granted
+				relation: relation.map(key => getDocumentId(university.id, key)),
 
-			}: Attached) {
+				digest: hash
 
-				const valid = new Set(people.map(({ id }) => id));
-
-				const linked = (name: Name) => opt(person(name), id => valid.has(id) ? id : undefined);
-
-				return immutable({
-
-					...draft,
-
-					id: getDocumentId(university.id, id),
-
-					dataset: documents.id,
-					university: university.id,
-
-					generated: true,
-
-					label: Object.fromEntries(Object.entries(title).map(([tag, label]) =>
-						[tag, clip(label, LabelLength)]
-					)),
-
-					comment: opt(description, description => Object.fromEntries(Object.entries(description).map(([tag, text]) =>
-						[tag, clip(text, CommentLength)]
-					))),
-
-					title,
-					description,
-
-					creator: opt(creator, linked),
-					contributor: contributor.map(linked).flatMap(multiple),
-					publisher: stated?.id,
-
-					license: granted?.id,
-
-					type,
-					audience,
-
-					relation: relation.map(key => getDocumentId(university.id, key)),
-
-					digest: hash
-
-				});
-
-			}
+			});
 
 		}
 
-		function people(): Task<Attached, Delta> {
-			return attached => pipe(
-				(items(attached))
-				(flat(map(({ people }) => people)))
-				(distinct(person => person.id))
-				(map(person => delta(person.id, Person, person)))
-			);
-		}
+	}
 
-		function publishers(): Task<Attached, Delta> {
-			return attached => pipe(
-				(items(attached))
-				(map(({ publisher }) => publisher))
-				(trim())
-				(distinct(organization => organization.id))
-				(map(organization => delta(organization.id, Organization, organization)))
-			);
-		}
+	function people(): Task<Attached, Delta> {
+		return attached => pipe(
+			(items(attached))
+			(flat(map(({ people }) => people)))
+			(distinct(person => person.id))
+			(map(person => delta(person.id, Person, person)))
+		);
+	}
 
-		function licenses(): Task<Attached, Delta> {
-			return attached => pipe(
-				(items(attached))
-				(map(({ license }) => license))
-				(trim())
-				(distinct(license => license.id))
-				(map(license => delta(license.id, Entity, license)))
-			);
-		}
+	function publishers(): Task<Attached, Delta> {
+		return attached => pipe(
+			(items(attached))
+			(map(({ publisher }) => publisher))
+			(trim())
+			(distinct(organization => organization.id))
+			(map(organization => delta(organization.id, Organization, organization)))
+		);
+	}
 
+	function licenses(): Task<Attached, Delta> {
+		return attached => pipe(
+			(items(attached))
+			(map(({ license }) => license))
+			(trim())
+			(distinct(license => license.id))
+			(map(license => delta(license.id, Entity, license)))
+		);
 	}
 
 	function remove(): Task<Draft, Delta> {

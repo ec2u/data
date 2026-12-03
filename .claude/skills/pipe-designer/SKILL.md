@@ -265,13 +265,13 @@ an atomic source there is nothing left to read, and the branch only converts and
 	record belongs to no dataset, carries no label and is no resource of the hub, so nothing it holds is published. No
 	stored directory lists the records, so they are read through a virtual lookup narrowed on their source.
 
-- **An allowance over the extraction** — the sink admits to the model only what the `admit()` of its tracker or the
-	`attend()` of its roster lets through, placed right after the skip and before any model call: the larger of 10
-	entries and 5% of what the store holds for the source, per day. Each admitted entry is logged with its key and
+- **An allowance over the extraction** — the sink admits to the model only what the `admit()` of its tracker lets
+	through, placed right after the skip and before any model call, and a `roster()` sink does the same on its own:
+	the larger of 10 entries and 5% of what the store holds for the source, per day. Each admitted entry is logged with its key and
 	entered in the day's account before it is extracted, so a retry, a rerun or a run cut short spends nothing more;
 	the account is read anew for each entry, so overlapping runs share one allowance, save for entries entered at
 	the very same moment. Entries past the allowance are left for a later day, the run commits the rest and then
-	fails on closing its tracker or roster, raising the failed-run alert.
+	fails on closing its tracker, or as its roster sink ends, raising the failed-run alert.
 
 - **Three runs are not limited, and keep no account** — a first harvest, as the store holds nothing for the source; a
 	run under `force`, which ignores the stored digests and so counts as one; and the one run an operator lifts by

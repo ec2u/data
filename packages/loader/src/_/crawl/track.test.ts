@@ -843,6 +843,13 @@ describe("tracker()", () => {
 
 		});
 
+		it("keeps the record of a scanned address carrying a query", async () => {
+
+			expect(await delisting([`${url}%3Fid=1`, `${url}/b`, `${url}/c`], [`${url}?id=1`, `${url}/b`]))
+				.toEqual([[`${url}/c`, Page, null]]);
+
+		});
+
 		it("follows each retraction with what the page at its address takes with it", async () => {
 
 			expect(await delisting([`${url}%3Fid=1`, `${url}/b`, `${url}/c`], [`${url}/b`, `${url}/c`], address => [

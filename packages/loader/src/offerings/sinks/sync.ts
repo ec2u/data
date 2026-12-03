@@ -37,7 +37,7 @@ import { toArray, toSet } from "@grafctory/flow/sinks";
 import { distinct, filter, flat, fork, map, tee, trim, when } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
-import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
+import { delta, type Delta, lookup, retire, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { normalize } from "@kxta/core/temporal.js";
@@ -213,49 +213,32 @@ export function sync(source: Reference, {
 
 	const year = getAcademicYear(new Date()); // taken once, so a run straddling the rollover dates all drafts alike
 
-	return async drafts => {
+	return drafts => pipe(
+		(items(drafts))
+		(map(draft => date(draft, year)))
+		(filter(identified)) // a draft that cannot be named counts as unlisted
+		(roster<Draft>({ // set up as the run starts, inside its execution
 
-		const entries = roster({
 			pipeline,
 			force,
-			known: force ? new Set<string>() : stated(source) // offerings completed before records were kept
-		});
+			known: () => stated(source), // offerings completed before records were kept
 
-		const tally = await pipe(
-			(items(drafts))
-			(map(draft => date(draft, year)))
-			(tee(
-				drafts => pipe(
-					(items(drafts))
-					(filter(identified))
-					(map((draft): Entry => ({ hash: digest(draft), draft })))
-					(entries.attend<Draft>({
-						concurrency: analysis,
-						name,
-						id: name,
-						complete: complete(source, pipeline)
-					}))
-				),
-				drafts => pipe(
-					(items(drafts))
-					(flat(map(draft => named(source, draft))))
-					(retract(source))
-				),
-				drafts => pipe(
-					(items(drafts))
-					(map(identify))
-					(trim())
-					(entries.delist())
-				)
-			))
-			(settle())
-		);
+			concurrency: analysis,
 
-		entries.close(); // what the run was admitted to state is committed: a refused entry now fails it
+			name,
+			key: digest,
+			id: name,
 
-		return tally;
+			complete: complete(source, pipeline),
 
-	};
+			along: [drafts => pipe(
+				(items(drafts))
+				(flat(map(draft => named(source, draft))))
+				(retract(source))
+			)]
+
+		}))
+	);
 
 
 	function name(draft: Draft): string {
