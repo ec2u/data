@@ -15,7 +15,7 @@
  */
 
 import { datasets, Datasets } from "@ec2u/data-shared";
-import { minute } from "@kxta/core/temporal.js";
+import { createStore, delta, settle } from "@grafctory/data-store";
 import { pipe } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { map } from "@grafctory/flow/tasks";
@@ -31,9 +31,9 @@ import { cache } from "@grafctory/http/cache";
 import { createSPARQLStore } from "@grafctory/keep-sparql";
 import { createGoogleAI } from "@grafctory/llms-google";
 import { validate } from "@grafctory/mime-jsonld";
-import { createStore, delta, settle } from "@grafctory/data-store";
 import { log } from "@grafctory/tape";
 import { createRDF4JRepository } from "@grafctory/wire-sparql-rdf4j";
+import { minute } from "@kxta/core/temporal.js";
 import { Metadata as courses } from "./courses/index.core.js";
 import { Metadata as documents } from "./documents/index.core.js";
 import { Metadata as events } from "./events/index.core.js";
@@ -73,7 +73,13 @@ export const execute = executor(
 			await service(createVault)(`${environment}-gdb-loader-usr`),
 			await service(createVault)(`${environment}-gdb-loader-pwd`)
 		))
-	}))),
+	}), {
+		scope: {
+			stats: true,
+			depth: Infinity,
+			limit: Infinity
+		}
+	})),
 	bind(createGoogleAI, async () => createGoogleAI({
 		vertexai: true,
 		project: await gcp.project,

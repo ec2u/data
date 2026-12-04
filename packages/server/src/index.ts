@@ -39,7 +39,7 @@ import { universities } from "./universities/index.js";
 
 await execute(() => server(service(createStore), {
 
-		plain: false,
+		stats: true,
 		depth: 3,
 		limit: 100,
 
