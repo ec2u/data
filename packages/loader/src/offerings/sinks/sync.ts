@@ -40,7 +40,7 @@ import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
-import { apply } from "@kxta/core/strings.js";
+import { localised } from "@grafctory/core/language";
 import { normalize } from "@kxta/core/temporal.js";
 import { allowance } from "../../_/sync/allowance.js";
 import { attend, roster } from "../../_/sync/entries.js";
@@ -647,8 +647,8 @@ export function state(source: Reference, {
 
 			...(draft.generated === true ? { generated: true } : {}),
 
-			name: apply(tidy)(draft.name),
-			label: clipped(apply(tidy)(draft.name), LabelLength),
+			name: localised(tidy)(draft.name),
+			label: clipped(localised(tidy)(draft.name), LabelLength),
 
 			...opt(draft.educationalCredentialAwarded, credential => ({
 				educationalCredentialAwarded: credited(credential)
@@ -764,9 +764,9 @@ export function organization(source: Reference, university: Partner, {
 
 		...(generated ? { generated } : {}),
 
-		label: clipped(apply(tidy)(name), LabelLength),
+		label: clipped(localised(tidy)(name), LabelLength),
 
-		prefLabel: apply(tidy)(name),
+		prefLabel: localised(tidy)(name),
 		homepage: opt(homepage, homepage => [homepage])
 
 	});
@@ -900,7 +900,7 @@ function attempt(identifier: () => Reference): Optional<Reference> {
  */
 function credited<C extends { readonly name?: string | Dictionary }>(credential: C): C {
 	return opt(credential.name, name => ({
-		...credential, name: isString(name) ? tidy(name) : apply(tidy)(name)
+		...credential, name: isString(name) ? tidy(name) : localised(tidy)(name)
 	})) ?? credential;
 }
 

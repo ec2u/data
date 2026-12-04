@@ -30,7 +30,7 @@ import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
-import { apply } from "@kxta/core/strings.js";
+import { localised } from "@grafctory/core/language";
 import { allowance } from "../../_/sync/allowance.js";
 import { attend, roster } from "../../_/sync/entries.js";
 import { delist } from "../../_/sync/records.js";
@@ -363,7 +363,7 @@ export function complete(university: Partner, pipeline: string): Task<Entry, Del
 
 				generated: true,
 
-				label: Object.fromEntries(Object.entries(apply(tidy)(prefLabel)).map(([tag, label]) =>
+				label: Object.fromEntries(Object.entries(localised(tidy)(prefLabel)).map(([tag, label]) =>
 					[tag, clip(label, LabelLength)]
 				)),
 
@@ -371,7 +371,7 @@ export function complete(university: Partner, pipeline: string): Task<Entry, Del
 					[tag, clip(text, CommentLength)]
 				))),
 
-				prefLabel: apply(tidy)(prefLabel),
+				prefLabel: localised(tidy)(prefLabel),
 				definition,
 
 				unitOf: [

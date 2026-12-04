@@ -31,7 +31,7 @@ import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
-import { apply } from "@kxta/core/strings.js";
+import { localised } from "@grafctory/core/language";
 import { type Allowance, allowance } from "../../_/sync/allowance.js";
 import { attend, type Roster, roster } from "../../_/sync/entries.js";
 import { delist } from "../../_/sync/records.js";
@@ -310,11 +310,11 @@ export function sync(university: Partner, {
 						dataset: organizations.id,
 						university: university.id,
 
-						label: Object.fromEntries(Object.entries(apply(tidy)(publisher.name)).map(([tag, label]) =>
+						label: Object.fromEntries(Object.entries(localised(tidy)(publisher.name)).map(([tag, label]) =>
 							[tag, clip(label, LabelLength)]
 						)),
 
-						prefLabel: apply(tidy)(publisher.name),
+						prefLabel: localised(tidy)(publisher.name),
 						homepage: opt(publisher.homepage, homepage => [homepage])
 
 					})))
@@ -399,7 +399,7 @@ export function sync(university: Partner, {
 
 					generated: true,
 
-					label: Object.fromEntries(Object.entries(apply(tidy)(title)).map(([tag, label]) =>
+					label: Object.fromEntries(Object.entries(localised(tidy)(title)).map(([tag, label]) =>
 						[tag, clip(label, LabelLength)]
 					)),
 
@@ -407,7 +407,7 @@ export function sync(university: Partner, {
 						[tag, clip(text, CommentLength)]
 					))),
 
-					title: apply(tidy)(title),
+					title: localised(tidy)(title),
 					description,
 
 					creator: opt(creator, linked),
