@@ -54,7 +54,7 @@ desirable; not fetching is what makes it affordable.
 - **Scheduled** — run by the GCP scheduler, each workflow on an endpoint of its own.
 - **Bounded in practice** — once the store is primed a run has only the day's changes to draw, and takes a couple of
 	minutes to do it.
-- **Bounded in cost** — a source the store already holds has at most the larger of 10 entries and 5% of its stored
+- **Bounded in cost** — a source the store already holds has at most the larger of 10 entries and 10% of its stored
 	entries extracted in a day, however many times its pipe runs; past that the run fails. See the allowance in
 	[Insert](#insert), the mirror of the floor under retractions.
 
@@ -266,7 +266,7 @@ an atomic source there is nothing left to read, and the branch only converts and
 
 - **An allowance over the extraction** — the sink admits to the model only what `allowance()`
 	(`loader/src/_/sync/allowance.ts`) lets through, placed right after the skip and before any model call: the
-	larger of 10 entries and 5% of what the store holds for the source, per day. Each admitted entry is logged with
+	larger of 10 entries and 10% of what the store holds for the source, per day. Each admitted entry is logged with
 	its keys and entered in the day's account before it is extracted, so a retry, a rerun or a run cut short spends
 	nothing more; the account is read anew for each entry, so overlapping runs share one allowance, save for
 	entries entered at the very same moment. Entries past the allowance are left for a later day, the run commits
