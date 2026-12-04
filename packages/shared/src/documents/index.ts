@@ -26,10 +26,10 @@ import { schema } from "@ec2u/data-shared/vocabularies/schema/index.js";
 import { dictionary } from "@grafctory/blue/dictionary";
 import { reference } from "@grafctory/blue/reference";
 import { multiple, optional, required, resource } from "@grafctory/blue/resource";
-import { date, iri, string, tag, text } from "@grafctory/blue/string";
+import { date, iri, markdown, string, tag, text } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import { resolve } from "@grafctory/core/resource";
-import { markdown } from "@grafctory/core/strings";
+import { dedent } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import type { Reference } from "@grafctory/qest/state";
 import * as uuid from "uuid";
@@ -106,14 +106,14 @@ export function Document() {
 			description: "Languages the document is written in."
 		}),
 
-		title: required(dictionary({
+		title: required(dictionary(text(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
 			description: "Official title of the document."
 		}),
 
-		description: optional(dictionary({
+		description: optional(dictionary(markdown(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
@@ -152,7 +152,7 @@ export function Document() {
 			description: "Statement of the copyright held over the document."
 		}),
 
-		accessRights: optional(dictionary({
+		accessRights: optional(dictionary(markdown(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
@@ -167,7 +167,7 @@ export function Document() {
 
 			forward: dct.type,
 
-			description: markdown`
+			description: dedent`
 				Categories of governance document the document falls under.
 
 				Drawn from the [EC2U Document Types](/taxonomies/documents/) taxonomy.
@@ -176,7 +176,7 @@ export function Document() {
 		}),
 
 		subject: multiple(reference(EuroSciVocConcept), {
-			description: markdown`
+			description: dedent`
 				Topics the document is about.
 
 				Drawn from the [EuroSciVoc](/taxonomies/euroscivoc/) taxonomy.
@@ -184,7 +184,7 @@ export function Document() {
 		}),
 
 		audience: multiple(reference(StakeholderConcept), {
-			description: markdown`
+			description: dedent`
 				Stakeholder groups the document is intended for.
 
 				Drawn from the [EC2U Stakeholders](/taxonomies/stakeholders/) taxonomy.

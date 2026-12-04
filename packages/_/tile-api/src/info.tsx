@@ -29,7 +29,7 @@ import {
 	getShapeReferrers,
 	prefixed
 } from "./shapes.core.js";
-import "./index.css";
+import { Mono } from "./widgets.js";
 
 
 /**
@@ -107,19 +107,19 @@ function Info({
 
 		{
 			label: "Endpoint", entries: getShapeEndpoints(endpoints, shape).map(route => ({
-				label: <span class={"tile-api-code"}>{route}</span>,
+				label: <Mono>{route}</Mono>,
 				href: `./#${getEndpointAnchor(route)}`
 			}))
 		},
 		{
 			label: "Classes", entries: opt(eager(shape).class, type => [{
-				label: <span class={"tile-api-code"}>{prefixed(lexicon, type)}</span>,
+				label: <Mono>{prefixed(lexicon, type)}</Mono>,
 				href: type
 			}]) ?? []
 		},
 		{
 			label: "Checks", entries: getShapeChecks(shape).map(check => ({
-				label: <span class={"tile-api-code"}>{check}</span>
+				label: <Mono>{check}</Mono>
 			}))
 		},
 		...[

@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
+import { Link } from "@grafctory/clay-widgets/link";
 import type { Lexicon } from "@grafctory/core/resource";
 import type { Endpoints } from "./endpoints.core.js";
-import { Models } from "./index.core.js";
-import { getModelHierarchy } from "./shapes.core.js";
+import { getModelHierarchy, getShapeSummary, nameShape } from "./shapes.core.js";
+import { Listing } from "./widgets.js";
 
 
 /**
@@ -45,5 +46,19 @@ export function APIShapes({
 	lexicon: Lexicon
 
 }) {
-	return <Models endpoints={endpoints} lexicon={lexicon} rows={getModelHierarchy(endpoints, lexicon)}/>;
+	return <Listing columns={["shape", "description"]} rows={
+														   getModelHierarchy(endpoints, lexicon).map(({
+			                                                   path,
+			                                                   depth,
+			                                                   href,
+			                                                   shape
+		                                                   }) => <tr key={path}>
+															   <td>
+				<span style={{ "--tile-api-index-depth": depth }}>
+					<Link href={href}>{nameShape(shape, lexicon)}</Link>
+				</span>
+															   </td>
+															   <td>{getShapeSummary(shape)}</td>
+														   </tr>)
+													   }/>;
 }

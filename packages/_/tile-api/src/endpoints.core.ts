@@ -28,7 +28,7 @@ export type Endpoints = {
 
 	readonly [route: string]: Lazy<ResourceShape>
 
-};
+}
 
 
 /**

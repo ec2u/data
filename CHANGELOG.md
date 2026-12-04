@@ -35,6 +35,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Shapes served by the API endpoints declare the identifier pattern of their resources, and every property they state
 	carries a definition, recovered from the dataset and vocabulary docs pages where they gave one
 - Dataset and vocabulary docs pages state the types, cardinalities, definitions and properties the shapes declare
+- Names and labels hold to a single line of text and descriptions to Markdown; the loader folds names its sources lay
+	across lines or pad with stray spaces into one evenly spaced line before storing them, leaving keys and identifiers
+	as they were
+- API docs state the constraints localised text is held to, from length bounds and patterns to the languages it must
+	cover, in the schema and in the properties table alike
 - Views show values formatted for the reader: durations, credits, counts, years and dates localised, event days and
 	times at the event's location, and language tags, course terms, attendance modes and event statuses by name
 - Detail views follow the layout of the legacy client: long descriptions rendered as Markdown, labelled blocks for

@@ -16,8 +16,7 @@
 
 import { Link } from "@grafctory/clay-widgets/link";
 import type { Lexicon } from "@grafctory/core/resource";
-import { Listing } from "./index.core.js";
-import "./index.css";
+import { Listing, Mono } from "./widgets.js";
 
 
 /**
@@ -41,11 +40,11 @@ export function APIPrefixes({
 }) {
 	return <Listing columns={["prefix", "namespace"]} rows={
 														  Object.entries(lexicon).map(([prefix, namespace]) =>
-			                                                  <tr key={prefix}>
-																  <td><span class={"tile-api-code"}>{prefix}</span></td>
+															  <tr key={prefix}>
+																  <td><Mono>{prefix}</Mono></td>
 																  <td>
-					                                                  <Link href={namespace[""]}><span class={"tile-api-code"}>{namespace[""]}</span></Link>
-				                                                  </td>
+																	  <Link href={namespace[""]}><Mono>{namespace[""]}</Mono></Link>
+																  </td>
 															  </tr>)
 													  }/>;
 }

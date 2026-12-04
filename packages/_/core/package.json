@@ -12,5 +12,11 @@
   },
   "scripts": {
     "build": "tsc -b tsconfig.build.json"
+  },
+  "dependencies": {
+    "@grafctory/core": "^0.14.3"
+  },
+  "devDependencies": {
+    "@grafctory/blue": "^0.16.0"
   }
 }

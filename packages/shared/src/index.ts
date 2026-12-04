@@ -23,9 +23,9 @@ import { dct } from "@ec2u/data-shared/vocabularies/dct.js";
 import { dictionary } from "@grafctory/blue/dictionary";
 import { reference } from "@grafctory/blue/reference";
 import { multiple, optional, required, resource } from "@grafctory/blue/resource";
-import { date, text } from "@grafctory/blue/string";
+import { date, markdown, text } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
-import { markdown } from "@grafctory/core/strings";
+import { dedent } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import { base, EC2U, ec2u, Entity, licenses } from "./index.core.js";
 
@@ -80,7 +80,7 @@ export function Dataset() {
 		class: ec2u.Dataset,
 
 		name: "EC2U Dataset",
-		description: markdown`
+		description: dedent`
 			A dataset published on the EC2U Knowledge Hub.
 
 			> [!IMPORTANT]
@@ -89,21 +89,21 @@ export function Dataset() {
 
 	}, {
 
-		title: required(dictionary({
+		title: required(dictionary(text(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
 			description: "Formal title of the dataset."
 		}),
 
-		alternative: optional(dictionary({
+		alternative: optional(dictionary(text(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
 			description: "Short title the dataset is also known by."
 		}),
 
-		description: required(dictionary({
+		description: required(dictionary(markdown(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
@@ -138,7 +138,7 @@ export function Dataset() {
 			description: "Legal documents granting permission to use the dataset."
 		}),
 
-		accessRights: optional(dictionary({
+		accessRights: optional(dictionary(markdown(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
@@ -146,7 +146,7 @@ export function Dataset() {
 		}),
 
 		subject: multiple(reference(EuroSciVocConcept), {
-			description: markdown`
+			description: dedent`
 				Topics the dataset is about.
 
 				Drawn from the [EuroSciVoc](/taxonomies/euroscivoc/) taxonomy.

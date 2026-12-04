@@ -20,7 +20,7 @@ import { Concept, getConceptId, Taxonomy } from "@ec2u/data-shared/taxonomies/in
 import type { State } from "@grafctory/blue/value";
 import { opt } from "@grafctory/core";
 import { multiple, type Some } from "@grafctory/core/arrays";
-import { clip } from "@grafctory/core/strings";
+import { clip, tidy } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import { pipe, type Sink, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
@@ -30,6 +30,7 @@ import { compress, synopsis } from "@grafctory/llms/vectors";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
+import { apply } from "@kxta/core/strings.js";
 import { getConceptEmbedding } from "../index.core.js";
 
 
@@ -197,7 +198,7 @@ export function sync(taxonomy: Taxonomy, {
 
 				dataset: taxonomy.id,
 
-				label: Object.fromEntries(Object.entries(prefLabel).map(([tag, label]) =>
+				label: Object.fromEntries(Object.entries(apply(tidy)(prefLabel)).map(([tag, label]) =>
 					[tag, clip(notation === undefined ? label : `${notation} - ${label}`, LabelLength)]
 				)),
 
@@ -207,9 +208,9 @@ export function sync(taxonomy: Taxonomy, {
 
 				notation,
 
-				prefLabel,
-				altLabel,
-				hiddenLabel,
+				prefLabel: apply(tidy)(prefLabel),
+				altLabel: opt(altLabel, apply(tidy)),
+				hiddenLabel: opt(hiddenLabel, apply(tidy)),
 				definition,
 
 				inScheme: taxonomy.id,
