@@ -22,8 +22,9 @@ import type { Lexicon } from "@grafctory/core/resource";
 import { type ComponentChildren, Fragment } from "preact";
 import { getShapeInterface, type ShapeSignature } from "./declaration.core.js";
 import type { Endpoints } from "./endpoints.core.js";
-import { bounded, Code, constrain, Keyword } from "./index.core.js";
+import { bounded, constrain } from "./index.core.js";
 import { getShape, getShapeChecks, getShapeSummary, prefixed, type ShapeLink } from "./shapes.core.js";
+import { Code, Keyword } from "./widgets.js";
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -58,7 +58,7 @@ export type Datatype = {
 	 */
 	readonly warning?: string
 
-};
+}
 
 
 /**

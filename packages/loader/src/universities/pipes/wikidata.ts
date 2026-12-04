@@ -19,7 +19,7 @@ import { universities, University } from "@ec2u/data-shared/universities/index.j
 import { WGSPoint } from "@kxta/open/geo.js";
 import { Wikidata as WikidataVocabulary } from "@kxta/open/wikidata.js";
 import { opt, type Optional } from "@grafctory/core";
-import { clip, fill } from "@grafctory/core/strings";
+import { clip, fill, tidy } from "@grafctory/core/strings";
 import { pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { distinct, flat, map, tee, trim } from "@grafctory/flow/tasks";
@@ -160,7 +160,7 @@ function names(tuple: Tuple, name: string): Optional<{ readonly [tag: string]: s
 	const entries = (value(tuple, `${name}Names`)?.split("\t") ?? [])
 		.map((entry): [string, string] => [
 			entry.slice(0, entry.indexOf("=")),
-			clip(entry.slice(entry.indexOf("=")+1), LabelLength)
+			clip(tidy(entry.slice(entry.indexOf("=")+1)), LabelLength)
 		])
 		.filter(([tag]) => languages.includes(tag));
 

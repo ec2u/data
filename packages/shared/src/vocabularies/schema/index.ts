@@ -16,10 +16,10 @@
 
 import { dictionary } from "@grafctory/blue/dictionary";
 import { multiple, nonempty, optional, resource } from "@grafctory/blue/resource";
-import { iri, string, text } from "@grafctory/blue/string";
+import { iri, markdown, string, text } from "@grafctory/blue/string";
 import { union } from "@grafctory/blue/union";
 import { createNamespace } from "@grafctory/core/resource";
-import { markdown } from "@grafctory/core/strings";
+import { dedent } from "@grafctory/core/strings";
 
 
 export const schema = createNamespace("https://schema.org/", [
@@ -115,7 +115,7 @@ export function SchemaEntity() {
 
 		name: "Schema Entity",
 
-		description: markdown`
+		description: dedent`
 			A Schema.org resource of any kind.
 
 			> [!IMPORTANT]
@@ -136,21 +136,21 @@ export function SchemaEntity() {
 			description: "Code identifying the resource within an identification scheme."
 		}),
 
-		name: optional(union(text, dictionary({
+		name: optional(union(text, dictionary(text(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		})), {
 			description: "Human-readable name of the resource."
 		}),
 
-		description: optional(dictionary({
+		description: optional(dictionary(markdown(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
 			description: "Human-readable account of the resource."
 		}),
 
-		disambiguatingDescription: optional(dictionary({
+		disambiguatingDescription: optional(dictionary(markdown(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
@@ -167,7 +167,7 @@ export function SchemaThing() {
 
 		name: "Schema Thing",
 
-		description: markdown`
+		description: dedent`
 			An item of any kind.
 
 			> [!IMPORTANT]
@@ -195,7 +195,7 @@ export function SchemaImageObject() {
 
 		name: "Schema Image Object",
 
-		description: markdown`
+		description: dedent`
 			An image file.
 
 			> [!TIP]
@@ -213,7 +213,7 @@ export function SchemaImageObject() {
 
 		url: nonempty(iri), // ;( MaxCount(1) would switch the inherited set to a scalar value
 
-		caption: optional(dictionary({
+		caption: optional(dictionary(text(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {

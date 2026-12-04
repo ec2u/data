@@ -20,9 +20,9 @@ import { isArray, isString, opt } from "@grafctory/core";
 import type { Lexicon } from "@grafctory/core/resource";
 import { Fragment } from "preact";
 import type { Endpoints } from "./endpoints.core.js";
-import { Code, Keyword } from "./index.core.js";
 import { getShapeSchema, type ShapeSchemaValue } from "./schema.core.js";
 import { getShape } from "./shapes.core.js";
+import { Code, Keyword } from "./widgets.js";
 
 
 /**

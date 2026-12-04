@@ -13,10 +13,10 @@
   },
   "scripts": {},
   "dependencies": {
-    "@grafctory/blue": "^0.16.0",
-    "@grafctory/clay-markdown": "^0.8.0",
-    "@grafctory/clay-widgets": "^0.8.0",
-    "@grafctory/core": "^0.14.3",
+    "@grafctory/blue": "^0.17.0",
+    "@grafctory/clay-markdown": "^0.9.0",
+    "@grafctory/clay-widgets": "^0.9.0",
+    "@grafctory/core": "^0.15.0",
     "preact": "^10.29.8"
   }
 }

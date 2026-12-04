@@ -49,7 +49,7 @@ export type ShapeLink = {
 	 */
 	readonly href: Optional<string>
 
-};
+}
 
 
 /**
@@ -78,7 +78,7 @@ export type Model = {
 	 */
 	readonly path: string
 
-};
+}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -580,7 +580,7 @@ type Catalogue = {
 
 	readonly identities: ReadonlyMap<ResourceShape, string>
 
-};
+}
 
 
 /**

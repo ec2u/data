@@ -17,7 +17,7 @@
 import { geo, WGSPoint } from "@kxta/open/geo.js";
 import { dictionary } from "@grafctory/blue/dictionary";
 import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
-import { iri, text } from "@grafctory/blue/string";
+import { iri, markdown, text } from "@grafctory/blue/string";
 import { union } from "@grafctory/blue/union";
 import type { State } from "@grafctory/blue/value";
 import { assert, isDefined } from "@grafctory/core";
@@ -253,19 +253,17 @@ export function Entity() {
 			text({
 				maxLength: LabelLength
 			}),
-			dictionary({
+			dictionary(text({ maxLength: LabelLength }), {
 				uniqueLang: true,
-				hasLanguage: ["en"],
-				maxLength: LabelLength
+				hasLanguage: ["en"]
 			})
 		), {
 			description: "Human-readable name identifying the entity."
 		}),
 
-		comment: optional(dictionary({
+		comment: optional(dictionary(markdown({ maxLength: CommentLength }), {
 			uniqueLang: true,
-			hasLanguage: ["en"],
-			maxLength: CommentLength
+			hasLanguage: ["en"]
 		}), {
 			description: "Human-readable account of the entity."
 		}),

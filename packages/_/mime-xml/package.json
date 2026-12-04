@@ -18,7 +18,7 @@
     "domutils": "^4.0.2"
   },
   "devDependencies": {
-    "@grafctory/flow": "^0.13.2",
-    "@grafctory/mime-xml": "^0.9.0"
+    "@grafctory/flow": "^0.14.0",
+    "@grafctory/mime-xml": "^0.10.0"
   }
 }

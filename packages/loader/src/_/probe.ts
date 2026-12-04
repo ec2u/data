@@ -165,7 +165,9 @@ export async function read(pipe: () => Promise<unknown>, kept: boolean): Promise
 				await vault(`${environment}-gdb-server-usr`),
 				await vault(`${environment}-gdb-server-pwd`)
 			))
-		})))),
+		}), {
+			scope: { stats: true, depth: Infinity, limit: Infinity }
+		}))),
 		bind(createGoogleAI, () => {
 
 			const ai = createGoogleAI({ apiKey: "probe" });

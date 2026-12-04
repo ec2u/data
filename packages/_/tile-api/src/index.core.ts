@@ -22,7 +22,6 @@ import {
 	email,
 	instant,
 	iri,
-	markdown,
 	phone,
 	type StringShape,
 	tag,
@@ -33,38 +32,22 @@ import {
 	year
 } from "@grafctory/blue/string";
 import { eager, type Shape } from "@grafctory/blue/value";
-import { Button } from "@grafctory/clay-widgets/button";
-import { Icon } from "@grafctory/clay-widgets/icon";
-import { Link } from "@grafctory/clay-widgets/link";
 import { isArray, isString, type Lazy, opt, type Optional } from "@grafctory/core";
 import { base, type Lexicon } from "@grafctory/core/resource";
 import { equals } from "@grafctory/core/values";
-import { type ComponentChildren } from "preact";
-import { useRef } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { getDatatype, getDatatypeAnchor } from "./datatypes.core.js";
-import { type Endpoints } from "./endpoints.core.js";
-import {
-	english,
-	getOwnMembers,
-	getShapeSummary,
-	inlined,
-	linked,
-	markup,
-	type Model,
-	nameShape,
-	prefixed,
-	type ShapeLink
-} from "./shapes.core.js";
-import "./index.css";
+import type { Endpoints } from "./endpoints.core.js";
+import { english, getOwnMembers, inlined, linked, markup, prefixed, type ShapeLink } from "./shapes.core.js";
 
 
 /**
  * The shorthands of the model language, the ones naming a type more specific than another sharing its shape coming
- * first, so that the IRIs `url()` admits are named `url` rather than `iri`.
+ * first, so that the IRIs `url()` admits are named `url` rather than `iri`. `markdown()` is left out: it states no
+ * constraint of its own, so its shape is the same as the one `string()` creates.
  */
 const shorthands: readonly Shorthand[] = [
 	{ name: "text", shape: text() },
-	{ name: "markdown", shape: markdown() },
 	{ name: "email", format: "email", shape: email() },
 	{ name: "phone", shape: phone() },
 	{ name: "url", format: "uri", shape: url() },
@@ -99,7 +82,7 @@ export type ShapeType = ShapeLink & {
 	 */
 	readonly restrictions: ShapeRestrictions
 
-};
+}
 
 /**
  * The documentation of a member declared by a resource shape: a property, or the member carrying the identifier
@@ -170,7 +153,7 @@ export type ShapeMember = {
 	 */
 	readonly captive: boolean
 
-};
+}
 
 /**
  * The restrictions a type states on its values, named after the constraints of the model language stating them; a
@@ -179,7 +162,7 @@ export type ShapeMember = {
 export type ShapeRestrictions = {
 
 	/**
-	 * The regular expression string values must match.
+	 * The regular expression that string values, and each string of localised text, must match.
 	 */
 	readonly pattern?: string
 
@@ -208,6 +191,11 @@ export type ShapeRestrictions = {
 	 * The language ranges the tags of localised text must match.
 	 */
 	readonly languageIn?: readonly string[]
+
+	/**
+	 * The language ranges localised text must carry some text under.
+	 */
+	readonly hasLanguage?: readonly string[]
 
 	/**
 	 * Whether each language of localised text carries a single string.
@@ -240,16 +228,16 @@ export type ShapeRestrictions = {
 	readonly maxExclusive?: number
 
 	/**
-	 * The values admitted, or the identifiers of the resources admitted.
+	 * The values admitted, or the identifiers of the resources admitted; each string of localised text must be a value.
 	 */
 	readonly in?: readonly (string | number | boolean)[]
 
 	/**
-	 * The values required, or the identifiers of the resources required.
+	 * The values, or identifiers of the resources, required; localised text must carry each value among its strings.
 	 */
 	readonly hasValue?: readonly (string | number)[]
 
-};
+}
 
 /**
  * A constraint on the values of a member, as labelled and spelled out for reading, one entry for each value it lists.
@@ -266,61 +254,37 @@ export type Constraint = {
 	 */
 	readonly values: readonly string[]
 
-};
+}
+
+/**
+ * The folding state of a set of foldable entries.
+ */
+export type Folding = {
+
+	/**
+	 * The keys of the unfolded entries.
+	 */
+	readonly open: ReadonlySet<string>
+
+	/**
+	 * Whether any entry is folded.
+	 */
+	readonly folded: boolean
+
+	/**
+	 * Unfolds the entry identified by `key` if folded, folds it otherwise.
+	 */
+	readonly toggle: (key: string) => void
+
+	/**
+	 * Unfolds every entry while any is folded, folds them all otherwise.
+	 */
+	readonly toggleAll: () => void
+
+}
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * Spells out the constraints a member states: the restrictions of each of its types, stated once where all its types
- * agree on them and prefixed by the type they apply to otherwise, followed by the ones on the member itself.
- */
-export function constrain(lexicon: Lexicon, { types, managed, foreign, captive }: {
-	readonly types: readonly ShapeType[]
-	readonly managed: boolean
-	readonly foreign: boolean
-	readonly captive: boolean
-}): readonly Constraint[] {
-
-	const restricted = types.flatMap(({ name, restrictions }) => restrict(lexicon, restrictions).map(constraint => ({
-		...constraint, type: name
-	})));
-
-	const labels = [...new Set(restricted.map(({ label }) => label))];
-
-	return [
-
-		...labels.map(label => {
-
-			const matching = restricted.filter(constraint => constraint.label === label);
-			const [first] = matching;
-
-			return {
-				label, values: first !== undefined && matching.every(({ values }) => equals(values, first.values))
-					? first.values
-					: matching.flatMap(({ type, values }) => values.map(value => `${type}: ${value}`))
-			};
-
-		}),
-
-		...(managed ? [{ label: "read-only", values: ["set by the server"] }] : []),
-		...(foreign ? [{ label: "read-only", values: ["set by the linked resources"] }] : []),
-		...(captive ? [{ label: "lifecycle", values: ["bound"] }] : [])
-
-	];
-
-}
-
-/**
- * Spells out the number of values a member admits: `1`, `0‥1`, `*`, `1‥*`, or `min‥max` for other bounds, with an
- * open upper bound stated as `*` and the bounds joined by a two dot leader (U+2025) set as a single glyph.
- */
-export function bounded(min: number, max: Optional<number>): string {
-	return min === 1 && max === 1 ? "1"
-		: min === 0 && max === 1 ? "0‥1"
-			: min === 0 && max === undefined ? "*"
-				: `${min}‥${max ?? "*"}`;
-}
 
 /**
  * Describes a member of a resource shape.
@@ -399,97 +363,79 @@ export function branches(lazy: Lazy<Shape>): readonly Exclude<Shape, { readonly 
 }
 
 /**
- * Sets out a code block, with a button copying its text, as shown, to the clipboard.
+ * Spells out the constraints a member states: the restrictions of each of its types, stated once where all its types
+ * agree on them and prefixed by the type they apply to otherwise, followed by the ones on the member itself.
  */
-export function Code({ children }: { children: ComponentChildren }) {
+export function constrain(lexicon: Lexicon, { types, managed, foreign, captive }: {
+	readonly types: readonly ShapeType[]
+	readonly managed: boolean
+	readonly foreign: boolean
+	readonly captive: boolean
+}): readonly Constraint[] {
 
-	const code = useRef<HTMLElement>(null);
+	const restricted = types.flatMap(({ name, restrictions }) => restrict(lexicon, restrictions).map(constraint => ({
+		...constraint, type: name
+	})));
 
-	return <pre class={"tile-api-shape-code"}>
+	const labels = [...new Set(restricted.map(({ label }) => label))];
 
-		<Button icon={<Icon.Copy/>} title={"Copy"}
-			onClick={() => opt(code.current?.textContent ?? undefined, text => navigator.clipboard.writeText(text))}
-		/>
+	return [
 
-		<code ref={code}>{children}</code>
+		...labels.map(label => {
 
-	</pre>;
+			const matching = restricted.filter(constraint => constraint.label === label);
+			const [first] = matching;
+
+			return {
+				label, values: first !== undefined && matching.every(({ values }) => equals(values, first.values))
+					? first.values
+					: matching.flatMap(({ type, values }) => values.map(value => `${type}: ${value}`))
+			};
+
+		}),
+
+		...(managed ? [{ label: "read-only", values: ["set by the server"] }] : []),
+		...(foreign ? [{ label: "read-only", values: ["set by the linked resources"] }] : []),
+		...(captive ? [{ label: "lifecycle", values: ["bound"] }] : [])
+
+	];
 
 }
 
 /**
- * Sets out a keyword of a code block.
+ * Spells out the number of values a member admits: `1`, `0‥1`, `*`, `1‥*`, or `min‥max` for other bounds, with an
+ * open upper bound stated as `*` and the bounds joined by a two dot leader (U+2025) set as a single glyph.
  */
-export function Keyword({ children }: { children: string }) {
-	return <span class={"tile-api-shape-keyword"}>{children}</span>;
+export function bounded(min: number, max: Optional<number>): string {
+	return min === 1 && max === 1 ? "1"
+		: min === 0 && max === 1 ? "0‥1"
+			: min === 0 && max === undefined ? "*"
+				: `${min}‥${max ?? "*"}`;
 }
 
 /**
- * Sets out rows as a table under its column headings.
+ * Tracks which of a set of foldable entries are unfolded.
  *
- * The last row sits in a row group of its own: sticky column headings are held within their row group, so they leave
- * as soon as the top of the last row reaches them, whatever its height, and scroll away together with it.
+ * @param keys The keys of the foldable entries
+ *
+ * @returns The folding state of the entries identified by `keys`, all of them folded at first
  */
-export function Listing({ routes = false, columns, rows }: {
+export function useFolding(keys: readonly string[]): Folding {
 
-	/**
-	 * Whether the table lists API routes, with the model of their resources between them and their descriptions.
-	 */
-	routes?: boolean
+	const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
 
-	/**
-	 * The column headings.
-	 */
-	columns: readonly string[]
+	const folded = keys.some(key => !open.has(key));
 
-	/**
-	 * The table rows.
-	 */
-	rows: readonly ComponentChildren[]
+	return {
+		open,
+		folded,
+		toggle: (key: string) => setOpen(open => open.has(key)
+			? new Set([...open].filter(entry => entry !== key))
+			: new Set([...open, key])
+		),
+		toggleAll: () => setOpen(new Set(folded ? keys : []))
+	};
 
-}) {
-	return <table class={routes ? "tile-api-index tile-api-index-routes" : "tile-api-index"}>
-
-		<tbody>
-
-			<tr class={"tile-api-index-head"}>{columns.map(column => <th key={column}>{column}</th>)}</tr>
-
-			{rows.slice(0, -1)}
-
-		</tbody>
-
-		<tbody>{rows.slice(-1)}</tbody>
-
-	</table>;
-}
-
-/**
- * Sets out a list of shapes as a table, each shape linked to its page beside its summary and indented by its depth.
- */
-export function Models({ endpoints, lexicon, rows }: {
-
-	/**
-	 * The routes served by the API, each mapped to the shape of the resources it serves.
-	 */
-	endpoints: Endpoints
-
-	/**
-	 * The prefixes abbreviating the IRIs of the model.
-	 */
-	lexicon: Lexicon
-
-	/**
-	 * The listed shapes.
-	 */
-	rows: readonly Model[]
-
-}) {
-	return <Listing columns={["shape", "description"]} rows={rows.map(({ path, depth, href, shape }) => <tr key={path}>
-		<td>
-			<span style={{ "--tile-api-index-depth": depth }}><Link href={href}>{nameShape(shape, lexicon)}</Link></span>
-		</td>
-		<td>{getShapeSummary(shape)}</td>
-	</tr>)}/>;
 }
 
 
@@ -515,25 +461,56 @@ type Shorthand = {
 	 */
 	readonly shape: StringShape | NumberShape
 
-};
-
-/**
- * Describes the member carrying the identifier or the class of a resource.
- */
-function keyword(member: Id | Type): string {
-	return member.kind === "id"
-		? "IRI identifying the resource, assigned and managed by the server."
-		: "IRI of the class of the resource, set by the server from the class of the shape.";
 }
 
 /**
- * Retrieves the restrictions on the member carrying the identifier or the class of a resource: the ones the shape
- * states on its identifiers, or its class as the required value.
+ * Retrieves the IRI of a predicate a property maps to, unless it lies in the default namespace a property without an
+ * explicit mapping falls back to, where it names no term of a shared vocabulary.
  */
-function keyed(endpoints: Endpoints, lexicon: Lexicon, shape: ResourceShape, member: Id | Type): ShapeRestrictions {
-	return member.kind === "id"
-		? restrictions(endpoints, lexicon, shape)
-		: opt(shape.class, type => ({ hasValue: [type] })) ?? {};
+function mapped(iri: Optional<string>): Optional<string> {
+	return iri === undefined || iri.startsWith(base[""]) ? undefined : iri;
+}
+
+/**
+ * Lists the types of the values a shape admits, one for each alternative, with the restrictions each states.
+ */
+function typed(endpoints: Endpoints, lexicon: Lexicon, lazy: Lazy<Shape>): readonly ShapeType[] {
+	return branches(lazy).map((shape): ShapeType => {
+
+		const link = shape.kind === "reference" ? linked(endpoints, lexicon, shape.target)
+			: shape.kind === "resource" ? linked(endpoints, lexicon, shape)
+				: datatyped(plain(shape));
+
+		return {
+			...link,
+			kind: shape.kind === "reference" ? "resource" : shape.kind,
+			restrictions: restrictions(endpoints, lexicon, shape)
+		};
+
+	});
+}
+
+/**
+ * Links the type of plain values to the entry documenting its datatype on the models index page, if any.
+ */
+function datatyped(name: string): ShapeLink {
+	return { name, href: opt(getDatatype(name), datatype => `./#${getDatatypeAnchor(datatype.name)}`) };
+}
+
+/**
+ * Names the type of plain values.
+ */
+function plain(shape: Exclude<Shape, { readonly kind: "union" | "reference" | "resource" }>): string {
+	return shape.kind === "dictionary" ? "Dictionary"
+		: shape.kind === "boolean" ? "boolean"
+			: shorthand(shape)?.name ?? opt(shape.datatype, local) ?? shape.kind;
+}
+
+/**
+ * Retrieves the local name of an IRI, following its last `#` or `/`.
+ */
+function local(iri: string): string {
+	return iri.replace(/^.*[#/]/, "");
 }
 
 /**
@@ -582,9 +559,9 @@ function restrictions(
 
 					: shape.kind === "dictionary" ? {
 							...fresh("languageIn", shape.languageIn),
+							...fresh("hasLanguage", shape.hasLanguage),
 							...fresh("uniqueLang", shape.uniqueLang),
-							...fresh("minLength", shape.minLength),
-							...fresh("maxLength", shape.maxLength)
+							...restrictions(endpoints, lexicon, shape.content)
 						}
 
 						: fresh("in", opt(shape.in, value => [value]));
@@ -592,25 +569,29 @@ function restrictions(
 }
 
 /**
- * Retrieves the IRI of a predicate a property maps to, unless it lies in the default namespace a property without an
- * explicit mapping falls back to, where it names no term of a shared vocabulary.
+ * Describes the member carrying the identifier or the class of a resource.
  */
-function mapped(iri: Optional<string>): Optional<string> {
-	return iri === undefined || iri.startsWith(base[""]) ? undefined : iri;
+function keyword(member: Id | Type): string {
+	return member.kind === "id"
+		? "IRI identifying the resource, assigned and managed by the server."
+		: "IRI of the class of the resource, set by the server from the class of the shape.";
 }
 
 /**
- * Retrieves the local name of an IRI, following its last `#` or `/`.
+ * Retrieves the restrictions on the member carrying the identifier or the class of a resource: the ones the shape
+ * states on its identifiers, or its class as the required value.
  */
-function local(iri: string): string {
-	return iri.replace(/^.*[#/]/, "");
+function keyed(endpoints: Endpoints, lexicon: Lexicon, shape: ResourceShape, member: Id | Type): ShapeRestrictions {
+	return member.kind === "id"
+		? restrictions(endpoints, lexicon, shape)
+		: opt(shape.class, type => ({ hasValue: [type] })) ?? {};
 }
 
 /**
  * Spells out the restrictions of a type, in a fixed order.
  */
 function restrict(lexicon: Lexicon, {
-	template, members, pattern, minLength, maxLength, languageIn, uniqueLang, integral,
+	template, members, pattern, minLength, maxLength, languageIn, hasLanguage, uniqueLang, integral,
 	minInclusive, minExclusive, maxInclusive, maxExclusive, in: values, hasValue
 }: ShapeRestrictions): readonly Constraint[] {
 
@@ -620,6 +601,7 @@ function restrict(lexicon: Lexicon, {
 		["pattern", opt(pattern, pattern => [pattern]) ?? []],
 		["characters", opt(ranged(minLength, maxLength), range => [range]) ?? []],
 		["languages", [...listed(lexicon, languageIn), ...(uniqueLang ? ["one value each"] : [])]],
+		["required languages", listed(lexicon, hasLanguage)],
 		["integral", integral ? ["yes"] : []],
 		["minimum", opt(minInclusive, value => [`≥ ${value}`]) ?? opt(minExclusive, value => [`> ${value}`]) ?? []],
 		["maximum", opt(maxInclusive, value => [`≤ ${value}`]) ?? opt(maxExclusive, value => [`< ${value}`]) ?? []],
@@ -645,39 +627,4 @@ function ranged(min: Optional<number>, max: Optional<number>): Optional<string> 
  */
 function listed(lexicon: Lexicon, values: Optional<readonly (string | number | boolean)[]>): readonly string[] {
 	return (values ?? []).map(value => isString(value) ? prefixed(lexicon, value) : String(value));
-}
-
-/**
- * Lists the types of the values a shape admits, one for each alternative, with the restrictions each states.
- */
-function typed(endpoints: Endpoints, lexicon: Lexicon, lazy: Lazy<Shape>): readonly ShapeType[] {
-	return branches(lazy).map((shape): ShapeType => {
-
-		const link = shape.kind === "reference" ? linked(endpoints, lexicon, shape.target)
-			: shape.kind === "resource" ? linked(endpoints, lexicon, shape)
-				: datatyped(plain(shape));
-
-		return {
-			...link,
-			kind: shape.kind === "reference" ? "resource" : shape.kind,
-			restrictions: restrictions(endpoints, lexicon, shape)
-		};
-
-	});
-}
-
-/**
- * Links the type of plain values to the entry documenting its datatype on the models index page, if any.
- */
-function datatyped(name: string): ShapeLink {
-	return { name, href: opt(getDatatype(name), datatype => `./#${getDatatypeAnchor(datatype.name)}`) };
-}
-
-/**
- * Names the type of plain values.
- */
-function plain(shape: Exclude<Shape, { readonly kind: "union" | "reference" | "resource" }>): string {
-	return shape.kind === "dictionary" ? "Dictionary"
-		: shape.kind === "boolean" ? "boolean"
-			: shorthand(shape)?.name ?? opt(shape.datatype, local) ?? shape.kind;
 }

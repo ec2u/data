@@ -47,7 +47,7 @@ export type ShapeInterface = {
 	 */
 	readonly members: readonly ShapeSignature[]
 
-};
+}
 
 /**
  * A member of the TypeScript interface describing the resources of a shape: a property, or the member carrying the
@@ -79,7 +79,7 @@ export type ShapeSignature = ShapeMember & {
 	 */
 	readonly summary: Optional<string>
 
-};
+}
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
