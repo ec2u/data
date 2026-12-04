@@ -40,7 +40,7 @@ export type ShapeTable = {
 	 * nearest to the most general; each member is listed once, as narrowed by the shape.
 	 */
 	readonly inherited: readonly ShapeGroup[]
-};
+}
 
 /**
  * The documentation of the members a resource shape inherits from one of its documented ancestors.
@@ -57,7 +57,7 @@ export type ShapeGroup = {
 	 */
 	readonly rows: readonly ShapeMember[]
 
-};
+}
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

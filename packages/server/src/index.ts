@@ -23,7 +23,6 @@ import { service } from "@grafctory/gear";
 import { gcp } from "@grafctory/gear-gcp";
 import { createStore } from "@grafctory/data-store";
 import { second } from "@kxta/core/temporal.js";
-import { robots } from "@kxta/gate/robots.js";
 import cors from "cors";
 import { resolve } from "node:path";
 import { courses } from "./courses/index.js";
@@ -48,7 +47,6 @@ await execute(() => server(service(createStore), {
 	})
 
 		.use(cors())
-		.use(robots(ec2u.base))
 		.use(client(resolve(import.meta.dirname, "static")))
 
 		.use("/", driver(Datasets).lookup())

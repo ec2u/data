@@ -17,9 +17,9 @@
 import { dictionary } from "@grafctory/blue/dictionary";
 import { reference } from "@grafctory/blue/reference";
 import { multiple, optional, required, resource } from "@grafctory/blue/resource";
-import { string } from "@grafctory/blue/string";
+import { markdown, string, text } from "@grafctory/blue/string";
 import { createNamespace } from "@grafctory/core/resource";
-import { markdown } from "@grafctory/core/strings";
+import { dedent } from "@grafctory/core/strings";
 
 
 export const skos = createNamespace("http://www.w3.org/2004/02/skos/core#", [
@@ -91,7 +91,7 @@ export function SKOSConcept() {
 
 		name: "SKOS Concept",
 
-		description: markdown`
+		description: dedent`
 			An idea or notion; a unit of thought.
 
 			> [!WARNING]
@@ -107,22 +107,22 @@ export function SKOSConcept() {
 			description: "Code uniquely identifying the concept within its concept scheme."
 		}),
 
-		prefLabel: required(dictionary({
+		prefLabel: required(dictionary(text(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
 			description: "Preferred lexical label of the concept."
 		}),
 
-		altLabel: optional(dictionary(), {
+		altLabel: optional(dictionary(text()), {
 			description: "Alternative lexical labels of the concept."
 		}),
 
-		hiddenLabel: optional(dictionary(), {
+		hiddenLabel: optional(dictionary(text()), {
 			description: "Lexical labels of the concept excluded from visual displays."
 		}),
 
-		definition: optional(dictionary({
+		definition: optional(dictionary(markdown(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {

@@ -40,7 +40,9 @@
  * - Calendar-aware date arithmetic via `Temporal.Duration`
  * - Type-safe operations comparable to Java's java.time
  *
- * @see {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal MDN Temporal API}
+ * @see [MDN Temporal API][mdn-temporal]
+ *
+ * [mdn-temporal]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal
  *
  * @module
  */

@@ -20,7 +20,7 @@ import { getPersonId, Person, persons } from "@ec2u/data-shared/persons/index.js
 import { getUnitId, Unit, units, Units } from "@ec2u/data-shared/units/index.js";
 import type { State } from "@grafctory/blue/value";
 import { opt } from "@grafctory/core";
-import { clip } from "@grafctory/core/strings";
+import { clip, tidy } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import { type Feed, pipe, type Sink, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
@@ -30,6 +30,7 @@ import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
+import { localised } from "@grafctory/core/language";
 import { roster } from "../../_/sync/index.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
@@ -277,7 +278,7 @@ export function complete(university: Partner, pipeline: string): Task<Entry, Del
 					dataset: persons.id,
 					university: university.id,
 
-					label: clip(`${name.givenName} ${name.familyName}`, LabelLength)
+					label: clip(tidy(`${name.givenName} ${name.familyName}`), LabelLength)
 
 				})))
 				(distinct(person => person.id))
@@ -338,7 +339,7 @@ export function complete(university: Partner, pipeline: string): Task<Entry, Del
 
 				generated: true,
 
-				label: Object.fromEntries(Object.entries(prefLabel).map(([tag, label]) =>
+				label: Object.fromEntries(Object.entries(localised(tidy)(prefLabel)).map(([tag, label]) =>
 					[tag, clip(label, LabelLength)]
 				)),
 
@@ -346,7 +347,7 @@ export function complete(university: Partner, pipeline: string): Task<Entry, Del
 					[tag, clip(text, CommentLength)]
 				))),
 
-				prefLabel,
+				prefLabel: localised(tidy)(prefLabel),
 				definition,
 
 				unitOf: [

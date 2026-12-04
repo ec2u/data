@@ -19,7 +19,7 @@ import { skos, SKOSConcept } from "@ec2u/data-shared/vocabularies/skos.js";
 import { dictionary } from "@grafctory/blue/dictionary";
 import { reference } from "@grafctory/blue/reference";
 import { multiple, nonempty, optional, required, resource } from "@grafctory/blue/resource";
-import { text } from "@grafctory/blue/string";
+import { markdown, text } from "@grafctory/blue/string";
 import { union } from "@grafctory/blue/union";
 import { createNamespace } from "@grafctory/core/resource";
 
@@ -87,7 +87,7 @@ export function OrgOrganization() {
 
 		// ;( `identifier` omitted: it would clash with `schema:identifier`, the term EC2U `Organization` publishes
 
-		prefLabel: required(union(text, dictionary({
+		prefLabel: required(union(text, dictionary(text(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		})), {
@@ -106,7 +106,7 @@ export function OrgOrganization() {
 
 		}),
 
-		definition: optional(dictionary({
+		definition: optional(dictionary(markdown(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {

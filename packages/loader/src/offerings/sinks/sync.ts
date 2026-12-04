@@ -27,9 +27,9 @@ import {
 import { getPersonId, Person, persons, Persons } from "@ec2u/data-shared/persons/index.js";
 import { getProgramId, Program, programs, Programs } from "@ec2u/data-shared/programs/index.js";
 import type { State } from "@grafctory/blue/value";
-import { opt, type Optional } from "@grafctory/core";
+import { isString, opt, type Optional } from "@grafctory/core";
 import { multiple, required } from "@grafctory/core/arrays";
-import { clip } from "@grafctory/core/strings";
+import { clip, tidy } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import { type Feed, pipe, type Sink, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
@@ -40,6 +40,7 @@ import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
+import { localised } from "@grafctory/core/language";
 import { normalize } from "@kxta/core/temporal.js";
 import { roster } from "../../_/sync/index.js";
 import { classify } from "../tasks/classify.js";
@@ -623,7 +624,17 @@ export function state(source: Reference, {
 
 			...(draft.generated === true ? { generated: true } : {}),
 
-			label: clipped(draft.name, LabelLength),
+			name: localised(tidy)(draft.name),
+			label: clipped(localised(tidy)(draft.name), LabelLength),
+
+			...opt(draft.educationalCredentialAwarded, credential => ({
+				educationalCredentialAwarded: credited(credential)
+			})),
+
+			...opt(draft.occupationalCredentialAwarded, credential => ({
+				occupationalCredentialAwarded: credited(credential)
+			})),
+
 			comment: opt(
 				[draft.disambiguatingDescription, draft.description, draft.teaches].find(text =>
 					text !== undefined && Object.keys(text).length > 0
@@ -730,9 +741,9 @@ export function organization(source: Reference, university: Partner, {
 
 		...(generated ? { generated } : {}),
 
-		label: clipped(name, LabelLength),
+		label: clipped(localised(tidy)(name), LabelLength),
 
-		prefLabel: name,
+		prefLabel: localised(tidy)(name),
 		homepage: opt(homepage, homepage => [homepage])
 
 	});
@@ -760,7 +771,7 @@ export function person(source: Reference, university: Partner, name: Name): Stat
 		source,
 		university: university.id,
 
-		label: clip(`${name.givenName} ${name.familyName}`, LabelLength)
+		label: clip(tidy(`${name.givenName} ${name.familyName}`), LabelLength)
 
 	});
 }
@@ -859,6 +870,15 @@ function attempt(identifier: () => Reference): Optional<Reference> {
 		}
 
 	}
+}
+
+/**
+ * Tidies the name of an awarded credential, since text shapes admit no stray whitespace.
+ */
+function credited<C extends { readonly name?: string | Dictionary }>(credential: C): C {
+	return opt(credential.name, name => ({
+		...credential, name: isString(name) ? tidy(name) : localised(tidy)(name)
+	})) ?? credential;
 }
 
 function clipped(text: Dictionary, length: number): Dictionary {

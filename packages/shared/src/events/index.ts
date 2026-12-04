@@ -23,6 +23,7 @@ import { SchemaEvent } from "@ec2u/data-shared/vocabularies/schema/event.js";
 import { dictionary } from "@grafctory/blue/dictionary";
 import { reference } from "@grafctory/blue/reference";
 import { multiple, optional, required, resource } from "@grafctory/blue/resource";
+import { markdown, text } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import type { URLLike } from "@grafctory/core";
 import { resolve } from "@grafctory/core/resource";
@@ -86,16 +87,14 @@ export function Event() {
 
 	}, {
 
-		name: optional(dictionary({
+		name: optional(dictionary(text({ maxLength: LabelLength }), {
 			uniqueLang: true,
-			hasLanguage: ["en"],
-			maxLength: LabelLength
+			hasLanguage: ["en"]
 		})),
 
-		disambiguatingDescription: optional(dictionary({
+		disambiguatingDescription: optional(dictionary(markdown({ maxLength: CommentLength }), {
 			uniqueLang: true,
-			hasLanguage: ["en"],
-			maxLength: CommentLength
+			hasLanguage: ["en"]
 		})),
 
 		publisher: optional(reference(Organization)),

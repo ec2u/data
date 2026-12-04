@@ -25,8 +25,8 @@ import { dictionary } from "@grafctory/blue/dictionary";
 import { decimal } from "@grafctory/blue/number";
 import { reference } from "@grafctory/blue/reference";
 import { multiple, optional, required, resource } from "@grafctory/blue/resource";
-import { duration, string, tag, text } from "@grafctory/blue/string";
-import { markdown } from "@grafctory/core/strings";
+import { duration, markdown, string, tag, text } from "@grafctory/blue/string";
+import { dedent } from "@grafctory/core/strings";
 
 
 export function SchemaCredentialCategory() {
@@ -57,21 +57,21 @@ export function SchemaLearningResource() {
 			description: "Number of academic credits awarded for the learning resource."
 		}),
 
-		teaches: optional(dictionary({
+		teaches: optional(dictionary(markdown(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
 			description: "Goals, structure and contents of the learning resource."
 		}),
 
-		assesses: optional(dictionary({
+		assesses: optional(dictionary(markdown(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
 			description: "Competences acquired through the learning resource."
 		}),
 
-		competencyRequired: optional(dictionary({
+		competencyRequired: optional(dictionary(markdown(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
@@ -116,7 +116,7 @@ export function SchemaEducationalOccupationalProgram() {
 			description: "Expected time to complete the program."
 		}),
 
-		programPrerequisites: optional(dictionary({
+		programPrerequisites: optional(dictionary(markdown(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
@@ -157,7 +157,7 @@ export function SchemaCourse() {
 			description: "Typical time required to work through the course."
 		}),
 
-		coursePrerequisites: optional(dictionary({
+		coursePrerequisites: optional(dictionary(markdown(), {
 			uniqueLang: true,
 			hasLanguage: ["en"]
 		}), {
@@ -215,7 +215,7 @@ export function SchemaEducationalOccupationalCredential() {
 	}, {
 
 		credentialCategory: required(SchemaCredentialCategory, {
-			description: markdown`
+			description: dedent`
 				Kind of qualification the credential represents.
 
 				| value         | description                                |

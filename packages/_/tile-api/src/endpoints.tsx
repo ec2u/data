@@ -19,9 +19,8 @@ import { opt } from "@grafctory/core";
 import type { Lexicon } from "@grafctory/core/resource";
 import type { Endpoints } from "./endpoints.core.js";
 import { getEndpointAnchor, getEndpointDepth } from "./endpoints.core.js";
-import { Listing } from "./index.core.js";
 import { getShapeId, getShapeSummary, nameShape } from "./shapes.core.js";
-import "./index.css";
+import { Listing, Mono } from "./widgets.js";
 import "./endpoints.css";
 
 
@@ -56,13 +55,13 @@ export function APIEndpoints({
 
 	return <Listing routes columns={["endpoint", "shape", "description"]} rows={
 																			  Object.entries(endpoints).map(([route, shape]) =>
-			                                                                      <tr key={route}>
+																				  <tr key={route}>
 																					  <td id={getEndpointAnchor(route)}>
-																						  <span class={"tile-api-code"} style={{ "--tile-api-index-depth": getEndpointDepth(endpoints, route) }}>{route}</span>
+																						  <span style={{ "--tile-api-index-depth": getEndpointDepth(endpoints, route) }}><Mono>{route}</Mono></span>
 																					  </td>
 																					  <td class={"tile-api-index-type"}>{
 																						  opt(getShapeId(endpoints, lexicon, shape), href =>
-						                                                                      <Link href={href}>{nameShape(shape, lexicon)}</Link>)
+																							  <Link href={href}>{nameShape(shape, lexicon)}</Link>)
 																						  ?? nameShape(shape, lexicon)
 																					  }</td>
 																					  <td>{getShapeSummary(shape)}</td>

@@ -19,7 +19,8 @@ import type { Lexicon } from "@grafctory/core/resource";
 import { type ComponentChildren, Fragment } from "preact";
 import { useId } from "preact/hooks";
 import { type Datatype, datatypes, getDatatypeAnchor } from "./datatypes.core.js";
-import { Fold, FoldAll, Inline, Last, Term, useFolding } from "./properties.js";
+import { useFolding } from "./index.core.js";
+import { Fold, FoldAll, Inline, Last, Term } from "./widgets.js";
 import "./properties.css";
 
 

@@ -18,7 +18,7 @@ import { dictionary } from "@grafctory/blue/dictionary";
 import { integer } from "@grafctory/blue/number";
 import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, property, required, resource, type } from "@grafctory/blue/resource";
-import { email, string, url } from "@grafctory/blue/string";
+import { email, string, text, url } from "@grafctory/blue/string";
 import { union } from "@grafctory/blue/union";
 import { createLexicon } from "@grafctory/core/resource";
 import { describe, expect, it } from "vitest";
@@ -192,7 +192,7 @@ describe("getShapeTable()", () => {
 
 		it("links localised text to the dictionary datatype entry", async () => {
 
-			const { rows } = getShapeTable(endpoints, lexicon, resource({}, { label: optional(dictionary()) }));
+			const { rows } = getShapeTable(endpoints, lexicon, resource({}, { label: optional(dictionary(string())) }));
 
 			expect(row(rows, "label")?.types).toMatchObject([{ name: "Dictionary", href: "./#datatype-dictionary" }]);
 
@@ -202,23 +202,36 @@ describe("getShapeTable()", () => {
 
 			const { rows } = getShapeTable(endpoints, lexicon, resource({}, {
 				code: required(string({ pattern: "^[A-Z]+$", maxLength: 8 })),
-				count: required(integer({ minInclusive: 1 })),
-				label: optional(dictionary({ uniqueLang: true, languageIn: ["en"] }))
+				count: required(integer({ minInclusive: 1 }))
 			}));
 
 			expect(row(rows, "code")?.types).toMatchObject([{ restrictions: { pattern: "^[A-Z]+$", maxLength: 8 } }]);
 			expect(row(rows, "count")?.types).toMatchObject([{ restrictions: { minInclusive: 1 } }]);
-			expect(row(rows, "label")?.types).toMatchObject([{
-				name: "Dictionary",
-				restrictions: { uniqueLang: true, languageIn: ["en"] }
-			}]);
+
+		});
+
+		it("states the languages of localised text and the restrictions beyond its content shorthand", async () => {
+
+			const { rows } = getShapeTable(endpoints, lexicon, resource({}, {
+				plain: optional(dictionary(text({ maxLength: 100 }))),
+				coded: optional(dictionary(string({ pattern: "^[a-z]+$" }), {
+					languageIn: ["en", "it"],
+					hasLanguage: ["en"],
+					uniqueLang: true
+				}))
+			}));
+
+			expect(row(rows, "plain")?.types).toEqual([expect.objectContaining({ restrictions: { maxLength: 100 } })]);
+			expect(row(rows, "coded")?.types).toEqual([expect.objectContaining({
+				restrictions: { languageIn: ["en", "it"], hasLanguage: ["en"], uniqueLang: true, pattern: "^[a-z]+$" }
+			})]);
 
 		});
 
 		it("states the restrictions of each alternative apart", async () => {
 
 			const { rows } = getShapeTable(endpoints, lexicon, resource({}, {
-				either: required(union(string({ maxLength: 8 }), dictionary({ maxLength: 100 })))
+				either: required(union(string({ maxLength: 8 }), dictionary(string({ maxLength: 100 }))))
 			}));
 
 			expect(row(rows, "either")?.types).toMatchObject([

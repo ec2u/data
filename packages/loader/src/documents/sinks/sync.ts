@@ -22,7 +22,7 @@ import { getPersonId, Person, persons } from "@ec2u/data-shared/persons/index.js
 import type { State } from "@grafctory/blue/value";
 import { opt } from "@grafctory/core";
 import { multiple, required } from "@grafctory/core/arrays";
-import { clip } from "@grafctory/core/strings";
+import { clip, tidy } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import { type Feed, pipe, type Sink, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
@@ -31,6 +31,7 @@ import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, type Tally } from "@grafctory/data-store";
+import { localised } from "@grafctory/core/language";
 import { roster } from "../../_/sync/index.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
@@ -264,7 +265,7 @@ export function sync(university: Partner, {
 					dataset: persons.id,
 					university: university.id,
 
-					label: clip(`${name.givenName} ${name.familyName}`, LabelLength)
+					label: clip(tidy(`${name.givenName} ${name.familyName}`), LabelLength)
 
 				})))
 				(distinct(person => person.id))
@@ -282,11 +283,11 @@ export function sync(university: Partner, {
 					dataset: organizations.id,
 					university: university.id,
 
-					label: Object.fromEntries(Object.entries(publisher.name).map(([tag, label]) =>
+					label: Object.fromEntries(Object.entries(localised(tidy)(publisher.name)).map(([tag, label]) =>
 						[tag, clip(label, LabelLength)]
 					)),
 
-					prefLabel: publisher.name,
+					prefLabel: localised(tidy)(publisher.name),
 					homepage: opt(publisher.homepage, homepage => [homepage])
 
 				})))
@@ -300,7 +301,7 @@ export function sync(university: Partner, {
 				(map(license => immutable({
 
 					id: license,
-					label: clip(license, LabelLength)
+					label: clip(tidy(license), LabelLength)
 
 				})))
 				(validate(Entity))
@@ -371,7 +372,7 @@ export function sync(university: Partner, {
 
 				generated: true,
 
-				label: Object.fromEntries(Object.entries(title).map(([tag, label]) =>
+				label: Object.fromEntries(Object.entries(localised(tidy)(title)).map(([tag, label]) =>
 					[tag, clip(label, LabelLength)]
 				)),
 
@@ -379,7 +380,7 @@ export function sync(university: Partner, {
 					[tag, clip(text, CommentLength)]
 				))),
 
-				title,
+				title: localised(tidy)(title),
 				description,
 
 				creator: opt(creator, linked),

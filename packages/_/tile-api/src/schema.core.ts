@@ -33,7 +33,7 @@ export type ShapeSchema = {
 
 	readonly [keyword: string]: ShapeSchemaValue
 
-};
+}
 
 /**
  * A value of a JSON Schema keyword.
@@ -60,12 +60,13 @@ export type ShapeSchemaValue = string | number | boolean | readonly ShapeSchemaV
  * - numbers by `type: integer` where integral, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `enum`
  *   and `const`, or `x-includes` where several values are required, booleans by `const`;
  * - localised text as an object mapping language tags to a string, or to an array of strings where a tag may carry
- *   several, never wrapped in an array, with its tags bounded by `propertyNames` and its strings by length;
+ *   several, never wrapped in an array, its tags bounded by `propertyNames` and its strings by the content schema;
  * - the identifier as an `iri` formatted string bounded by the pattern, `enum` and `const` the shape states, the class
  *   member as the `const` class, both required and marked `readOnly`, as the server assigns them.
  *
  * The constraints JSON Schema cannot express on a `$ref` are stated as annotations: `x-id`, `x-values` and
- * `x-value` on links to resources, `x-lifecycle` on properties whose values are removed with the resource.
+ * `x-value` on links to resources, `x-lifecycle` on properties whose values are removed with the resource,
+ * `x-languages` on localised text listing the language ranges it must carry some text under.
  *
  * @param endpoints The routes served by the API, each mapped to the shape of the resources it serves
  * @param lexicon The prefixes abbreviating the IRIs of the model
@@ -218,20 +219,16 @@ function schematised(endpoints: Endpoints, lexicon: Lexicon, shape: Exclude<Shap
 							type: "boolean",
 							...opt(shape.in, value => ({ const: value }))
 						}
-						: localising(shape);
+						: localising(endpoints, lexicon, shape);
 }
 
 /**
  * Describes localised text as a JSON Schema: an object mapping the language tags it admits to a string, or to an
- * array of strings where a tag may carry several, each bounded in length.
+ * array of strings where a tag may carry several, each held to the content shape of the text.
  */
-function localising(shape: DictionaryShape): ShapeSchema {
+function localising(endpoints: Endpoints, lexicon: Lexicon, shape: DictionaryShape): ShapeSchema {
 
-	const text = {
-		type: "string",
-		...opt(shape.minLength, minLength => ({ minLength })),
-		...opt(shape.maxLength, maxLength => ({ maxLength }))
-	};
+	const text = schematised(endpoints, lexicon, shape.content);
 
 	const languages = filled(shape.languageIn);
 
@@ -243,7 +240,9 @@ function localising(shape: DictionaryShape): ShapeSchema {
 			propertyNames: { pattern: `^(?:${languages.join("|")})(?:-|$)` }
 		} : {}),
 
-		additionalProperties: shape.uniqueLang ? text : { type: "array", items: text }
+		additionalProperties: shape.uniqueLang ? text : { type: "array", items: text },
+
+		...opt(filled(shape.hasLanguage), languages => ({ "x-languages": languages }))
 
 	};
 

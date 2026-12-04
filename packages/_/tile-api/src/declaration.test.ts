@@ -55,8 +55,8 @@ describe("getShapeInterface()", () => {
 	it("carries localised text apart, never arrayed", async () => {
 
 		const shape = resource({}, {
-			labels: multiple(dictionary({ uniqueLang: true })),
-			notes: multiple(dictionary())
+			labels: multiple(dictionary(string(), { uniqueLang: true })),
+			notes: multiple(dictionary(string()))
 		});
 
 		expect(member(shape, "labels")).toMatchObject({

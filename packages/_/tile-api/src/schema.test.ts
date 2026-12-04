@@ -19,7 +19,7 @@ import { dictionary } from "@grafctory/blue/dictionary";
 import { decimal, integer } from "@grafctory/blue/number";
 import { reference } from "@grafctory/blue/reference";
 import { id, type Members, multiple, optional, property, required, resource, type } from "@grafctory/blue/resource";
-import { email, string, url } from "@grafctory/blue/string";
+import { email, string, text, url } from "@grafctory/blue/string";
 import { isObject } from "@grafctory/core";
 import { createLexicon } from "@grafctory/core/resource";
 import { describe, expect, it } from "vitest";
@@ -98,8 +98,8 @@ describe("getShapeSchema()", () => {
 		it("maps tags to strings or arrays of strings, never wrapped in an array", async () => {
 
 			const { label, notes } = schema({
-				label: multiple(dictionary({ uniqueLang: true })),
-				notes: multiple(dictionary())
+				label: multiple(dictionary(string(), { uniqueLang: true })),
+				notes: multiple(dictionary(string()))
 			});
 
 			expect(label).toMatchObject({ type: "object", additionalProperties: { type: "string" } });
@@ -110,20 +110,41 @@ describe("getShapeSchema()", () => {
 
 		});
 
-		it("bounds tags and string lengths", async () => {
+		it("bounds tags", async () => {
 
 			const { label } = schema({
-				label: optional(dictionary({
-					uniqueLang: true,
-					languageIn: ["en"],
-					maxLength: 100
-				}))
+				label: optional(dictionary(string(), { uniqueLang: true, languageIn: ["en"] }))
 			});
 
-			expect(label).toMatchObject({
-				propertyNames: { pattern: "^(?:en)(?:-|$)" },
-				additionalProperties: { type: "string", maxLength: 100 }
+			expect(label).toMatchObject({ propertyNames: { pattern: "^(?:en)(?:-|$)" } });
+
+		});
+
+		it("holds each string to every constraint of the content shape", async () => {
+
+			const { label, code, notes } = schema({
+				label: optional(dictionary(text(), { uniqueLang: true })),
+				code: optional(dictionary(string("alpha", "beta"), { uniqueLang: true })),
+				notes: optional(dictionary(string({ maxLength: 100 })))
 			});
+
+			expect(label).toMatchObject({ additionalProperties: { type: "string", pattern: text().pattern } });
+			expect(code).toMatchObject({ additionalProperties: { type: "string", enum: ["alpha", "beta"] } });
+			expect(notes).toMatchObject({
+				additionalProperties: { type: "array", items: { type: "string", maxLength: 100 } }
+			});
+
+		});
+
+		it("annotates the languages a map must cover, if any", async () => {
+
+			const { label, notes } = schema({
+				label: optional(dictionary(text(), { uniqueLang: true, hasLanguage: ["en", "it"] })),
+				notes: optional(dictionary(text()))
+			});
+
+			expect(label).toMatchObject({ "x-languages": ["en", "it"] });
+			expect(notes).not.toHaveProperty("x-languages");
 
 		});
 

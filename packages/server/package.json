@@ -17,7 +17,6 @@
     "@grafctory/keep-sparql": "^0.16.0",
     "@grafctory/wire-sparql-http": "^0.15.0",
     "@kxta/core": "*",
-    "@kxta/gate": "*",
     "cors": "^2.8.6",
     "express": "^5.2.1"
   },
