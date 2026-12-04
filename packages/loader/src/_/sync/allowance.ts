@@ -34,7 +34,7 @@ const Floor = 10;
 /**
  * The share of the entries held for a source that may be completed in a day.
  */
-const Share = 0.05;
+const Share = 0.1;
 
 
 const logger = log(import.meta.url);
@@ -112,7 +112,7 @@ export type Allowance = {
  *
  * Mirrors the floor under retractions: where the floor keeps a broken index from emptying the store, the allowance
  * keeps a source that suddenly looks all new, as an unstable one does on every run, from being completed whole. A
- * source the store already holds may have at most the larger of 10 entries and 5% of the entries held completed in
+ * source the store already holds may have at most the larger of 10 entries and 10% of the entries held completed in
  * a day; a source the store does not hold yet is not limited, so a first harvest runs whole.
  *
  * The allowance is the day's, not the run's: every admitted entry is entered in the {@link Ledger} of the source

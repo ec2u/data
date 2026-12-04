@@ -65,11 +65,11 @@ describe("allowance()", () => {
 
 		});
 
-		it("admits at most 5% of the entries of a large source", async () => {
+		it("admits at most 10% of the entries of a large source", async () => {
 
 			const limited = allowance({ source: "large", stored: 1000, ledger: book() });
 
-			expect(await admitted(limited, entries(80))).toHaveLength(50);
+			expect(await admitted(limited, entries(150))).toHaveLength(100);
 
 		});
 
@@ -77,7 +77,7 @@ describe("allowance()", () => {
 
 			const limited = allowance({ source: "large", stored: 201, ledger: book() });
 
-			expect(await admitted(limited, entries(25))).toHaveLength(11);
+			expect(await admitted(limited, entries(25))).toHaveLength(21);
 
 		});
 
@@ -120,7 +120,7 @@ describe("allowance()", () => {
 
 			const limited = allowance({ source: "large", stored: Promise.resolve(1000), ledger: book() });
 
-			expect(await admitted(limited, entries(80))).toHaveLength(50);
+			expect(await admitted(limited, entries(150))).toHaveLength(100);
 
 		});
 
