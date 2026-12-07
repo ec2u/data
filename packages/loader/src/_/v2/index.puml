@@ -26,7 +26,7 @@ Every item the source lists, available or unavailable.
 :**lookup**
 Pairs each item with what is stored under its key, from the stored set loaded once as the run starts. Drops an item the scan yields a second time.
 <color:#1F6FB5>**reads** the stored set, once</color>;
--> **Found**;
+-> **Item**;
 
 partition "decided without the model" {
 
@@ -35,28 +35,28 @@ partition "decided without the model" {
     -> **Item**;
 
     :**match**
-    Skips items available under the digest they are stored with: nothing changed.; <<#DDEBF7>>
+    Skips items available under the digest they are stored with, if their last completion stated resources: nothing changed and nothing is owed. If such an item counts changes in a row, starts the count again, the only thing this step ever has written. An item whose last completion stated nothing goes on to retry, unchanged as it is.; <<#DDEBF7>>
     -> **Item**;
 
     :**rekey**
-    Updates the stored digest of items that look changed only because the code reading them changed, and skips them.
+    For items whose digest differs from the stored one, digests the kept copy again with the current code. If that gives the new digest, the content is the same and only the code changed: updates the stored digest and skips the item.
     <color:#1F6FB5>**reads** kept copies</color>
     <color:#6A1B9A>**plug-in** reads a kept copy as items are read now</color>; <<#DDEBF7>>
     -> **Item**;
 
     :**pace**
-    Postpones items that change on every run, until their waiting time is over.
+    Lets an item through at once the first two times in a row its content changes. From the third, the item is unstable: it is let through only 1, 2, 4 … up to 30 days after it last went to the model, doubling with each further change, and postponed until then. An item under its stored digest is no change and goes through. One run finding it unchanged starts the count again, at match.
     <color:#B26A00>**warns** of an item changed twice in a row, with what differs</color>; <<#DDEBF7>>
     -> **Item**;
 
     :**retry**
-    Postpones items whose last completion failed, until their waiting time is over.; <<#DDEBF7>>
+    Postpones an item whose last completion stated nothing until 1, 2, 4 … up to 30 days after that attempt, doubling with each failure in a row. One successful completion starts the count again.; <<#DDEBF7>>
     -> **Item**;
 
     :**admit**
-    Refuses items past what the source may still complete today.
-    <color:#1F6FB5>**reads** the spending of the day</color>
-    <color:#C00000>**writes** the spending of the day</color>; <<#DDEBF7>>
+    Caps how many items of a source go to the model in a day: the larger of 10 and 10% of the items stored for it, over all the runs of that day. Lets items through while the count of the day is under the cap, and refuses the rest, which wait for a later day. A source with nothing stored yet has no cap.
+    <color:#1F6FB5>**reads** how many items of the source went to the model today</color>
+    <color:#C00000>**writes** that count, one more for each item let through</color>; <<#DDEBF7>>
     -> **Item**;
 
 }
@@ -64,22 +64,22 @@ partition "decided without the model" {
 partition "decided by the model" {
 
     :**complete**
-    Calls the model on each item no earlier step decided, attaching the resources it states.
-    <color:#00796B>**pipe** states the resource of an item, through the model</color>;
-    -> **Attempted**;
+    Hands each item no earlier step decided to the plug-in, attaching the resources it states for it and the copy of the content it wants kept.
+    <color:#6A1B9A>**plug-in** loads the content of an item and states its resources, calling the model as it sees fit</color>
+    <color:#6A1B9A>**plug-in** states what is kept of the content of an item</color>;
+    -> **Item**;
 
     :**record**
-    Attaches the note of each attempt after its resources, so nothing stored claims what was not written.
-    <color:#B26A00>**warns** of each item the model stated nothing for</color>
-    <color:#6A1B9A>**plug-in** states what is kept of the content of an item</color>; <<#DDEBF7>>
-    -> **Decided**;
+    Updates what is stored for each item the model was called on: its new digest, the date of the attempt and how many changes or failures in a row it counts. An item the model stated nothing for counts one more failure. The update is written after the resources of the item, so a run cut short never leaves an item stored as completed without its resources.
+    <color:#B26A00>**warns** of each item the model stated nothing for</color>; <<#DDEBF7>>
+    -> **Item**;
 
 }
 
 :**trust**
-Once the scan is over, adds what is stored under keys it never yielded: retracted, unless so many are missing that the scan looks broken.
+Waits for the scan to end, then takes the stored items it never listed. Normally they are gone from the source: retracts them. If more are missing than a source plausibly drops at once, the scan itself looks broken: keeps them all.
 <color:#B26A00>**warns** when the scan looks broken and nothing is retracted</color>; <<#DDEBF7>>
--> **Decided**;
+-> **Item**;
 
 :**commit**
 Writes the changes of every item to the store, in order, and counts the items by verdict.

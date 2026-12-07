@@ -17,16 +17,8 @@
 /**
  * The items an incremental run carries from one stage to the next.
  *
- * A sketch of the design in `index.md` and `index.puml`, with no stage implemented yet. Every feed carries one type,
- * and the type changes only where a stage changes what is known about every item going by.
- *
- * | Feed               | Type               | Carries                                                     |
- * |--------------------|--------------------|-------------------------------------------------------------|
- * | scan → lookup      | {@link Scanned}    | what the source lists, available or not                     |
- * | lookup → hold      | {@link Found}      | the same, each paired with what is stored under its key     |
- * | hold → … → complete | {@link Item}      | available items still open, among those already decided     |
- * | complete → record  | {@link Attempted}  | open items with what the model stated, among those decided  |
- * | record → … → commit | {@link Decided}   | decided items only                                          |
+ * A sketch of the design in `index.md` and `index.puml`, with no stage implemented yet. Every feed carries one type:
+ * the scan yields {@link Scanned} items, and every feed from the lookup to the commit carries an {@link Item}.
  *
  * @module
  */
@@ -66,9 +58,10 @@ export type Available<C> = {
 	readonly digest: string
 
 	/**
-	 * The content of the item, loaded at most once, and only if no stage decided the item before its completion.
+	 * The content of the item, loaded at most once by the plug-in of its kind of source, and only if no stage decided
+	 * the item before its completion.
 	 *
-	 * A source stating a digest without serving the content is thus read no further for current items.
+	 * A source stating a digest without serving the content is thus read no further for items decided earlier.
 	 */
 	readonly content: Lazy<Promise<C>>
 
@@ -77,7 +70,7 @@ export type Available<C> = {
 /**
  * A scanned item the source failed to make available.
  *
- * The store keeps whatever it holds under the key, and the item is tried again on the next run.
+ * What is stored under the key stays as it is, nothing is written, and the item is scanned again on the next run.
  */
 export type Unavailable = {
 
@@ -98,67 +91,69 @@ export type Unavailable = {
  */
 export type Stored = {
 
+	/**
+	 * The identifier of the item within its source, stable across runs.
+	 */
 	readonly key: string
 
+	/**
+	 * The digest of the content at the last attempt to complete the item.
+	 */
 	readonly digest?: string
 
+	/**
+	 * The date of the last attempt to complete the item, which the days it waits when unstable or failing run from.
+	 */
 	readonly tried?: string
-	readonly succeeded?: string
 
+	/**
+	 * How many times in a row the content changed; from the third, the item waits 1, 2, 4 … up to 30 days.
+	 */
 	readonly changes?: number
+
+	/**
+	 * How many attempts in a row stated nothing; the item waits 1, 2, 4 … up to 30 days, doubling with each.
+	 */
 	readonly failures?: number
 
 }
 
 
 /**
- * A scanned item paired with what the store holds under its key, if anything.
+ * An item on its way through the stages, with all that is known about it so far.
  *
- * @typeParam C The type of the content read from the item
- */
-export type Found<C> = {
-
-	readonly scanned: Scanned<C>
-	readonly stored?: Stored
-
-}
-
-/**
- * An item on its way through the stages deciding what becomes of it.
- *
- * @typeParam C The type of the content read from the item
- */
-export type Item<C> = Open<C> | Decided
-
-/**
- * An available item that no stage decided yet: it reaches the model unless a later stage decides it.
+ * The one type every feed carries from the lookup to the commit. A stage decides an item by giving it a verdict, and
+ * every later stage passes a decided item on untouched.
  *
  * @typeParam C The type of the content of the item
  */
-export type Open<C> = {
-
-	readonly scanned: Available<C>
-	readonly stored?: Stored
-
-}
-
-/**
- * An item on its way out of completion: an open one now carries what the model stated for it, possibly nothing.
- *
- * @typeParam C The type of the content read from the item
- */
-export type Attempted<C> = Open<C> & { readonly stated: readonly Delta[] } | Decided
-
-/**
- * An item a stage decided, which every later stage passes on untouched.
- */
-export type Decided = {
-
-	readonly key: string
-	readonly verdict: Verdict
+export type Item<C> = {
 
 	/**
-	 * The changes the verdict calls for, in the order they are to be written.
+	 * The identifier of the item within its source, stable across runs.
+	 */
+	readonly key: string
+
+	/**
+	 * The item as the scan yielded it; absent if the scan never yielded the key.
+	 */
+	readonly scanned?: Scanned<C>
+
+	/**
+	 * What the store holds under the key; absent if it holds nothing.
+	 */
+	readonly stored?: Stored
+
+	/**
+	 * What became of the item; absent until a stage decides it.
+	 */
+	readonly verdict?: Verdict
+
+	/**
+	 * The changes to write for the item, in order; none until a stage adds what its verdict calls for.
+	 *
+	 * A completed item carries the resources stated for it and the copy of its content to keep, then the update of
+	 * what is stored for it, so that a run cut short never leaves it stored as completed without its resources.
 	 */
 	readonly changes: readonly Delta[]
 
@@ -168,12 +163,12 @@ export type Decided = {
  * What a stage decided about an item.
  */
 export type Verdict =
-	| "unavailable" // hold: not made available by the source
-	| "current" // match: available under the digest it is stored with
-	| "rekeyed" // rekey: changed by the code reading it alone
-	| "waiting" // pace, retry: changing or failing too often to be completed yet
-	| "refused" // admit: past what the source may complete today
-	| "completed" // record: stated by the model
-	| "dropped" // record: yielding nothing on completion
-	| "retired" // trust: no longer named by a scan that can be trusted
-	| "spared" // trust: no longer named by a scan that looks broken
+	| "unavailable" // hold: skipped, as the source did not make it available
+	| "current" // match: skipped, as available under the digest it is stored with and last completed with resources
+	| "rekeyed" // rekey: skipped with its stored digest updated, as only the code reading it changed
+	| "waiting" // pace, retry: postponed, as changing or failing too often to be completed yet
+	| "refused" // admit: refused, as past the cap of the day for its source
+	| "completed" // record: completed, with resources stated for it
+	| "dropped" // record: completed, with nothing stated for it
+	| "retired" // trust: retracted, as never listed by a scan that ran to its end
+	| "spared" // trust: kept, as never listed by a scan that looks broken
