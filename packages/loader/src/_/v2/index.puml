@@ -1,0 +1,113 @@
+@startuml
+
+title Incremental run
+
+skinparam shadowing false
+skinparam defaultFontSize 14
+skinparam wrapWidth 300
+skinparam ArrowFontSize 12
+skinparam ArrowColor #555555
+skinparam ActivityBorderColor #555555
+skinparam ActivityBackgroundColor #F2F2F2
+skinparam PartitionBorderColor #AAAAAA
+skinparam PartitionFontSize 13
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #AAAAAA
+
+start
+
+:**scan**
+Every item the source lists, available or unavailable.
+<color:#00796B>**pipe** lists the items of the source</color>
+<color:#6A1B9A>**plug-in** reads each item and computes its digest</color>
+<color:#B26A00>**warns** of each unavailable item</color>;
+-> **Scanned**;
+
+:**lookup**
+Pairs each item with what is stored under its key, from the stored set loaded once as the run starts. Drops an item the scan yields a second time.
+<color:#1F6FB5>**reads** the stored set, once</color>;
+-> **Found**;
+
+partition "decided without the model" {
+
+    :**hold**
+    Skips unavailable items: what is stored stays as it is, and nothing is written.; <<#DDEBF7>>
+    -> **Item**;
+
+    :**match**
+    Skips items available under the digest they are stored with: nothing changed.; <<#DDEBF7>>
+    -> **Item**;
+
+    :**rekey**
+    Updates the stored digest of items that look changed only because the code reading them changed, and skips them.
+    <color:#1F6FB5>**reads** kept copies</color>
+    <color:#6A1B9A>**plug-in** reads a kept copy as items are read now</color>; <<#DDEBF7>>
+    -> **Item**;
+
+    :**pace**
+    Postpones items that change on every run, until their waiting time is over.
+    <color:#B26A00>**warns** of an item changed twice in a row, with what differs</color>; <<#DDEBF7>>
+    -> **Item**;
+
+    :**retry**
+    Postpones items whose last completion failed, until their waiting time is over.; <<#DDEBF7>>
+    -> **Item**;
+
+    :**admit**
+    Refuses items past what the source may still complete today.
+    <color:#1F6FB5>**reads** the spending of the day</color>
+    <color:#C00000>**writes** the spending of the day</color>; <<#DDEBF7>>
+    -> **Item**;
+
+}
+
+partition "decided by the model" {
+
+    :**complete**
+    Calls the model on each item no earlier step decided, attaching the resources it states.
+    <color:#00796B>**pipe** states the resource of an item, through the model</color>;
+    -> **Attempted**;
+
+    :**record**
+    Attaches the note of each attempt after its resources, so nothing stored claims what was not written.
+    <color:#B26A00>**warns** of each item the model stated nothing for</color>
+    <color:#6A1B9A>**plug-in** states what is kept of the content of an item</color>; <<#DDEBF7>>
+    -> **Decided**;
+
+}
+
+:**trust**
+Once the scan is over, adds what is stored under keys it never yielded: retracted, unless so many are missing that the scan looks broken.
+<color:#B26A00>**warns** when the scan looks broken and nothing is retracted</color>; <<#DDEBF7>>
+-> **Decided**;
+
+:**commit**
+Writes the changes of every item to the store, in order, and counts the items by verdict.
+<color:#C00000>**writes** every change</color>;
+-> **Tally**;
+
+if (any item refused?) then (no)
+    stop
+else (yes)
+    :fail the run;
+    end
+endif
+
+legend right
+    A framework: the steps are the same for every source, and what differs
+    is supplied by a plug-in for its kind of source and by the pipe itself.
+
+    Each flow carries items of the one type it names, as index.ts defines it.
+    A step decides what becomes of the items it is responsible for. An item
+    once decided skips every later step and never reaches the model.
+
+    |<#DDEBF7>      | step deciding what becomes of some items |
+    |<#F2F2F2>      | step deciding nothing: it only feeds, pairs, completes or writes items |
+    | <color:#1F6FB5>**reads**</color> | what the step reads from the store |
+    | <color:#C00000>**writes**</color> | what the step writes to the store |
+    | <color:#6A1B9A>**plug-in**</color> | what the kind of source supplies to the step: web pages, shared folders, … |
+    | <color:#00796B>**pipe**</color> | what the pipe supplies to the step |
+    | <color:#B26A00>**warns**</color> | what the step logs a warning about |
+endlegend
+
+@enduml
