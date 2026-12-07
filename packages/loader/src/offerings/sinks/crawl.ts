@@ -26,8 +26,8 @@ import { digest } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { main } from "../../_/clean.js";
-import { type Failed, isRead, type Read, read, tracker } from "../../_/crawl/index.js";
-import { filed } from "../../_/sync/index.js";
+import { type Failed, isRead, type Read, read, tracker } from "../../_/v1/crawl/index.js";
+import { filed } from "../../_/v1/sync/index.js";
 import { extract } from "../tasks/extract.js";
 import { complete, date, type Draft, identify, named, retract, stated } from "./sync.js";
 

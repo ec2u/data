@@ -30,7 +30,7 @@ import { fetch } from "@grafctory/data-url";
 import { reject } from "@grafctory/http/reject";
 import { log } from "@grafctory/tape";
 import { execute } from "../../index.core.js";
-import { prober } from "../../_/crawl/index.js";
+import { prober } from "../../_/v1/crawl/index.js";
 import { type CourseDraft, type Draft, type ProgramDraft, sync } from "../sinks/sync.js";
 import { courses, type OfferRecord, type Page, pages, program, programs, qualify } from "./pavia.core.js";
 

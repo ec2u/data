@@ -42,7 +42,7 @@ import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { localised } from "@grafctory/core/language";
 import { normalize } from "@kxta/core/temporal.js";
-import { roster } from "../../_/sync/index.js";
+import { roster } from "../../_/v1/sync/index.js";
 import { classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 

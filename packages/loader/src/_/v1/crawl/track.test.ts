@@ -22,7 +22,7 @@ import { bind, executor } from "@grafctory/gear";
 import type { Store } from "@grafctory/keep";
 import { configureSync, resetSync } from "@grafctory/tape";
 import { describe, expect, it } from "vitest";
-import { main } from "../clean.js";
+import { main } from "../../clean.js";
 import { type Failed, type Read, restore } from "./read.js";
 import { createWitness, directory, type Reading, type Witness } from "../sync/index.js";
 import { type Kept, Page, Unserved } from "./index.core.js";

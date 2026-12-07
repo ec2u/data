@@ -31,7 +31,7 @@ import { validate } from "@grafctory/mime-jsonld";
 import { delta, type Delta, lookup, retire, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
 import { localised } from "@grafctory/core/language";
-import { roster } from "../../_/sync/index.js";
+import { roster } from "../../_/v1/sync/index.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 

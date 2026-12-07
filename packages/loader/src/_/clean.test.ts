@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from "vitest";
 import { main } from "./clean.js";
-import { restore } from "./crawl/read.js";
+import { restore } from "./v1/crawl/read.js";
 
 
 const url = "https://example.com/page";

@@ -24,7 +24,7 @@ import { Poitiers } from "./pipes/poitiers.js";
 import { Salamanca } from "./pipes/salamanca.js";
 import { Turku } from "./pipes/turku.js";
 import { Umea } from "./pipes/umea.js";
-import { job } from "../_/sync/index.js";
+import { job } from "../_/v1/sync/index.js";
 
 
 export function documents(): Router {

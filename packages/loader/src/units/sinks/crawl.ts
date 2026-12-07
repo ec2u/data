@@ -22,7 +22,7 @@ import { toArray } from "@grafctory/flow/sinks";
 import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { type Delta, settle, type Tally } from "@grafctory/data-store";
-import { type Read, read, tracker } from "../../_/crawl/index.js";
+import { type Read, read, tracker } from "../../_/v1/crawl/index.js";
 import { main } from "../../_/clean.js";
 import { extract } from "../tasks/extract.js";
 import { complete, retract, stated } from "./sync.js";
