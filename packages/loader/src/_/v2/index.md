@@ -17,8 +17,8 @@ kind, and what differs from one source to another by the pipe. Neither restates 
 A run reconciles the scan of a source with what the store holds for it, into one stream of deltas. The scan is a feed.
 What the store holds is loaded once, as the run starts, and looked up by key as the scanned items go by.
 
-| Flow   | What                   | Each item states                                                             |
-|--------|------------------------|------------------------------------------------------------------------------|
+| Flow   | What                   | Each item states                                                                |
+|--------|------------------------|---------------------------------------------------------------------------------|
 | input  | the scan of the source | its key, its status and, where available, its digest and its content            |
 | lookup | the store as it stands | its key, the digest and date of its last attempt, changes and failures in a row |
 | output | the deltas to commit   | a resource to state, a resource to retract or an update to what is stored       |
