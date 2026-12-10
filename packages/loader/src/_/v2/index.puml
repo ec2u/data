@@ -17,96 +17,138 @@ skinparam LegendBorderColor #AAAAAA
 start
 
 :**scan**
-Every item the source lists, available or unavailable.
-<color:#00796B>**pipe** lists the items of the source</color>
-<color:#6A1B9A>**plug-in** reads each item and computes its digest</color>
-<color:#B26A00>**warns** of each unavailable item</color>;
+Every item the source lists, available or unavailable. An item the source says is gone is left out, and reads as a removal.
+<color:#00796B>**pipe** lists the addresses of the items of the source</color>
+<color:#6A1B9A>**plug-in** ""receive()"" fetches each item, or the failure of its request</color>
+<color:#6A1B9A>**plug-in** ""read()"" reads each received item into its key, status, digest and content</color>
+<color:#B26A00>**warns** of each unavailable item, with the reason ""read()"" gives</color>;
 -> **Scanned**;
 
-:**lookup**
-Pairs each item with what is stored under its key, from the stored set loaded once as the run starts. Drops an item the scan yields a second time.
-<color:#1F6FB5>**reads** the stored set, once</color>;
--> **Item**;
+fork
 
-partition "decided without the model" {
+    partition "before the model" {
 
-    :**hold**
-    Skips unavailable items: what is stored stays as it is, and nothing is written.; <<#DDEBF7>>
-    -> **Item**;
+        :**lookup**
+        Pairs each item with what is stored under its key, from the stored set loaded once as the run starts. Drops an item the scan yields a second time.
+        <color:#1F6FB5>**reads** the stored set, once</color>;
+        -> **Item**;
 
-    :**match**
-    Skips items available under the digest they are stored with, if their last completion stated resources: nothing changed and nothing is owed. If such an item counts changes in a row, starts the count again, the only thing this step ever has written. An item whose last completion stated nothing goes on to retry, unchanged as it is.; <<#DDEBF7>>
-    -> **Item**;
+        :**hold**
+        Skips unavailable items: what is stored stays as it is, and nothing is written.; <<#DDEBF7>>
+        -> **Item**;
 
-    :**rekey**
-    For items whose digest differs from the stored one, digests the kept copy again with the current code. If that gives the new digest, the content is the same and only the code changed: updates the stored digest and skips the item.
-    <color:#1F6FB5>**reads** kept copies</color>
-    <color:#6A1B9A>**plug-in** reads a kept copy as items are read now</color>; <<#DDEBF7>>
-    -> **Item**;
+        :**match**
+        Skips items available under the digest they are stored with, if their last extraction stated resources: nothing changed and nothing is owed. If such an item counts changes in a row, starts the count again, the only thing this step ever has written. An item whose last extraction stated nothing goes on to defer, unchanged as it is.; <<#DDEBF7>>
+        -> **Item**;
 
-    :**pace**
-    Lets an item through at once the first two times in a row its content changes. From the third, the item is unstable: it is let through only 1, 2, 4 … up to 30 days after it last went to the model, doubling with each further change, and postponed until then. An item under its stored digest is no change and goes through. One run finding it unchanged starts the count again, at match.
-    <color:#B26A00>**warns** of an item changed twice in a row, with what differs</color>; <<#DDEBF7>>
-    -> **Item**;
+        :**rekey**
+        For items whose digest differs from the stored one, reads the kept copy of what was received again with the current code. If that gives the new digest, the content is the same and only the code changed: updates the stored digest and skips the item.
+        <color:#1F6FB5>**reads** kept copies</color>
+        <color:#6A1B9A>**plug-in** ""read()"" reads a kept copy as it reads an item received now</color>; <<#DDEBF7>>
+        -> **Item**;
 
-    :**retry**
-    Postpones an item whose last completion stated nothing until 1, 2, 4 … up to 30 days after that attempt, doubling with each failure in a row. One successful completion starts the count again.; <<#DDEBF7>>
-    -> **Item**;
+        :**pace**
+        Lets an item through at once the first two times in a row its content changes. From the third, the item is unstable: it is let through only 1, 2, 4 … up to 30 days after it last went to the model, doubling with each further change, and postponed until then. An item under its stored digest is no change and goes through. One run finding it unchanged starts the count again, at match.
+        <color:#B26A00>**warns** of an item changed twice in a row, with what differs</color>; <<#DDEBF7>>
+        -> **Item**;
 
-    :**admit**
-    Caps how many items of a source go to the model in a day: the larger of 10 and 10% of the items stored for it, over all the runs of that day. Lets items through while the count of the day is under the cap, and refuses the rest, which wait for a later day. A source with nothing stored yet has no cap.
-    <color:#1F6FB5>**reads** how many items of the source went to the model today</color>
-    <color:#C00000>**writes** that count, one more for each item let through</color>; <<#DDEBF7>>
-    -> **Item**;
+        :**defer**
+        Postpones an item whose last extraction stated nothing until 1, 2, 4 … up to 30 days after that attempt, doubling with each failure in a row. One successful extraction starts the count again.; <<#DDEBF7>>
+        -> **Item**;
+
+        :**cap**
+        Caps how many items of a source go to the model in a day: the larger of 10 and 10% of the items stored for it, over all the runs of that day. Lets items through while the count of the day is under the cap, and caps the rest, which wait for a later day. A source with nothing stored yet has no cap.
+        <color:#1F6FB5>**reads** how many items of the source went to the model today</color>
+        <color:#C00000>**writes** that count, one more for each item let through</color>; <<#DDEBF7>>
+        -> **Item**;
+
+    }
+
+    partition "with the model" {
+
+        :**extract**
+        Hands the content of each item no earlier step decided to the plug-in, attaching the resources it states for it. An item the plug-in states resources for is extracted; one it states nothing for is dropped.
+        <color:#6A1B9A>**plug-in** ""extract()"" states the resources of an item, calling the model as it sees fit</color>
+        <color:#B26A00>**warns** of each item the model stated nothing for</color>; <<#DDEBF7>>
+        -> **Item**;
+
+        :**record**
+        Updates what is stored for each item the model was called on: its new digest, the copy of what was received, the identifiers of the resources stated, the date of the attempt and how many changes or failures in a row it counts. Retracts the resources the item stated before and no longer states. An item the model stated nothing for counts one more failure, and keeps the resources it stated before. The update is written after the resources of the item, so a run cut short never leaves an item stored as extracted without its resources.;
+        -> **Item**;
+
+    }
+
+fork again
+
+    partition "without the model" {
+
+        :**cross**
+        Starts from the keys of the stored set loaded once as the run starts, and crosses out each key the scan lists, available or unavailable, as soon as it comes, counting every key listed. Once the scan ends, yields the stored items left: those the scan never listed. A scan cut short yields nothing, so nothing is retracted.
+        <color:#1F6FB5>**reads** the stored set, the same one the lookup reads</color>;
+        -> **Unlisted**;
+
+        :**spare**
+        Spares every item left if the scan listed far fewer keys than the store holds, more than a source plausibly drops at once: the scan itself looks broken, and what is stored stays as it is. A source renaming its items lists as many keys as ever, and passes.
+        <color:#B26A00>**warns** when the scan looks broken and nothing is retracted</color>; <<#DDEBF7>>
+        -> **Unlisted**;
+
+        :**retire**
+        Retires each item left: normally it is gone from the source. Retracts the resources its record says it stated, then what is stored for it, so a run cut short never leaves a stored item without the resources it names.; <<#DDEBF7>>
+        -> **Unlisted**;
+
+    }
+
+end fork
+
+-> **Item | Unlisted**;
+
+partition "commit" {
+
+    fork
+
+        :**settle**
+        Writes the changes of each item to the store, in the order the item states them, whatever the branch. Each change is committed on its own, so a run cut short keeps what it wrote; a failed write is logged and counted as rejected, and an invalid state fails the run.
+        <color:#455A64>**data-store** ""settle()"" writes the changes and counts them by outcome</color>
+        <color:#C00000>**writes** every change</color>;
+        -> **Tally**;
+
+    fork again
+
+        :**count**
+        Counts the items by verdict, the account of the run an operator reads.;
+        -> **Census**;
+
+    end fork
 
 }
 
-partition "decided by the model" {
-
-    :**complete**
-    Hands each item no earlier step decided to the plug-in, attaching the resources it states for it and the copy of the content it wants kept.
-    <color:#6A1B9A>**plug-in** loads the content of an item and states its resources, calling the model as it sees fit</color>
-    <color:#6A1B9A>**plug-in** states what is kept of the content of an item</color>;
-    -> **Item**;
-
-    :**record**
-    Updates what is stored for each item the model was called on: its new digest, the date of the attempt and how many changes or failures in a row it counts. An item the model stated nothing for counts one more failure. The update is written after the resources of the item, so a run cut short never leaves an item stored as completed without its resources.
-    <color:#B26A00>**warns** of each item the model stated nothing for</color>; <<#DDEBF7>>
-    -> **Item**;
-
-}
-
-:**trust**
-Waits for the scan to end, then takes the stored items it never listed. Normally they are gone from the source: retracts them. If more are missing than a source plausibly drops at once, the scan itself looks broken: keeps them all.
-<color:#B26A00>**warns** when the scan looks broken and nothing is retracted</color>; <<#DDEBF7>>
--> **Item**;
-
-:**commit**
-Writes the changes of every item to the store, in order, and counts the items by verdict.
-<color:#C00000>**writes** every change</color>;
--> **Tally**;
-
-if (any item refused?) then (no)
+if (any item capped?) then (no)
     stop
 else (yes)
-    :fail the run;
+    :fail the run, once every change is written;
     end
 endif
 
 legend right
-    A framework: the steps are the same for every source, and what differs
-    is supplied by a plug-in for its kind of source and by the pipe itself.
+    A framework: the steps are the same for every source. The pipe lists the
+    addresses of the items of its source. A plug-in supplies three functions:
+    ""receive()"" and ""read()"" for its kind of source, and ""extract()""
+    for the resources it states.
 
-    Each flow carries items of the one type it names, as index.ts defines it.
-    A step decides what becomes of the items it is responsible for. An item
-    once decided skips every later step and never reaches the model.
+    The scan feeds two branches, joined at the commit: one decides and
+    extracts the items the scan lists, the other retracts what it no longer
+    lists. Each flow carries items of the one type it names, as index.ts
+    defines it. A step decides what becomes of the items it is responsible
+    for. An item once decided skips every later step and never reaches the
+    model.
 
     |<#DDEBF7>      | step deciding what becomes of some items |
-    |<#F2F2F2>      | step deciding nothing: it only feeds, pairs, completes or writes items |
+    |<#F2F2F2>      | step deciding nothing: it only feeds, pairs, records or writes items |
     | <color:#1F6FB5>**reads**</color> | what the step reads from the store |
     | <color:#C00000>**writes**</color> | what the step writes to the store |
-    | <color:#6A1B9A>**plug-in**</color> | what the kind of source supplies to the step: web pages, shared folders, … |
+    | <color:#6A1B9A>**plug-in**</color> | what the plug-in supplies to the step: ""receive()"", ""read()"" or ""extract()"" |
     | <color:#00796B>**pipe**</color> | what the pipe supplies to the step |
+    | <color:#455A64>**data-store**</color> | what ""@grafctory/data-store"" supplies to the step |
     | <color:#B26A00>**warns**</color> | what the step logs a warning about |
 endlegend
 
