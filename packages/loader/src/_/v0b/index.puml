@@ -35,81 +35,105 @@ fork
     <color:#6A1B9A>**sink** supplies the cleaner: the main content of the page or, if it has none, the schema.org event it embeds, with the noise known sites vary on every request removed</color>; <<#DDEBF7>>
     -> **Read | Failed**;
 
-    partition "judge(): decided without the model, one call per page" {
+    partition "judge(page): one call per page, deciding without the model" {
 
         :**lookup**
-        Pairs each page with its page record. The page records of the source are loaded once, as the run starts; under ""force"", none are, so every page counts as new. Drops a page whose record was already judged in this run, counting it as repeated. Passes every page read to the probe tool.
+        Pairs the page with its page record. The page records of the source are loaded once, as the run starts; under ""force"", none are, so every page counts as new. Drops a page whose record was already judged in this run, counting it as repeated. Passes every page read to the probe tool.
         <color:#1F6FB5>**reads** the ""Page"" records of the source, once</color>; <<#DDEBF7>>
-        -> **Read | Failed**;
 
         :**fail**
         Skips a page the source failed to serve, noting the failed request on its record: ""missing"" if the source said it no longer has the page, ""unavailable"" otherwise, with the status and the day. The rest of the record stays as it is; a page with no record gets one holding only the failed request, with no digest.
         <color:#AD1457>**changes** its ""Page"" record: the failed request</color>; <<#DDEBF7>>
-        -> **Judged~<Read>**;
 
         :**match**
         Skips a page whose digest is the one its record states, if its last extraction succeeded. Rewrites the record only where it is out of date: a count of changes to reset, a failed request to clear, or a page copy missing from a record made before copies were kept. A page with the same digest whose last extraction failed goes on to retry; a page whose record has no digest, or that has no record, goes straight to admit.
         <color:#AD1457>**changes** its ""Page"" record, if out of date</color>; <<#DDEBF7>>
-        -> **Judged~<Read>**;
 
         :**rekey**
         For a page whose digest differs from its record, cleans the kept copy again with the current cleaner. If that gives the new digest, the page did not change, the cleaner did: skips the page and resets its count of changes, keeping the days of its last attempt and success and its count of failures. With no kept copy, or one the cleaner reads nothing from, the page goes on as changed.
         <color:#1F6FB5>**reads** the kept copy of the page</color>
         <color:#AD1457>**changes** its ""Page"" record: new digest, new copy, no changes in a row</color>
         <color:#2E7D32>**v0b** the code tries rekey only on pages retry and pace let through, so a page kept waiting is not rekeyed</color>; <<#DDEBF7>>
-        -> **Judged~<Read>**;
 
         :**retry**
         Holds back a page whose last extraction failed, for 1, 2, 4 and so on up to 30 days after its last attempt, as it counts 1, 2, 3 or more failures in a row. Once the wait is over, the page goes on to admit, changed or not, without passing pace.; <<#DDEBF7>>
-        -> **Judged~<Read>**;
 
         :**pace**
         Lets a changed page through at once on its first and second change in a row. From the third, holds it back for 1 day after its last attempt, then 2, 4 and so on, up to 30 days.; <<#DDEBF7>>
-        -> **Judged~<Read>**;
 
         :**warn**
-        Shows what differs from the kept copy for any changed page let through on its second change in a row, whether by pace or by retry.
+        Shows what differs from the kept copy for a changed page let through on its second change in a row, whether by pace or by retry.
         <color:#1F6FB5>**reads** the kept copy of the page</color>
         <color:#B26A00>**warns** of a page changed twice in a row</color>;
-        -> **Judged~<Read>**;
 
     }
 
-    :**admit**
-    Caps the pages sent to the model in a day, over all the runs of that day: the larger of 10 and 10% of the page records of the source, failed requests included. The count starts from the page records lookup loaded whose last attempt is today, and goes on in memory. Once one page is refused, so are the rest, which wait for a later day. There is no cap when the store holds no page record for the source, under ""force"", or when the run is called with ""allowance=lifted"".
-    <color:#2E7D32>**v0b** the code keeps the count in a ""Spending"" resource named after the pipe, read and written directly for each page until the first refusal, so overlapping runs share it and a run cut short before track is still charged</color>; <<#DDEBF7>>
-    -> **Read**;
+    -> **Judged~<Read>**;
 
-    partition "decided by the model" {
+    fork
 
-        partition #FCE4EC "specific to events" {
+        :**record changes**
+        Takes the changes judge made to the page record.;
+        -> **Delta**;
 
-            :**extract**
-            Asks the model, 10 pages at a time, whether a page describes a single event and, if so, for its details. An answer cut off by its length is asked again of a larger model. An answer still incomplete, or an event the ""Reported"" shape rejects, is dropped, leaving the page with nothing. A failed model call, or an answer that is not JSON, fails the run. An event can be published if it is not over; a page with no event yields an answer that cannot be published.
-            <color:#B26A00>**warns** of an answer cut off or incomplete, and of an event the shape rejects</color>; <<#DDEBF7>>
-            -> **Extracted**;
+    fork again
 
-            :**classify**
-            Tags each event that can be published with topics of the events taxonomy. Drops topics the taxonomy lacks and top-level topics, and keeps the most specific topic of each chain. If the model fails, or its answer is invalid, the event is dropped, leaving the page with nothing. An answer that cannot be published passes through untagged.
-            <color:#1F6FB5>**reads** the taxonomy</color>
-            <color:#B26A00>**warns** of a topic the taxonomy lacks, and logs an error when the model fails</color>; <<#DDEBF7>>
-            -> **{ page: Read, payloads: readonly Classified[] }**;
+        :**pages let through**
+        Takes the page, if judge let it through, and drops the rest.; <<#DDEBF7>>
+        -> **Read**;
+
+        :**admit**
+        Caps the pages sent to the model in a day, over all the runs of that day: the larger of 10 and 10% of the page records of the source, failed requests included. The count starts from the page records lookup loaded whose last attempt is today, and goes on in memory. Once one page is refused, so are the rest, which wait for a later day. There is no cap when the store holds no page record for the source, under ""force"", or when the run is called with ""allowance=lifted"".
+        <color:#2E7D32>**v0b** the code keeps the count in a ""Spending"" resource named after the pipe, read and written directly for each page until the first refusal, so overlapping runs share it and a run cut short before track is still charged</color>; <<#DDEBF7>>
+        -> **Read**;
+
+        partition "attempt(page): one call per page, 10 pages at a time" {
+
+            partition "decided by the model" {
+
+                partition #FCE4EC "specific to events" {
+
+                    :**extract**
+                    Asks the model whether the page describes a single event and, if so, for its details. An answer cut off by its length is asked again of a larger model. An answer still incomplete, or an event the ""Reported"" shape rejects, is dropped, leaving the page with nothing. A failed model call, or an answer that is not JSON, fails the run. An event can be published if it is not over; a page with no event yields an answer that cannot be published.
+                    <color:#B26A00>**warns** of an answer cut off or incomplete, and of an event the shape rejects</color>; <<#DDEBF7>>
+                    -> **Extracted**;
+
+                    :**classify**
+                    Tags an event that can be published with topics of the events taxonomy. Drops topics the taxonomy lacks and top-level topics, and keeps the most specific topic of each chain. If the model fails, or its answer is invalid, the event is dropped, leaving the page with nothing. An answer that cannot be published passes through untagged.
+                    <color:#1F6FB5>**reads** the taxonomy</color>
+                    <color:#B26A00>**warns** of a topic the taxonomy lacks, and logs an error when the model fails</color>; <<#DDEBF7>>
+                    -> **Classified**;
+
+                }
+
+            }
+
+            partition #FCE4EC "specific to events" {
+
+                :**publish**
+                Converts an event that can be published to the published format, named after the page address and marked as AI-generated. A venue with no city is placed in the city of the university. An event the ""Event"" shape rejects is dropped, leaving the page with nothing. An answer that cannot be published withdraws the event stored for the page. Collects the changes into one array.
+                <color:#1F6FB5>**reads** the city of the university, once</color>
+                <color:#AD1457>**changes** the ""Event"" of the page: stored, or removed</color>
+                <color:#B26A00>**warns** of an event the shape rejects</color>; <<#DDEBF7>>
+                -> **readonly Delta[]**;
+
+            }
+
+            :**track**
+            Appends the change rewriting the page record to the changes of publish: digest, copy, day of the attempt, day of the last success, and counts of changes and failures in a row. The attempt succeeded if publish stated or withdrew an event: a page whose event the ""Event"" shape rejected is tried again on a later run. Coming after the changes of publish, the record never claims a page as done without its event, even in a run cut short.
+            <color:#AD1457>**changes** its ""Page"" record</color>
+            <color:#B26A00>**warns** of a page publish stated nothing for</color>;
+            -> **readonly Delta[]**;
 
         }
 
-    }
+        :**flatten**
+        Passes the changes of each page on one by one, in their order.;
+        -> **Delta**;
 
-    partition #FCE4EC "specific to events" {
+    end fork
 
-        :**publish**
-        Converts an event that can be published to the published format, named after the page address and marked as AI-generated. A venue with no city is placed in the city of the university. An event the ""Event"" shape rejects is dropped, leaving the page with nothing. An answer that cannot be published withdraws the event stored for the page. Passes the page on after its changes.
-        <color:#1F6FB5>**reads** the city of the university, once</color>
-        <color:#AD1457>**changes** the ""Event"" of the page: stored, or removed</color>
-        <color:#B26A00>**warns** of an event the shape rejects</color>
-        <color:#2E7D32>**v0b** in the code, track runs in this branch, right after publish, rather than at the commit</color>; <<#DDEBF7>>
-        -> **Delta | { page: Read, payloads: readonly Classified[] }**;
-
-    }
+    -> **Delta**;
 
 fork again
 
@@ -126,7 +150,7 @@ fork again
 
     partition #FCE4EC "specific to events" {
         :**define**
-        Checks the publisher against the ""Publisher"" shape; a publisher the shape rejects is dropped, and not stored.
+        Runs beside the scan, reading none of it. Checks the publisher against the ""Publisher"" shape; a publisher the shape rejects is dropped, and not stored.
         <color:#00796B>**pipe** supplies the publisher</color>
         <color:#AD1457>**changes** the ""Publisher"": stored</color>
         <color:#B26A00>**warns** of a publisher the shape rejects</color>; <<#DDEBF7>>
@@ -137,7 +161,7 @@ fork again
 
     partition #FCE4EC "specific to events" {
         :**expire**
-        Finds the events of the university of the publisher that are over, whichever pipe stored them, and whether or not their pages are still listed.
+        Runs beside the scan, reading none of it. Finds the events of the university of the publisher that are over, whichever pipe stored them, and whether or not their pages are still listed.
         <color:#1F6FB5>**reads** the dates of the events of the university</color>
         <color:#AD1457>**changes** each such ""Event"": removed</color>; <<#DDEBF7>>
         -> **Delta**;
@@ -145,25 +169,15 @@ fork again
 
 end fork
 
--> **Delta | { page: Read, payloads: readonly Classified[] }**;
+-> **Delta**;
 
-partition "commit" {
-
-    :**track**
-    Turns each page sent to the model into the change rewriting its page record: digest, copy, day of the attempt, day of the last success, and counts of changes and failures in a row. The attempt succeeded if publish stated or withdrew an event for the page: a page whose event the ""Event"" shape rejected is tried again on a later run. Passes every other change on as it is. A page comes after the changes publish made for it, so a run cut short never records a page as done without its event.
-    <color:#AD1457>**changes** its ""Page"" record</color>
-    <color:#B26A00>**warns** of a page that yielded nothing</color>;
-    -> **Delta**;
-
-    :**settle**
-    The only step writing to the store. Writes the changes the others yield one at a time, in the order they arrive, so a run cut short keeps what it wrote. A failed write is logged and counted as rejected; a state the store refuses as invalid fails the run.
-    <color:#C00000>**writes** every change</color>;
-    -> **Tally**;
-
-}
+:**settle**
+The only step writing to the store. Writes the changes the branches yield one at a time, in the order they arrive, so a run cut short keeps what it wrote. A failed write is logged and counted as rejected; a state the store refuses as invalid fails the run.
+<color:#C00000>**writes** every change</color>;
+-> **Tally**;
 
 :**close**
-Logs the counts of the pages judged: read (served and judged), repeated (judged twice), unchanged (skipped by match), carried (always 0 for events), rekeyed, waiting (held back by retry or pace), changed, failed (not served), extracted (yielded something) and dropped (yielded nothing).;
+Logs the counts of the pages judged: read (served and judged), repeated (judged twice), unchanged (skipped by match), carried (always 0 for events), rekeyed, waiting (held back by retry or pace), changed, failed (not served), extracted (publish stated or withdrew an event) and dropped (publish stated nothing).;
 
 if (any page refused by admit?) then (no)
     stop
@@ -179,9 +193,10 @@ legend right
 
     Arrows are labelled with the TypeScript type of the items they carry; a
     shape name stands for the state it describes (""Extracted"" for
-    ""State~<typeof Extracted>""). ""Judged~<Read>"" carries the changes to
-    the page record along with the page, if it goes on; those changes go
-    straight to the commit. Branches run side by side and meet at the commit.
+    ""State~<typeof Extracted>""). Steps inside ""judge(page)"" and
+    ""attempt(page)"" run within one call per page, so only the arrows
+    leaving or crossing them carry values. Branches run side by side and
+    meet at settle.
 
     |<#DDEBF7>      | step that can drop, skip or hold back pages or events |
     |<#F2F2F2>      | step that lets everything through |
