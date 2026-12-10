@@ -31,16 +31,15 @@ export function timeline(page: Resource): Optional<Trace> {
 
 	return all(
 		fetched !== undefined && (checked === undefined || fetched > checked)
-			&& fail(["fetched after the latest check"]),
+			&& fail(["fetched after the last check"]),
 		changed !== undefined && (fetched === undefined || changed > fetched)
-			&& fail(["changed after the latest fetch"])
+			&& fail(["changed after the last fetch"])
 	)(page);
 
 }
 
 /**
- * Checks that the outcome of the latest request agrees with its status: a successful status is the latest fetch, and
- * a network error states its cause.
+ * Checks that the last request agrees with its status: a success is the last fetch, a network error states its cause.
  */
 export function outcome(page: Resource): Optional<Trace> {
 
@@ -52,7 +51,7 @@ export function outcome(page: Resource): Optional<Trace> {
 	return all(
 		status !== undefined && checked === undefined && fail(["status stated with no check"]),
 		successful !== (checked !== undefined && fetched === checked)
-			&& fail(["status disagreeing with the latest fetch"]),
+			&& fail(["status disagreeing with the last fetch"]),
 		page.error !== undefined && successful && fail(["error stated on a successful status"]),
 		status === NetworkError && page.error === undefined && fail(["network error stated with no cause"])
 	)(page);
@@ -68,7 +67,7 @@ export function content(page: Resource): Optional<Trace> {
 
 	return all(
 		stated.some(value => value !== stated[0]) && fail(["content stated in part"]),
-		stated[0] !== (page.fetched !== undefined) && fail(["content disagreeing with the latest fetch"])
+		stated[0] !== (page.fetched !== undefined) && fail(["content disagreeing with the last fetch"])
 	)(page);
 
 }

@@ -18,9 +18,9 @@ import { integer } from "@grafctory/blue/number";
 import { id, optional, required, resource } from "@grafctory/blue/resource";
 import { iri, string, text, timestamp } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
-import { opt, type Optional } from "@grafctory/core";
+import { opt, type Optional, type URLLike } from "@grafctory/core";
 import { type Awaitable } from "@grafctory/core/async";
-import { base, createNamespace, resolve } from "@grafctory/core/resource";
+import { base, resolve } from "@grafctory/core/resource";
 import type { Markdown } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import { createStore } from "@grafctory/data-store";
@@ -41,32 +41,9 @@ export * from "./retrieve.js";
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Terms of page records.
- */
-const terms = createNamespace(base[""], [
-
-	"Page",
-
-	"url",
-	"status",
-	"error",
-	"source",
-	"content",
-	"location",
-	"checked",
-	"fetched",
-	"changed"
-
-]);
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
  * Web page as last checked.
  *
- * Carries the outcome of the latest request and the content of the latest successful one, which stays available
- * while the page fails to answer.
+ * Carries the outcome of the last request and the content of the last successful one, kept while the page fails.
  */
 export type Page = State<typeof Page>
 
@@ -82,7 +59,7 @@ export type Page = State<typeof Page>
  *
  * @returns The page as last checked
  */
-export type Retriever = (url: string, options?: {
+export type Retriever = (url: URLLike, options?: {
 
 	readonly age?: number
 
@@ -100,10 +77,9 @@ export type Retriever = (url: string, options?: {
 export function Page() {
 	return resource({
 
-		space: terms,
-		class: terms.Page,
+		class: base.Page,
 
-		name: "Page",
+		name: "Web Page",
 		description: "Web page retrieved from a remote source.",
 
 		validators: [
@@ -119,14 +95,14 @@ export function Page() {
 
 		url: required(iri, {
 
-			name: "URL",
+			name: "Address",
 			description: "Web address the page is requested at."
 
 		}),
 
 		location: optional(iri, {
 
-			name: "Location",
+			name: "Served Address",
 			description: "Web address the page was last served from, after redirects."
 
 		}),
@@ -135,21 +111,21 @@ export function Page() {
 		checked: optional(timestamp(), {
 
 			name: "Last Checked",
-			description: "UTC timestamp of the latest request for the page."
+			description: "UTC timestamp of the last request for the page."
 
 		}),
 
 		fetched: optional(timestamp(), {
 
 			name: "Last Fetched",
-			description: "UTC timestamp of the latest successful request for the page."
+			description: "UTC timestamp of the last successful request for the page."
 
 		}),
 
 		changed: optional(timestamp(), {
 
 			name: "Last Changed",
-			description: "UTC timestamp of the latest request finding the page content changed."
+			description: "UTC timestamp of the last request finding the page content changed."
 
 		}),
 
@@ -162,21 +138,21 @@ export function Page() {
 		}), {
 
 			name: "HTTP Status",
-			description: "HTTP status code of the latest request."
+			description: "HTTP status code of the last request."
 
 		}),
 
 		error: optional(text, {
 
-			name: "Network Error",
-			description: "Cause of the latest request failing with no response from the server."
+			name: "Failure Cause",
+			description: "Cause of the last request failing."
 
 		}),
 
 
 		source: optional(string, {
 
-			name: "Raw HTML",
+			name: "HTML Source",
 			description: "HTML source of the page, as last served."
 
 		}),
@@ -222,7 +198,11 @@ export function createRetriever({
 
 } = {}): Retriever {
 
-	return async (url, { age = Infinity } = {}) => {
+	return async (address, { age = Infinity } = {}) => {
+
+		// normalised as the location a response reports, so every spelling of an address names the same page
+
+		const url = new URL(address).href;
 
 		// identified by a digest of the URL, as the store rejects IRIs with a query or fragment
 

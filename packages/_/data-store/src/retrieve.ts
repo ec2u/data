@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import type { URLLike } from "@grafctory/core";
 import type { Task } from "@grafctory/flow";
 import { map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
@@ -36,7 +37,7 @@ export function retrieve(options?: {
 
 	readonly age?: number
 
-}): Task<string, Page> {
+}): Task<URLLike, Page> {
 
 	const retriever = service(createRetriever);
 

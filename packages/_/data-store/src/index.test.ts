@@ -37,27 +37,27 @@ describe("timeline", () => {
 	});
 
 	it("rejects a fetch with no check", async () => {
-		expect(timeline({ fetched: earlier })).toEqual(["fetched after the latest check"]);
+		expect(timeline({ fetched: earlier })).toEqual(["fetched after the last check"]);
 	});
 
-	it("rejects a fetch after the latest check", async () => {
-		expect(timeline({ checked: earlier, fetched: later })).toEqual(["fetched after the latest check"]);
+	it("rejects a fetch after the last check", async () => {
+		expect(timeline({ checked: earlier, fetched: later })).toEqual(["fetched after the last check"]);
 	});
 
 	it("rejects a change with no fetch", async () => {
-		expect(timeline({ checked: later, changed: earlier })).toEqual(["changed after the latest fetch"]);
+		expect(timeline({ checked: later, changed: earlier })).toEqual(["changed after the last fetch"]);
 	});
 
-	it("rejects a change after the latest fetch", async () => {
+	it("rejects a change after the last fetch", async () => {
 		expect(timeline({ checked: later, fetched: earlier, changed: later }))
-			.toEqual(["changed after the latest fetch"]);
+			.toEqual(["changed after the last fetch"]);
 	});
 
 });
 
 describe("outcome", () => {
 
-	it("passes a successful check that is the latest fetch", async () => {
+	it("passes a successful check that is the last fetch", async () => {
 		expect(outcome({ status: 200, checked: later, fetched: later })).toBeUndefined();
 	});
 
@@ -81,14 +81,14 @@ describe("outcome", () => {
 		expect(outcome({ status: 404 })).toEqual(["status stated with no check"]);
 	});
 
-	it("rejects a successful status other than the latest fetch", async () => {
+	it("rejects a successful status other than the last fetch", async () => {
 		expect(outcome({ status: 200, checked: later, fetched: earlier }))
-			.toEqual(["status disagreeing with the latest fetch"]);
+			.toEqual(["status disagreeing with the last fetch"]);
 	});
 
-	it("rejects a failed status recorded as the latest fetch", async () => {
+	it("rejects a failed status recorded as the last fetch", async () => {
 		expect(outcome({ status: 500, checked: later, fetched: later }))
-			.toEqual(["status disagreeing with the latest fetch"]);
+			.toEqual(["status disagreeing with the last fetch"]);
 	});
 
 	it("rejects an error on a successful status", async () => {
@@ -120,11 +120,11 @@ describe("content", () => {
 	});
 
 	it("rejects content with no fetch", async () => {
-		expect(content(kept)).toEqual(["content disagreeing with the latest fetch"]);
+		expect(content(kept)).toEqual(["content disagreeing with the last fetch"]);
 	});
 
 	it("rejects a fetch with no content", async () => {
-		expect(content({ fetched: later })).toEqual(["content disagreeing with the latest fetch"]);
+		expect(content({ fetched: later })).toEqual(["content disagreeing with the last fetch"]);
 	});
 
 });
