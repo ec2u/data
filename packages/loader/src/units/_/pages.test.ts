@@ -104,7 +104,7 @@ describe("outcome", () => {
 
 describe("content", () => {
 
-	const kept = { source: "<p>page</p>", content: "page", digest: "0f" };
+	const kept = { source: "<p>page</p>", content: "page" };
 
 	it("passes a page never fetched with no content", async () => {
 		expect(content({ checked: later })).toBeUndefined();
@@ -115,7 +115,7 @@ describe("content", () => {
 	});
 
 	it("rejects content stated in part", async () => {
-		expect(content({ fetched: later, source: kept.source, content: kept.content }))
+		expect(content({ fetched: later, source: kept.source }))
 			.toEqual(["content stated in part"]);
 	});
 

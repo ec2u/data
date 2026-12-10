@@ -14,28 +14,32 @@
  * limitations under the License.
  */
 
-import { base as hub } from "@ec2u/data-shared";
 import { integer } from "@grafctory/blue/number";
 import { id, optional, required, resource } from "@grafctory/blue/resource";
-import { iri, markdown, string, text, timestamp } from "@grafctory/blue/string";
-import { type Optional } from "@grafctory/core";
-import { type Awaitable } from "@grafctory/core/async";
+import { iri, string, text, timestamp } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
+import { opt, type Optional } from "@grafctory/core";
+import { type Awaitable } from "@grafctory/core/async";
 import { base, createNamespace, resolve } from "@grafctory/core/resource";
 import type { Markdown } from "@grafctory/core/strings";
+import { immutable } from "@grafctory/core/values";
 import { createStore } from "@grafctory/data-store";
-import type { Store } from "@grafctory/keep";
+import { pipe } from "@grafctory/flow";
+import { items } from "@grafctory/flow/feeds";
+import { find } from "@grafctory/flow/sinks";
 import { service } from "@grafctory/gear";
 import { createFetch, type Fetch } from "@grafctory/http";
+import type { Store } from "@grafctory/keep";
 import { digest } from "@grafctory/mime-json";
-import { gzipSync } from "node:zlib";
+import { denoise, focus, html, untag } from "@grafctory/mime-xml";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { content, outcome, timeline } from "./pages.core.js";
 
 
 /**
  * Terms of page records.
  */
-export const terms = createNamespace(base[""], [
+const terms = createNamespace(base[""], [
 
 	"Page",
 
@@ -44,7 +48,6 @@ export const terms = createNamespace(base[""], [
 	"error",
 	"source",
 	"content",
-	"digest",
 	"location",
 	"checked",
 	"fetched",
@@ -66,23 +69,20 @@ export type Page = State<typeof Page>
 /**
  * Page retriever.
  *
- * Returns the kept copy of a page if it is current, and checks the page again otherwise. A failed check keeps the
+ * Returns the kept copy of a page while it is current, and checks the page again otherwise. A failed check keeps the
  * content of the last successful fetch.
+ *
+ * @param url The URL of the page
+ * @param options Retrieval options
+ * @param options.age The oldest check, in milliseconds, accepted as current; any kept copy is accepted if omitted
+ *
+ * @returns The page as last checked
  */
-export type Retriever = (url: string, opts?: RetrieverOpts) => Promise<Page>
+export type Retriever = (url: string, options?: {
 
-/**
- * Page retriever options.
- */
-export type RetrieverOpts = {
-
-	/**
-	 * The oldest check, in milliseconds, accepted as current; any kept copy is accepted if omitted.
-	 */
 	readonly age?: number
 
-}
-
+}) => Promise<Page>
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -172,22 +172,15 @@ export function Page() {
 
 		source: optional(string, {
 
-			name: "Source",
-			description: "Compressed HTML source of the page, as last served."
+			name: "Raw HTML",
+			description: "HTML source of the page, as last served."
 
 		}),
 
-		content: optional(markdown, {
+		content: optional(string, {
 
-			name: "Content",
+			name: "Main Content",
 			description: "Main content of the page, with request noise removed."
-
-		}),
-
-		digest: optional(string, {
-
-			name: "Digest",
-			description: "Digest of the page content."
 
 		})
 
@@ -205,72 +198,123 @@ export function Page() {
  *
  * @param options Retriever options
  * @param options.clean Extracts the main content of a page from its HTML; must yield the same content for two fetches
- *     of an unchanged page
+ *     of an unchanged page; defaults to a generic cleaner dropping request noise, navigation and listings
  * @param options.store The page store; defaults to the bound store service
  * @param options.fetch The HTTP client; defaults to the bound fetch service
  *
  * @returns A page retriever
- *
- * @throws {@link !Error Error} If called without options, that is when no retriever is bound
  */
-export function createRetriever(options?: {
+export function createRetriever({
 
-	readonly clean: (source: string) => Awaitable<Markdown>
+	clean = main,
+	store = service(createStore),
+	fetch = service(createFetch)
+
+}: {
+
+	readonly clean?: (source: string) => Awaitable<Markdown>
 	readonly store?: Store
 	readonly fetch?: Fetch
 
-}): Retriever {
+} = {}): Retriever {
 
-	if ( options === undefined ) {
+	return async (url, { age = Infinity } = {}) => {
 
-		throw new Error("undefined retriever service");
+		// identified by a digest of the URL, as the store rejects IRIs with a query or fragment
 
-	} else {
+		const entry = resolve(base[""], `/pages/${digest(url)}`);
 
-		const { clean, store = service(createStore), fetch = service(createFetch) } = options;
+		const kept = await store.lookup({
+			entry,
+			shape: Page,
+			model: {
+				id: {}, url: {}, location: {},
+				checked: {}, fetched: {}, changed: {},
+				status: {}, error: {},
+				source: {}, content: {}
+			}
+		});
 
-		return async (url, { age = Infinity } = {}) => {
+		const page = kept === undefined ? undefined : unpack(kept);
 
-			const entry = identify(url);
+		return page?.checked !== undefined && Date.now()-Date.parse(page.checked) <= age
+			? page
+			: check(entry, url, page);
 
-			const kept = await store.lookup({
-				entry,
-				shape: Page,
-				model: {
-					id: {}, url: {}, location: {},
-					checked: {}, fetched: {}, changed: {},
-					status: {}, error: {},
-					source: {}, content: {}, digest: {}
-				}
-			});
-
-			return kept !== undefined && kept.checked !== undefined && Date.now() - Date.parse(kept.checked) <= age
-				? kept
-				: check(entry, url, kept);
-
-		};
+	};
 
 
-		/**
-		 * Checks a page and stores the outcome.
-		 */
-		async function check(entry: string, url: string, kept: Optional<Page>): Promise<Page> {
+	/**
+	 * Checks a page and stores the outcome.
+	 */
+	async function check(entry: string, url: string, kept: Optional<Page>): Promise<Page> {
 
-			const checked = new Date().toISOString();
-			const response = await fetch(url);
+		const checked = new Date().toISOString();
+		const response = await fetch(url);
 
-			const page: Page = {
-				id: entry, url, ...(response.ok
-					? await fetched(response, checked, kept, clean)
-					: failed(response, checked, kept)
-				)
-			};
+		const page: Page = immutable({
+			id: entry, url, ...(response.ok ? await fetched(response, checked, kept) : {
+				...kept,
+				checked,
+				status: response.status,
+				error: response.headers.get("Proxy-Status")?.match(/;\s*error=([\w-]+)/)?.[1]
+			})
+		});
 
-			await store.insert({ entry, shape: Page, state: page });
+		await store.insert({ entry, shape: Page, state: pack(page) });
 
-			return page;
+		return page;
 
-		}
+	}
+
+	/**
+	 * Records a successful check.
+	 */
+	async function fetched(
+		response: Response,
+		checked: string,
+		kept: Optional<Page>
+	): Promise<Omit<Page, "id" | "url">> {
+
+		const source = await response.text();
+		const content = await clean(source);
+
+		return immutable({
+			location: response.url,
+			checked,
+			fetched: checked,
+			changed: content === kept?.content ? kept.changed : checked,
+			status: response.status,
+			source,
+			content
+		});
+
+	}
+
+
+	/**
+	 * Compresses the source and content of a page for storage.
+	 */
+	function pack(page: Page): Page {
+
+		return immutable({
+			...page,
+			source: opt(page.source, source => gzipSync(source).toString("base64")),
+			content: opt(page.content, content => gzipSync(content).toString("base64"))
+		});
+
+	}
+
+	/**
+	 * Restores the source and content of a stored page.
+	 */
+	function unpack(page: Page): Page {
+
+		return immutable({
+			...page,
+			source: opt(page.source, source => gunzipSync(Buffer.from(source, "base64")).toString()),
+			content: opt(page.content, content => gunzipSync(Buffer.from(content, "base64")).toString())
+		});
 
 	}
 
@@ -279,55 +323,18 @@ export function createRetriever(options?: {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-type Outcome = Omit<Page, "id" | "url">
-
-
 /**
- * Identifies a page record by a digest of its URL, as the store rejects IRIs with a query or fragment.
+ * Extracts the main content of a page, dropping request noise, navigation and listings.
  */
-function identify(url: string): string {
+async function main(source: string): Promise<Markdown> {
 
-	return resolve(hub, `/pages/${digest(url)}`);
-
-}
-
-/**
- * Records a successful check.
- */
-async function fetched(
-	response: Response,
-	checked: string,
-	kept: Optional<Page>,
-	clean: (source: string) => Awaitable<Markdown>
-): Promise<Outcome> {
-
-	const source = await response.text();
-	const content = await clean(source);
-	const hash = digest(content);
-
-	return {
-		location: response.url,
-		checked,
-		fetched: checked,
-		changed: hash === kept?.digest ? kept.changed : checked,
-		status: response.status,
-		source: gzipSync(source).toString("base64"),
-		content,
-		digest: hash
-	};
-
-}
-
-/**
- * Records a failed check.
- */
-function failed(response: Response, checked: string, kept: Optional<Page>): Outcome {
-
-	return {
-		...kept,
-		checked,
-		status: response.status,
-		error: response.headers.get("Proxy-Status")?.match(/;\s*error=([\w-]+)/)?.[1]
-	};
+	return await pipe(
+		(items([source]))
+		(html())
+		(denoise())
+		(focus())
+		(untag())
+		(find())
+	) ?? "";
 
 }

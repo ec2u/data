@@ -64,7 +64,7 @@ export function outcome(page: Resource): Optional<Trace> {
  */
 export function content(page: Resource): Optional<Trace> {
 
-	const stated = [page.source, page.content, page.digest].map(value => value !== undefined);
+	const stated = [page.source, page.content].map(value => value !== undefined);
 
 	return all(
 		stated.some(value => value !== stated[0]) && fail(["content stated in part"]),

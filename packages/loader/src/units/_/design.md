@@ -97,14 +97,13 @@ Pages are shared by every agent that reads the web, so they live in the shared s
 known by its URL and takes care of itself:
 
 - **Content**: the source as received, and its main content, with request noise removed
-- **Digest**: the digest of the content, which tells an edit from an unchanged page
-- **State**: when it was last checked and with what outcome, when it was last fetched, and when its text last changed;
-  callers back off from these, waiting longer on a page failing for long or stable for long
+- **State**: when it was last checked and with what outcome, when it was last fetched, and when its content last
+  changed; callers back off from these, waiting longer on a page failing for long or stable for long
 - **Lifecycle**: a page is re-keyed from its copy when cleaning changes, never fetched again for it
 
 Agents ask the retriever for a page, stating how fresh a copy they need, and get its current version: the retriever
 fetches it only when the kept copy is older than that. Two agents reading the same page share one fetch and one copy,
-and what an agent concludes from a page is recorded against that page's digest, so no work is done twice on an
+and what an agent concludes from a page is recorded against a digest of its content, so no work is done twice on an
 unchanged page.
 
 # Features
