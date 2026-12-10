@@ -26,7 +26,9 @@ import { items } from "@grafctory/flow/feeds";
 import { flat, map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { getResource } from "@grafctory/gear/space";
-import { createGoogleAI, FinishReason, json, ThinkingLevel } from "@grafctory/llms-google";
+import {
+	CompletionError, createGoogleAI, type GenerateContentResponse, json, ThinkingLevel
+} from "@grafctory/llms-google";
 import { validate } from "@grafctory/mime-jsonld";
 import { log, report } from "@grafctory/tape";
 import { budget, type Limits } from "@grafctory/llms/usage";
@@ -217,9 +219,7 @@ export function translate(pipeline: string): Task<Entry, Entry> {
 		// an answer the model loops on or leaves incomplete is asked for again under a fresh seed, as the fixed
 		// sampling would make a plain retry repeat it and a weaker model would leave more out, not less
 
-		const translated = response.candidates?.[0]?.finishReason === FinishReason.MAX_TOKENS
-			? undefined
-			: json<Texts>(response);
+		const translated = answered(response);
 
 		const gaps = translated === undefined ? [] : missing(source, translated);
 
@@ -370,4 +370,26 @@ function provider(agency: Optional<Agency>, translation: Optional<string>): Opti
 		name: { ...agency.name, en: translation },
 		generated: true
 	});
+}
+
+// an answer cut short reads as missing rather than failed, so it is asked for again like one leaving texts out
+
+function answered(response: GenerateContentResponse): Optional<Texts> {
+	try {
+
+		return json<Texts>(response);
+
+	} catch ( error ) {
+
+		if ( error instanceof CompletionError && error.kind === "budget" ) {
+
+			return undefined;
+
+		} else {
+
+			throw error;
+
+		}
+
+	}
 }

@@ -24,13 +24,13 @@ import type { State } from "@grafctory/blue/value";
 import { type Markdown, markdown } from "@grafctory/core/strings";
 import { pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { filter, flat, map, when } from "@grafctory/flow/tasks";
+import { flat, map, when } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { getResource } from "@grafctory/gear/space";
-import { createGoogleAI, FinishReason, type GenerateContentResponse, json } from "@grafctory/llms-google";
+import { CompletionError, createGoogleAI, json } from "@grafctory/llms-google";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
-import { log } from "@grafctory/tape";
+import { log, report } from "@grafctory/tape";
 import { budget, type Limits } from "@grafctory/llms/usage";
 
 
@@ -250,9 +250,7 @@ export function extract(pipeline: string): Task<Retrieved, State<typeof Extracte
 	return retrieved => pipe(
 		(items(retrieved))
 		(flat(map(async ({ url, document }) => pipe(
-			(items([await generate(document, models)]))
-			(filter(response => isGenerated(url, response)))
-			(map(response => json<State<typeof Reported>>(response)))
+			(items(await extracted(url, document)))
 			(map(reported => ({
 
 				...reported,
@@ -276,7 +274,31 @@ export function extract(pipeline: string): Task<Retrieved, State<typeof Extracte
 	);
 
 
-	async function generate(document: Markdown, [model, ...fallbacks]: readonly string[]): Promise<GenerateContentResponse> {
+	async function extracted(url: string, document: Markdown): Promise<readonly State<typeof Reported>[]> {
+		try {
+
+			return [await generate(document, models)];
+
+		} catch ( error ) {
+
+			if ( error instanceof CompletionError ) {
+
+				logger.warning`incomplete generation for <${url}>: ${report(error)}`;
+
+				return [];
+
+			} else {
+
+				throw error;
+
+			}
+
+		}
+	}
+
+	async function generate(
+		document: Markdown, [model, ...fallbacks]: readonly string[]
+	): Promise<State<typeof Reported>> {
 
 		const response = await ai.models.generateContent({
 
@@ -306,15 +328,23 @@ export function extract(pipeline: string): Task<Retrieved, State<typeof Extracte
 
 		});
 
-		if ( response.candidates?.[0]?.finishReason === FinishReason.MAX_TOKENS && fallbacks.length > 0 ) {
+		try {
 
-			logger.warning`cut-off extraction by <${model}>: retrying with <${fallbacks[0]}>`;
+			return json<State<typeof Reported>>(response);
 
-			return generate(document, fallbacks);
+		} catch ( error ) {
 
-		} else {
+			if ( error instanceof CompletionError && error.kind === "budget" && fallbacks.length > 0 ) {
 
-			return response;
+				logger.warning`cut-off extraction by <${model}>: retrying with <${fallbacks[0]}>`;
+
+				return generate(document, fallbacks);
+
+			} else {
+
+				throw error;
+
+			}
 
 		}
 
@@ -334,22 +364,4 @@ export function extract(pipeline: string): Task<Retrieved, State<typeof Extracte
  */
 function local(time: undefined | string): undefined | string {
 	return time?.replace(/z$/i, "");
-}
-
-function isGenerated(url: string, response: GenerateContentResponse): boolean {
-
-	const reason = response.candidates?.[0]?.finishReason;
-
-	if ( reason === FinishReason.STOP && response.text ) {
-
-		return true;
-
-	} else {
-
-		logger.warning`incomplete generation <${reason}> for <${url}>`;
-
-		return false;
-
-	}
-
 }

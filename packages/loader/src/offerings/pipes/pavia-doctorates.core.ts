@@ -29,7 +29,7 @@ import { items } from "@grafctory/flow/feeds";
 import { flat, map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { getResource } from "@grafctory/gear/space";
-import { createGoogleAI, FinishReason, type GenerateContentResponse, json } from "@grafctory/llms-google";
+import { CompletionError, createGoogleAI, json } from "@grafctory/llms-google";
 import { validate } from "@grafctory/mime-jsonld";
 import { log, report } from "@grafctory/tape";
 import { budget, type Limits } from "@grafctory/llms/usage";
@@ -120,7 +120,7 @@ export function doctorates(pipeline: string): Task<string, Listed> {
 	async function list(document: string): Promise<readonly State<typeof Reported>[]> {
 		try {
 
-			return [json<State<typeof Reported>>(await request(document, Seeds))];
+			return [await request(document, Seeds)];
 
 		} catch ( error ) {
 
@@ -133,7 +133,7 @@ export function doctorates(pipeline: string): Task<string, Listed> {
 
 	async function request(
 		document: string, [seed, ...rest]: readonly number[]
-	): Promise<GenerateContentResponse> {
+	): Promise<State<typeof Reported>> {
 
 		const response = await ai.models.generateContent({
 
@@ -161,9 +161,23 @@ export function doctorates(pipeline: string): Task<string, Listed> {
 		// a listing the model reasoned itself out of room for is asked for again under a fresh seed, which is what
 		// makes the next attempt reason differently; the listing itself is the same whichever regime returns it
 
-		return response.candidates?.[0]?.finishReason === FinishReason.MAX_TOKENS && rest.length > 0
-			? request(document, rest)
-			: response;
+		try {
+
+			return json<State<typeof Reported>>(response);
+
+		} catch ( error ) {
+
+			if ( error instanceof CompletionError && error.kind === "budget" && rest.length > 0 ) {
+
+				return request(document, rest);
+
+			} else {
+
+				throw error;
+
+			}
+
+		}
 
 	}
 
