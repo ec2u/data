@@ -27,6 +27,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A probe command reads a pipe twice from a workstation, minutes apart, calling no model and writing nothing, and lists
   the pages and entries reading differently between the two reads, from the copy the deployed loader kept and from the
   last probe, each page with the lines that differ, so the cleaning of a source is settled before it is deployed
+- Unit pages show the unit type in the terms of its own university, beside the EC2U type, as the source states it in
+  each language; partner sheets state it in the `Type (English)` and `Type (Local)` columns, a bare `Type` column still
+  read as the English one
 
 ### Changed
 

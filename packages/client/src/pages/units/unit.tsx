@@ -67,6 +67,7 @@ export function UnitPage() {
 			unitOf: { id: {}, label: {} },
 			hasUnit: { id: {}, label: {} },
 
+			type: {},
 			subject: { id: {}, label: {}, broaderTransitive: {} },
 			keyword: {}
 
@@ -148,7 +149,9 @@ export function UnitPage() {
 		blank: () => <Empty look={"subtle"}><units.glyph/></Empty>,
 		error: ({ state }) => <Failure problem={state}><Empty><units.glyph/></Empty></Failure>,
 
-		ready: ({ state: { prefLabel, definition, university, unitOf, hasUnit = [], subject = [], keyword = [] } }) =>
+		ready: ({
+			state: { prefLabel, definition, university, unitOf, hasUnit = [], type, subject = [], keyword = [] }
+		}) =>
 			<>
 
 				<Heading>{prefLabel}</Heading>
@@ -157,6 +160,7 @@ export function UnitPage() {
 
 				<Infobox wrap>{{
 
+					Kind: type,
 					Topics: topics(subject),
 					Keywords: list(keyword),
 

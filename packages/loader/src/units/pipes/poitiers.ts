@@ -95,8 +95,8 @@ export async function Poitiers() {
  * structure are stated as its heads, from the paired forename and surname lists.
  *
  * A parent structure is resolved only when the same export lists it, so a structure whose parent belongs to another
- * institution stands directly under the university. The structure type and the scientific domains are handed on
- * unchanged, as cues guiding the classification of the unit against the EC2U organisation taxonomy and EuroSciVoc.
+ * institution stands directly under the university. The structure type is stated in French, as the register words it.
+ * The type and the scientific domains guide the classification against the EC2U organisation taxonomy and EuroSciVoc.
  *
  * An export that fails to be retrieved yields no drafts at all, and a structure stating no number or name, or any
  * malformed fact, is logged and dropped, so a malformed record costs only itself rather than the whole export.
@@ -181,8 +181,9 @@ function structures(): Task<URLLike, Draft> {
 				givenName => immutable({ givenName: givenName.trim(), familyName: familyName.trim() })
 			)).flatMap(multiple),
 
+			type: opt(type_de_structure ?? undefined, type => ({ [locale]: type })),
+
 			cues: {
-				type: type_de_structure ?? undefined,
 				topics: domains.length === 0 ? undefined : domains.join("; ")
 			}
 

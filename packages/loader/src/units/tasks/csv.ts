@@ -71,8 +71,9 @@ const CSVFormat = immutable({
  * variants, the heads from `Head` as `Family, Given (Title)`. Multi-valued columns separate their values with
  * semicolons or line breaks. A parent unit is named in `Parent` by its code, acronym or either name, matched regardless
  * of case against the other rows of the same sheet; a unit naming no parent, or only parents matching no row, stands
- * directly under the university. A virtual institute is named in `VI` by its acronym. The `Type` column and the
- * `Topics` column pair are handed on unchanged, as cues guiding the classification against the EC2U organisation
+ * directly under the university. A virtual institute is named in `VI` by its acronym. The type of the unit is stated
+ * from the `Type (English)` and `Type (Local)` column pair; in sheets not yet split, a bare `Type` column stands for
+ * the English one. The type and the `Topics` column pair also guide the classification against the EC2U organisation
  * taxonomy and EuroSciVoc, which falls back on the name and description where the sheet leaves them empty.
  *
  * Web addresses that do not parse as absolute `http` or `https` URLs, email addresses and names in any other form, and
@@ -128,6 +129,7 @@ export function csv(university: Partner): Task<URLLike, Draft> {
 	function draft(record: Record, records: readonly Record[]): Draft {
 
 		const definition = localised(record["Description (English)"], record["Description (Local)"]);
+		const type = localised(record["Type (English)"] ?? record["Type"], record["Type (Local)"]);
 		const topics = values(`${record["Topics (English)"] ?? ""};${record["Topics (Local)"] ?? ""}`);
 
 		return immutable({
@@ -148,8 +150,9 @@ export function csv(university: Partner): Task<URLLike, Draft> {
 
 			heads: values(record["Head"]).map(name).flatMap(multiple),
 
+			type: Object.keys(type).length === 0 ? undefined : type,
+
 			cues: {
-				type: record["Type"],
 				topics: topics.length === 0 ? undefined : topics.join("; ")
 			}
 

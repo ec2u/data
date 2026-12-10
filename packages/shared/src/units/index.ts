@@ -20,11 +20,12 @@ import { EuroSciVocConcept } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
 import { dcat } from "@ec2u/data-shared/vocabularies/dcat.js";
 import { dct } from "@ec2u/data-shared/vocabularies/dct.js";
 import { OrgOrganizationalUnit } from "@ec2u/data-shared/vocabularies/org.js";
+import { dictionary } from "@grafctory/blue/dictionary";
 import { reference } from "@grafctory/blue/reference";
 import { multiple, nonempty, optional, resource } from "@grafctory/blue/resource";
 import { string, text } from "@grafctory/blue/string";
 import { resolve } from "@grafctory/core/resource";
-import { markdown } from "@grafctory/core/strings";
+import { dedent } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import type { Reference } from "@grafctory/qest/state";
 import * as uuid from "uuid";
@@ -81,11 +82,31 @@ export function Unit() {
 
 		unitOf: nonempty(reference(Organization)),
 
+		type: optional(dictionary(text(), {
+
+			uniqueLang: true
+
+		}), {
+
+			forward: dct,
+
+			name: "Kind",
+			description: dedent`
+				The kind of unit in the terms of its own university, as the source states it.
+
+				> [!WARNING]
+				> Deviates from DCMI Metadata Terms, where \`type\` values are classes: values are stated as the literal
+				> terms of the source, apart from the EC2U types stated by \`classification\`.
+			`
+
+		}),
+
 		subject: multiple(reference(EuroSciVocConcept), {
 
 			forward: dct,
 
-			description: markdown`
+			name: "Topics",
+			description: dedent`
 				Research topics the unit is concerned with.
 
 				Drawn from the [EuroSciVoc](/taxonomies/euroscivoc/) taxonomy.
@@ -97,6 +118,7 @@ export function Unit() {
 
 			forward: dcat,
 
+			name: "Keywords",
 			description: "Free-text terms characterising the activities of the unit."
 
 		}),

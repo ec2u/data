@@ -63,6 +63,7 @@ type Listed = {
 	readonly email: string
 
 	readonly type_en: string
+	readonly type_pt: string
 	readonly knowledge_branch_en: string
 	readonly topics: readonly { readonly name_en: string }[]
 
@@ -110,8 +111,8 @@ export async function Coimbra() {
  * listing repeats every unit several times over, so each unit is stated once. Names and descriptions are stated in
  * English and Portuguese where given, and the acronym, the website, the email address and the head are carried over;
  * the API swaps the `forename` and `surname` fields, as the full `head` name shows, so they are read the other way
- * round. Every unit stands directly under the university. The unit type, the knowledge branch and the topics are handed
- * on unchanged, as cues guiding the classification against the EC2U organisation taxonomy and EuroSciVoc.
+ * round. Every unit stands directly under the university. The unit type is stated as the API words it. The type, the
+ * knowledge branch and the topics guide the classification against the EC2U organisation taxonomy and EuroSciVoc.
  *
  * A listing that fails to be retrieved, or that answers with anything other than an array, as the API does to report
  * an error, yields no drafts at all; a unit stating any malformed fact is logged and dropped.
@@ -175,6 +176,7 @@ function records(): Task<Request, Draft> {
 		email,
 
 		type_en,
+		type_pt,
 		knowledge_branch_en,
 		topics,
 
@@ -184,6 +186,7 @@ function records(): Task<Request, Draft> {
 	}: Listed): Draft {
 
 		const definition = localised(description_en, description_pt);
+		const type = localised(type_en, type_pt);
 		const cues = [knowledge_branch_en, ...topics.map(({ name_en }) => name_en)].map(text).flatMap(multiple);
 
 		return immutable({
@@ -207,8 +210,9 @@ function records(): Task<Request, Draft> {
 				familyName
 			}])) ?? [],
 
+			type: Object.keys(type).length === 0 ? undefined : type,
+
 			cues: {
-				type: text(type_en),
 				topics: cues.length === 0 ? undefined : cues.join("; ")
 			}
 
@@ -229,6 +233,7 @@ function records(): Task<Request, Draft> {
 			web_url: isString,
 			email: isString,
 			type_en: isString,
+			type_pt: isString,
 			knowledge_branch_en: isString,
 			topics: topics => isArray(topics, topic => isObject(topic, { name_en: isString, [key]: isAny })),
 			surname: isString,

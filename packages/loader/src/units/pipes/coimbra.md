@@ -22,13 +22,15 @@ the run, as does a listing that fails to be retrieved or answers with an error o
 | https://www.uc.pt/iii/investigacao/unidades-i-d-e-laboratorios-associados/ | R&D units [pt]             | public listing the API feeds                                                        |
 
 Each unit is keyed by its API `id`, which is also stated as its identifier. The listing repeats every unit several times
-over, identically, so each unit is stated once. Names, acronyms and descriptions are read from their `_en` and
-`_pt` pairs, and a name or description stated only in Portuguese is translated to English. The API swaps `forename`
-and `surname`, as the full `head` name shows, so they are read the other way round; the legacy loader did not, and
-stored heads with their names reversed. Every unit stands directly under the university. The type, the knowledge branch
-and the topics guide the classification against the EC2U university unit types and EuroSciVoc, while the embedded
-`logo_Base64` image, which makes up most of the payload but no unit fact the dataset holds, is ignored.
+over, identically, so each unit is stated once. Names, acronyms and descriptions are read from their `_en` and `_pt`
+pairs, and a name or description stated only in Portuguese is translated to English. The API swaps `forename` and
+`surname`, as the full `head` name shows, so they are read the other way round; the legacy loader did not, and stored
+heads with their names reversed. Every unit stands directly under the university. The type is stated in the words of the
+university, from `type_en` and `type_pt`, apart from the EC2U unit type the classification assigns. The type, the
+knowledge branch and the topics guide the classification against the EC2U university unit types and EuroSciVoc, while
+the embedded `logo_Base64` image, which makes up most of the payload but no unit fact the dataset holds, is ignored.
 
+- **2026-12-10** – unit type stated from `type_en` and `type_pt`
 - **2026-12-10** – types classified against the university unit types alone, never against organisation types
 - **2026-10-28** – ported to the TypeScript loader: duplicated listing entries collapsed, head names read in the right
 	order, types and subjects classified against the taxonomies with the API cues, unchanged units skipped

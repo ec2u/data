@@ -80,10 +80,15 @@ export type Draft = {
 	readonly heads: readonly Name[]
 
 	/**
-	 * The unit type and research topics the source states in its own words, as cues for the classification.
+	 * The kind of unit in the words of its own university, as the source gives it. It is stated with the unit and also
+	 * guides the classification, which assigns the EC2U unit type kept apart from it.
+	 */
+	readonly type?: Dictionary
+
+	/**
+	 * The research topics the source states in its own words, as cues for the classification.
 	 */
 	readonly cues?: {
-		readonly type?: string
 		readonly topics?: string
 	}
 

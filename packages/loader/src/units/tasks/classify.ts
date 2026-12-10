@@ -130,6 +130,7 @@ export function classify(pipeline: string): Task<Entry, Classified> {
 			id,
 			prefLabel,
 			definition,
+			type,
 			cues
 		}
 	}: Entry): Promise<readonly State<typeof Reported>[]> {
@@ -142,7 +143,7 @@ export function classify(pipeline: string): Task<Entry, Classified> {
 				contents: markdown`
 					- name: ${prefLabel.en ?? Object.values(prefLabel)[0] ?? ""}
 					- description: ${definition?.en ?? Object.values(definition ?? {})[0] ?? ""}
-					- stated type: ${cues?.type ?? ""}
+					- stated type: ${Object.values(type ?? {}).join(" / ")}
 					- stated topics: ${cues?.topics ?? ""}
 				`,
 
