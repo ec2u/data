@@ -32,7 +32,7 @@ import { getResource } from "@grafctory/gear/space";
 import { createGoogleAI, FinishReason, type GenerateContentResponse, json } from "@grafctory/llms-google";
 import { validate } from "@grafctory/mime-jsonld";
 import { log, report } from "@grafctory/tape";
-import { budget, type Limits } from "@kxta/llms/budget.js";
+import { budget, type Limits } from "@grafctory/llms/usage";
 import type { Page } from "../sinks/crawl.js";
 import type { CourseDraft, Dictionary, Draft, Entry, ProgramDraft } from "../sinks/sync.js";
 

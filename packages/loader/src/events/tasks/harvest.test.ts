@@ -34,9 +34,9 @@ describe("harvest()", () => {
 	/**
 	 * Cleans a single page served as `page`.
 	 */
-	async function render(page: string): Promise<Optional<Markdown>> {
+	async function render(page: string, location = "https://example.com/event"): Promise<Optional<Markdown>> {
 		return restore(harvest(), {
-			location: "https://example.com/event",
+			location,
 			media: "text/html",
 			body: new TextEncoder().encode(page)
 		});
@@ -78,6 +78,21 @@ describe("harvest()", () => {
 
 				expect(await render(photo("https://www.umu.se/contentassets/0be7/Profilbild.jpg?v=64322406")))
 					.toEqual(await render(photo("https://www.umu.se/contentassets/0be7/Profilbild.jpg?v=50160992")));
+
+			});
+
+			it("yields the same document whichever order a known site lists the sessions of an event in", async () => {
+
+				function sessions(...times: readonly string[]): string {
+					return `<html><body><main><h1>Aurora</h1><div>${
+						times.map(time => `<div class="border-l-4"><span>22 Jan 2027</span> <span>${time}</span></div>`).join("")
+					}</div></main></body></html>`;
+				}
+
+				const event = "https://agenda.coimbra.pt/event/6xl0m9vrkwjt1m7n";
+
+				expect(await render(sessions("21:30", "14:30"), event)).toEqual(await render(sessions("14:30", "21:30"), event));
+				expect(await render(sessions("21:30", "14:30"), event)).toContain("21:30");
 
 			});
 

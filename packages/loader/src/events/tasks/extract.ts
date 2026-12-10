@@ -31,7 +31,7 @@ import { createGoogleAI, FinishReason, type GenerateContentResponse, json } from
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import { log } from "@grafctory/tape";
-import { budget, type Limits } from "@kxta/llms/budget.js";
+import { budget, type Limits } from "@grafctory/llms/usage";
 
 
 const logger = log(import.meta.url);

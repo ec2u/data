@@ -119,6 +119,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Coimbra events held more than once are no longer extracted again whenever the site lists their sessions in another
+  order: event pages of the Coimbra agenda are read with the sessions of an event in one order
+- The difference stated for a page reading differently, by the alert on unstable pages and by the probe, is no longer
+  empty when the readings hold the same lines in another order or a line a different number of times: repeated lines
+  count once for each occurrence, and lines found at different places are listed too, marked `~`
 - Umeå units are no longer extracted again whenever their department publishes a news item or the site links a page
   under its other language: unit pages are read without the news they list or tease, and with news items and the
   departments of a research group linked under their Swedish addresses

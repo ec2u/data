@@ -16,7 +16,7 @@
 
 
 /**
- * The most lines of each side a reported difference states.
+ * The most lines of each group a reported difference states.
  */
 const Lines = 20;
 
@@ -35,29 +35,54 @@ const Width = 200;
  * @param before The earlier reading
  * @param after The later reading
  *
- * @returns The lines found in one reading only, the earlier ones marked `-` and the later ones `+`, each side cut to
- * its first lines and each line to its first characters
+ * A line a reading repeats counts once for each time it is stated, so readings stating the same lines a different
+ * number of times, or in a different order, differ like any others: the difference is empty only if they are equal.
+ *
+ * @returns The lines found in one reading only, the earlier ones marked `-` and the later ones `+`, followed by the
+ * lines both readings state at different places, marked `~` in their later order; each group is cut to its first
+ * lines and each line to its first characters
  */
 export function difference(before: string, after: string): string {
 
 	const earlier = before.split("\n");
 	const later = after.split("\n");
 
+	const dropped = surplus(earlier, later);
+	const added = surplus(later, earlier);
+
+	const kept = earlier.filter((_, index) => !dropped.has(index));
+	const held = later.filter((_, index) => !added.has(index));
+
 	return [
-		...side("-", earlier, new Set(later)),
-		...side("+", later, new Set(earlier))
+		...stated("-", earlier.filter((_, index) => dropped.has(index))),
+		...stated("+", later.filter((_, index) => added.has(index))),
+		...stated("~", held.filter((line, index) => line !== kept[index]))
 	].join("\n");
 
 
-	function side(mark: string, lines: readonly string[], others: ReadonlySet<string>): readonly string[] {
+	/**
+	 * Finds where `lines` states a line more times than `others` does, taking the last occurrences as those in excess.
+	 */
+	function surplus(lines: readonly string[], others: readonly string[]): ReadonlySet<number> {
 
-		const own = lines.filter(line => !others.has(line));
+		const matches = places(others);
 
+		return new Set([...places(lines)].flatMap(([line, indexes]) => indexes.slice(matches.get(line)?.length ?? 0)));
+
+	}
+
+	function places(lines: readonly string[]): ReadonlyMap<string, readonly number[]> {
+		return lines.reduce(
+			(places, line, index) => places.set(line, [...places.get(line) ?? [], index]),
+			new Map<string, readonly number[]>() // filled by the reduction alone
+		);
+	}
+
+	function stated(mark: string, lines: readonly string[]): readonly string[] {
 		return [
-			...own.slice(0, Lines).map(line => `${mark} ${line.slice(0, Width)}`),
-			...(own.length > Lines ? [`${mark} … ${own.length-Lines} more`] : [])
+			...lines.slice(0, Lines).map(line => `${mark} ${line.slice(0, Width)}`),
+			...(lines.length > Lines ? [`${mark} … ${lines.length-Lines} more`] : [])
 		];
-
 	}
 
 }

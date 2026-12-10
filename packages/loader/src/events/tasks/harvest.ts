@@ -35,7 +35,7 @@ import { denoise, focus, html, untag, unwrap } from "@grafctory/mime-xml";
 import type { Cleaner } from "../../_/v1/crawl/index.js";
 import { Embedded } from "../../_/clean.js";
 import { unsign } from "@kxta/mime-xml/denoise.js";
-import { unbust } from "../../_/noise.js";
+import { unbust, unshuffle } from "../../_/noise.js";
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -86,7 +86,8 @@ type EmbeddedEvent = {
  *
  * Pages are cleared of the noise that changes on every request before they are read, so an unchanged page yields the
  * same document on every run, and addresses a site obfuscates reach the extractor in plain form. Image addresses drop
- * the version known sites draw anew for each page view, so a rotating cache buster never passes for a content change.
+ * the version known sites draw anew for each page view, so a rotating cache buster never passes for a content change,
+ * and the sessions of an event are listed in one order where a known site serves them in varying order.
  *
  * The rendered event is the first stating a name, a web address and a description. Its document opens with a
  * frontmatter block stating its title and web address. Blocks that fail to parse are skipped, so a malformed block
@@ -99,7 +100,7 @@ export function harvest(): Cleaner {
 	return location => responses => pipe(
 		(items(responses))
 		(html(location))
-		(denoise(unbust, unsign))
+		(denoise(unbust, unsign, unshuffle))
 		(coalesce(
 			trees => pipe(
 				items(trees)

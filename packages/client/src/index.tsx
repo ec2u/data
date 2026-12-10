@@ -50,15 +50,13 @@ function Hub() {
 		<Fetch>
 
 			<Store factory={fetch =>
-				createCachingStore(createRESTStore({
-					trusted: true,
-					fetch,
+				createCachingStore(createRESTStore({ trusted: true, fetch }), {
 					scope: {
 						stats: true,
 						depth: 3,
 						limit: 100
 					}
-				}))
+				})
 			}>
 
 				<Router>
