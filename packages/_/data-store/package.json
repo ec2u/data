@@ -1,0 +1,27 @@
+{
+  "private": true,
+  "name": "@kxta/data-store",
+  "description": "Incubated store processing tasks",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@ec2u/source": "./src/index.ts",
+      "default": "./lib/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@grafctory/blue": "^0.17.0",
+    "@grafctory/core": "^0.15.0",
+    "@grafctory/data-store": "^0.19.0",
+    "@grafctory/flow": "^0.14.0",
+    "@grafctory/gear": "^0.7.0",
+    "@grafctory/http": "^0.9.0",
+    "@grafctory/keep": "^0.17.0",
+    "@grafctory/mime-xml": "^0.10.0",
+    "@grafctory/qest": "^0.16.0"
+  }
+}

@@ -21,7 +21,7 @@ import { id, multiple, optional, required, resource } from "@grafctory/blue/reso
 import { date, iri, string, text } from "@grafctory/blue/string";
 import { createNamespace, resolve } from "@grafctory/core/resource";
 import { base } from "@ec2u/data-shared";
-import { Page } from "./pages.js";
+import { Page } from "@kxta/data-store";
 
 
 /**

@@ -30,11 +30,15 @@ import { find } from "@grafctory/flow/sinks";
 import { service } from "@grafctory/gear";
 import { createFetch, type Fetch } from "@grafctory/http";
 import type { Store } from "@grafctory/keep";
-import { digest } from "@grafctory/mime-json";
 import { denoise, focus, html, untag } from "@grafctory/mime-xml";
+import { createHash } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { content, outcome, timeline } from "./pages.core.js";
+import { content, outcome, timeline } from "./index.core.js";
 
+export * from "./retrieve.js";
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * Terms of page records.
@@ -222,7 +226,7 @@ export function createRetriever({
 
 		// identified by a digest of the URL, as the store rejects IRIs with a query or fragment
 
-		const entry = resolve(base[""], `/pages/${digest(url)}`);
+		const entry = resolve(base[""], `/pages/${createHash("sha256").update(url).digest("hex")}`);
 
 		const kept = await store.lookup({
 			entry,
