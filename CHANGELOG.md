@@ -119,6 +119,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Units are typed only with the university unit types of the organisation taxonomy, never as an organisation such as
+  an association or a university: the unit classifier is offered the unit type branch alone
 - An event page whose event the published event shape rejects is tried again on a later run, rather than recorded as
   extracted with no event stored until the page changes; the page record is written after the event it states, so a
   run cut short never records a page as extracted without its event

@@ -40,8 +40,8 @@ import type { Entry } from "../sinks/sync.js";
 const logger = log(import.meta.url);
 
 const tools = [
-	searchConcepts(documents, stakeholders),
-	browseConcepts(documents, stakeholders)
+	searchConcepts(documents.id, stakeholders.id),
+	browseConcepts(documents.id, stakeholders.id)
 ];
 
 
@@ -169,7 +169,7 @@ export function classify(pipeline: string): Task<Entry, Classified> {
 
 	async function known(taxonomy: Taxonomy, ids: readonly Reference[] = []): Promise<readonly Reference[]> {
 
-		const concepts = new Set((await getConceptEntries(taxonomy, ids)).map(({ id }) => id));
+		const concepts = new Set((await getConceptEntries(taxonomy.id, ids)).map(({ id }) => id));
 
 		const stated = ids.filter(id => {
 

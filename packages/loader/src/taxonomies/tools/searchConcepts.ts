@@ -17,9 +17,8 @@
 /**
  * Concept retrieval tool for the Gemini API.
  *
- * Provides {@link searchConcepts} for opening a set of taxonomies to a generation as a `searchConcepts` function, so
- * that a classification looks up the vocabularies itself, in its own wording and as often as the item it is working on
- * warrants.
+ * Provides {@link searchConcepts} for opening vocabularies to a generation as a `searchConcepts` function, so that a
+ * classification looks them up itself, in its own wording and as often as the item at hand warrants.
  *
  * Candidates are handed over as they stand, labels, definitions and neighbouring concepts included, and no candidate is
  * withheld on account of how far it matched: which of them applies, and whether any of them does, is left to the
@@ -40,11 +39,11 @@
  * @module
  */
 
-import type { Taxonomy } from "@ec2u/data-shared/taxonomies/index.js";
 import { clip, dedent } from "@grafctory/core/strings";
 import { CallableTool, FunctionCall, Part, Tool, Type } from "@grafctory/llms-google";
 import { log, report } from "@grafctory/tape";
-import { getConceptMatches } from "../index.core.js";
+import type { Reference } from "@grafctory/qest/state";
+import { getConceptMatches, getVocabularyLabel } from "../index.core.js";
 
 
 const logger = log(import.meta.url);
@@ -75,35 +74,37 @@ const QueryLength = 60;
 /**
  * Creates a concept retrieval tool.
  *
- * Opens the given taxonomies to a generation as a `searchConcepts` function answering a query with the concepts closest
- * to it in meaning, so that a classification draws on a controlled vocabulary rather than on wording of its own. Each
- * candidate is stated with its labels, its definition and the concepts it stands under, over and beside, so that the
- * generation weighs what a concept means in the taxonomy rather than trusting the ranking. Calls that can't be served
- * are handed back as an error response rather than raised, so that a failed call doesn't interrupt the generation
- * loop.
+ * Opens the given vocabularies to a generation as a `searchConcepts` function answering a query with the concepts
+ * closest to it in meaning, so that a classification draws on a controlled vocabulary rather than on wording of its
+ * own. Each candidate is stated with its labels, its definition and the concepts it stands under, over and beside, so
+ * that the generation weighs what a concept means in the taxonomy rather than trusting the ranking. A call that can't
+ * be served is answered with an error rather than raised, so that it doesn't interrupt the generation loop.
  *
- * A call names the taxonomy it searches, and only the ones stated here can be named, so that a generation ranges over
- * the vocabularies it is entitled to and no further. No candidate is withheld on account of its distance: whether any
- * concept applies is left to the generation, which sees the whole shortlist and can state none. Every call is answered
- * with a shortlist of the same fixed length, so that one is read against the same yardstick as the next and stays
- * affordable in context however large the vocabulary searched.
+ * A call names the vocabulary it searches, and only the ones stated here can be named, so that a generation ranges
+ * over the vocabularies it is entitled to and no further. A vocabulary rooted at a concept holds only the branch under
+ * it, so that a generation can't reach any concept from elsewhere in the same taxonomy.
  *
- * Each taxonomy is read from the store on the first call naming it and retained for the lifetime of the process, so
- * one edited afterwards is taken up by a later run.
+ * No candidate is withheld on account of its distance: whether any concept applies is left to the generation, which
+ * sees the whole shortlist and can state none. Every call is answered with a shortlist of the same fixed length, so
+ * that each is read against the same yardstick and stays affordable in context, however large the vocabulary.
  *
- * @param taxonomies The taxonomies a call may name; a call naming anything else is answered with an error
+ * Each taxonomy is read from the store the first time one of its vocabularies is needed and retained for the lifetime
+ * of the process, so that a taxonomy edited afterwards is taken up by the next run.
+ *
+ * @param roots The identifiers of the vocabularies a call may name, each a taxonomy or one of its concepts, opening the
+ * branch standing under it; a call naming anything else is answered with an error
  *
  * @returns A {@link https://googleapis.github.io/js-genai/release_docs/interfaces/types.CallableTool.html
  * CallableTool} declaring the `searchConcepts` function and handling the calls the model makes to it
  *
- * @throws {@link !RangeError RangeError} If no taxonomy is stated, as a generation would have nothing to search
+ * @throws {@link !RangeError RangeError} If no root is stated, as a generation would have nothing to search
  *
  * @see {@link https://ai.google.dev/gemini-api/docs/function-calling Function calling with the Gemini API}
  */
-export function searchConcepts(...taxonomies: readonly Taxonomy[]): CallableTool {
+export function searchConcepts(...roots: readonly Reference[]): CallableTool {
 
-	if ( taxonomies.length === 0 ) {
-		throw new RangeError("expected non-empty taxonomies");
+	if ( roots.length === 0 ) {
+		throw new RangeError("expected non-empty roots");
 	}
 
 	const name = "searchConcepts";
@@ -130,7 +131,7 @@ export function searchConcepts(...taxonomies: readonly Taxonomy[]): CallableTool
 
 					Available vocabularies:
 
-					${taxonomies.map(({ id, label }) => `- ${id} — ${label}`).join("\n")}
+					${await vocabularies()}
 				`,
 
 				parameters: {
@@ -139,7 +140,7 @@ export function searchConcepts(...taxonomies: readonly Taxonomy[]): CallableTool
 						taxonomy: {
 							type: Type.STRING,
 							format: "enum",
-							enum: taxonomies.map(({ id }) => id),
+							enum: [...roots],
 							description: "The identifier of the vocabulary to search"
 						},
 						query: {
@@ -173,15 +174,13 @@ export function searchConcepts(...taxonomies: readonly Taxonomy[]): CallableTool
 
 					try {
 
-						const searched = taxonomies.find(({ id }) => id === taxonomy);
-
-						if ( searched === undefined ) {
+						if ( !roots.includes(taxonomy) ) {
 
 							throw new RangeError(`unknown taxonomy <${taxonomy}>`);
 
 						} else {
 
-							const matches = (await getConceptMatches(searched, query)).slice(0, Limit);
+							const matches = (await getConceptMatches(taxonomy, query)).slice(0, Limit);
 
 							const closest = matches[0];
 
@@ -219,5 +218,14 @@ export function searchConcepts(...taxonomies: readonly Taxonomy[]): CallableTool
 		}
 
 	};
+
+
+	async function vocabularies(): Promise<string> {
+
+		const lines = await Promise.all(roots.map(async root => `- ${root} — ${await getVocabularyLabel(root)}`));
+
+		return lines.join("\n");
+
+	}
 
 }

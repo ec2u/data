@@ -34,15 +34,17 @@ import { execute } from "../index.core.js";
 
 const logger = log(import.meta.url);
 
-const concepts = memo(async (id: Reference) => {
+const vocabularies = memo(async (id: Reference) => {
 
-	const stored = await pipe(
+	const [vocabulary] = await pipe(
 		(lookup({
 
 			entry: id,
 			shape: Taxonomy,
 
 			model: {
+
+				label: {},
 
 				resources: {
 					id: {},
@@ -61,31 +63,45 @@ const concepts = memo(async (id: Reference) => {
 		(toArray())
 	);
 
+	if ( vocabulary === undefined ) {
+		throw new RangeError(`unknown taxonomy <${id}>`);
+	}
+
+	const { label, resources: stored = [] } = vocabulary;
+
 	// linked concepts are named alongside their labels, so that a consumer weighs a concept against the neighbourhood
-	// it stands in without looking every reference up
+	// it stands in, without having to look up any of the concepts it is linked to one by one
 
 	const labels = new Map(stored.map(({ id, prefLabel }) => [id, prefLabel.en]));
 
-	return stored.map(({ prefLabel, altLabel, definition, broader, narrower, related, embedding, ...concept }) => ({
+	return {
 
-		...concept,
+		label,
 
-		// concepts are weighed in English, the pivot language every event is translated into for classification
+		concepts: stored.map(({
+			prefLabel, altLabel, definition, broader, narrower, related, embedding, ...concept
+		}) => ({
 
-		prefLabel: prefLabel.en,
+			...concept,
 
-		// a property the concept states nothing for is left out of the model, rather than stated as an empty array
+			// concepts are weighed in English, the pivot language every item is translated into for classification
 
-		altLabel: altLabel?.en ?? [],
-		definition: definition?.en,
+			prefLabel: prefLabel.en,
 
-		broader: refs(broader),
-		narrower: refs(narrower),
-		related: refs(related),
+			// a property the concept states nothing for is left out of the model, rather than stated as an empty array
 
-		embedding: decompress(embedding)
+			altLabel: altLabel?.en ?? [],
+			definition: definition?.en,
 
-	}));
+			broader: refs(broader),
+			narrower: refs(narrower),
+			related: refs(related),
+
+			embedding: decompress(embedding)
+
+		}))
+
+	};
 
 
 	function refs(ids: undefined | readonly Reference[]): readonly TopicReference[] {
@@ -172,16 +188,64 @@ export async function getConceptEmbedding(text: Text): Promise<Vector> {
 
 }
 
-export async function getConceptMatches(taxonomy: Taxonomy, query: Text): Promise<readonly ConceptMatch[]> {
 
-	const [vector, entries] = await Promise.all([
+/**
+ * Retrieves the label of a vocabulary.
+ *
+ * A vocabulary rooted at a taxonomy is labelled as the taxonomy; one rooted at a concept is labelled with the taxonomy
+ * followed by the concept, so that a generation reads which part of the taxonomy it is offered.
+ *
+ * @param root The identifier of the taxonomy or concept the vocabulary is rooted at
+ *
+ * @returns A promise resolving to the English label of the vocabulary rooted at `root`
+ *
+ * @throws {@link !RangeError RangeError} If `root` names neither a taxonomy nor one of its concepts
+ */
+export async function getVocabularyLabel(root: Reference): Promise<Text> {
+
+	const taxonomy = getTaxonomyId(root);
+	const { label, concepts } = await vocabularies(taxonomy);
+
+	const concept = concepts.find(({ id }) => id === root);
+
+	if ( root === taxonomy ) {
+
+		return label;
+
+	} else if ( concept !== undefined ) {
+
+		return `${label} › ${concept.prefLabel}`;
+
+	} else {
+
+		throw new RangeError(`unknown concept <${root}>`);
+
+	}
+
+}
+
+/**
+ * Retrieves the concepts of a vocabulary closest in meaning to a query.
+ *
+ * @param root The identifier of the taxonomy or concept the vocabulary is rooted at
+ * @param query The text to match concepts against
+ *
+ * @returns A promise resolving to the concepts in the vocabulary rooted at `root`, closest to `query` first
+ *
+ * @throws {@link !RangeError RangeError} If `root` belongs to no known taxonomy
+ */
+export async function getConceptMatches(root: Reference, query: Text): Promise<readonly ConceptMatch[]> {
+
+	const [vector, { concepts }] = await Promise.all([
 
 		getConceptEmbedding(query),
-		concepts(taxonomy.id)
+		vocabularies(getTaxonomyId(root))
 
 	]);
 
-	return entries
+	return concepts
+
+		.filter(({ id }) => isInBranch(root, id))
 
 		.map(({ embedding, ...concept }) => ({
 
@@ -195,21 +259,107 @@ export async function getConceptMatches(taxonomy: Taxonomy, query: Text): Promis
 
 }
 
+/**
+ * Retrieves the concepts a browse of a vocabulary returns, as defined by {@link isBrowsed}.
+ *
+ * @param root The identifier of the taxonomy or concept the vocabulary is rooted at
+ * @param selection The identifiers of the concepts to retrieve; empty or `undefined` for the top of the vocabulary
+ *
+ * @returns A promise resolving to the concepts browsed in the vocabulary rooted at `root`, sorted by identifier
+ *
+ * @throws {@link !RangeError RangeError} If `root` belongs to no known taxonomy
+ */
 export async function getConceptEntries(
-	taxonomy: Taxonomy,
+	root: Reference,
 	selection?: readonly Reference[]
 ): Promise<readonly ConceptEntry[]> {
 
-	return (await concepts(taxonomy.id))
+	const { concepts } = await vocabularies(getTaxonomyId(root));
 
-		.filter(({ id, broader }) =>
-			selection === undefined || selection.length === 0
-				? broader.length === 0
-				: selection.includes(id)
-		)
+	return concepts
+
+		.filter(concept => isBrowsed(concept, root, selection))
 
 		.sort(by(({ id }) => id))
 
 		.map(({ embedding, ...record }) => record);
+
+}
+
+
+/**
+ * Identifies the taxonomy a vocabulary belongs to.
+ *
+ * Taxonomy identifiers stand one path segment under the taxonomy catalogue, and concept identifiers extend the one of
+ * their taxonomy by further path segments, so the taxonomy is read off the identifier without consulting the store.
+ *
+ * @param root The identifier of a taxonomy or concept
+ *
+ * @returns The identifier of `root` if it names a taxonomy; the identifier of its taxonomy if it names a concept
+ *
+ * @throws {@link !RangeError RangeError} If `root` doesn't stand under the taxonomy catalogue
+ */
+export function getTaxonomyId(root: Reference): Reference {
+
+	const name = root.startsWith(taxonomies.id) ? root.slice(taxonomies.id.length).split("/")[0] ?? "" : "";
+
+	if ( name === "" ) {
+		throw new RangeError(`expected taxonomy or concept identifier <${root}>`);
+	}
+
+	return `${taxonomies.id}${name}`;
+
+}
+
+/**
+ * Checks whether a concept stands in a vocabulary.
+ *
+ * Concept identifiers are slash-separated paths along the hierarchy of their taxonomy, so a vocabulary holds its root
+ * and every concept whose identifier extends it by further path segments: every concept of the taxonomy for a
+ * vocabulary rooted at a taxonomy, and the branch under it for a vocabulary rooted at a concept.
+ *
+ * @param root The identifier of the taxonomy or concept the vocabulary is rooted at
+ * @param id The identifier of the concept to check
+ *
+ * @returns `true` if `id` is `root` or stands under it; `false` otherwise
+ */
+export function isInBranch(root: Reference, id: Reference): boolean {
+	return id === root || id.startsWith(`${root}/`);
+}
+
+/**
+ * Checks whether a concept is among those a browse returns.
+ *
+ * With no concept named, a browse returns the concepts standing at the top of the vocabulary: the top concepts of a
+ * taxonomy, or those standing directly under the concept a vocabulary is rooted at; with concepts named, it returns
+ * those of them that stand in the vocabulary, leaving out any named concept from elsewhere.
+ *
+ * @param concept The concept to check
+ * @param root The identifier of the taxonomy or concept the vocabulary is rooted at
+ * @param selection The identifiers of the concepts named; empty or `undefined` for the top of the vocabulary
+ *
+ * @returns `true` if `concept` is returned by the browse; `false` otherwise
+ */
+export function isBrowsed(
+	concept: Pick<ConceptEntry, "id" | "broader">,
+	root: Reference,
+	selection?: readonly Reference[]
+): boolean {
+
+	const { id, broader } = concept;
+
+	if ( selection !== undefined && selection.length > 0 ) {
+
+		return selection.includes(id) && isInBranch(root, id);
+
+	} else if ( root === getTaxonomyId(root) ) {
+
+		return broader.length === 0;
+
+	} else {
+
+		return broader.some(parent => parent.id === root);
+
+	}
 
 }

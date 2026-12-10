@@ -23,10 +23,11 @@ code replaces it with a new one. Names and descriptions are read from the `(Engl
 name or description stated only locally is translated to English. Web addresses are read from the `Factsheet` and
 `Homepage` columns, the head from `Head` only when written as `Family, Given (Title)`. `Parent` names other rows by
 code, acronym or name, a unit with no matching parent standing under the university, and `VI` names the EC2U virtual
-institutes by acronym. The `Type` and `Topics` columns guide the classification against the EC2U organisation taxonomy
+institutes by acronym. The `Type` and `Topics` columns guide the classification against the EC2U university unit types
 and EuroSciVoc. For this sheet, units carry no code or head, parents name faculties the sheet does not list, and the two
 rows named `Smart Systems` share a key, so they are stated as a single unit, the later row taking precedence.
 
+- **2026-12-10** – types classified against the university unit types alone, never against organisation types
 - **2026-10-28** – ported to the TypeScript loader: local-only names and descriptions translated to English, types and
 	subjects classified against the taxonomies with the sheet columns as cues, unchanged rows skipped
 - **2022-12-13** – initial integration

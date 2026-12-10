@@ -37,6 +37,7 @@ the group, with the `VI` acronym. The sheet once named groups by their legacy ec
 the current units no longer carry; the `Code` column was filled from those IRIs on 2026-10-28, matching all 99 rows, and
 the `Unit` column is kept for reference only, as the pipe reads the `Code` column alone to join memberships.
 
+- **2026-12-10** – types classified against the university unit types alone, never against organisation types
 - **2026-10-28** – ported to the TypeScript loader: virtual institute sheet re-keyed by API id, inactive memberships
 	left out, names translated to English, types and subjects classified with the API cues, unchanged units skipped
 - **2022-10-20** – automated ingestion of research unit ‹› virtual institute associations

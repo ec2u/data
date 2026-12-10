@@ -32,8 +32,9 @@ centres keep their own sites. Each linked page is a unit, keyed by its address a
 content is handed to the model, which states the official name, the acronym where the page defines one and the
 description in the language of the page, translated to English where it isn't English. A page that fails to be read
 stays in the crawl, so its unit is not retracted, and is left as it was until the page can be read again. Every unit
-stands directly under the university and is classified against the EC2U organisation taxonomy and EuroSciVoc.
+stands directly under the university and is classified against the EC2U university unit types and EuroSciVoc.
 
+- **2026-12-10** – types classified against the university unit types alone, never against organisation types
 - **2026-12-03** – pages under `www.umu.se` are read without the news their department lists or teases on them
   (blocks `generelltlistblock` and `standardsidapuff` linking `/nyheter/` or `/en/news/`), and with news items and the
   departments of a group (`programmeOverview`) linked under their Swedish addresses, as the site serves either

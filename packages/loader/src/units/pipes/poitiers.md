@@ -30,8 +30,9 @@ stated in French, as the register writes it in capitals, and translated to Engli
 carried over. Missing facts come as `null` rather than being left out. People in charge (`prenom_du_responsable` and
 `nom_du_responsable`, paired by position) are stated as heads, deputies included, while a parent structure is linked
 only when the export lists it, as some parents belong to other institutions. The structure type and the scientific
-domains guide the classification against the EC2U organisation taxonomy and EuroSciVoc.
+domains guide the classification against the EC2U university unit types and EuroSciVoc.
 
+- **2026-12-10** – types classified against the university unit types alone, never against organisation types
 - **2026-10-28** – ported to the TypeScript loader: names translated to English, types and subjects classified against
 	the taxonomies with the register type and domains as cues, parents linked within the export, all heads stated, and
 	unchanged structures skipped on later runs, so an interrupted run carries on where it stopped

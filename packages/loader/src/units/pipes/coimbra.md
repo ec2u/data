@@ -26,9 +26,10 @@ over, identically, so each unit is stated once. Names, acronyms and descriptions
 `_pt` pairs, and a name or description stated only in Portuguese is translated to English. The API swaps `forename`
 and `surname`, as the full `head` name shows, so they are read the other way round; the legacy loader did not, and
 stored heads with their names reversed. Every unit stands directly under the university. The type, the knowledge branch
-and the topics guide the classification against the EC2U organisation taxonomy and EuroSciVoc, while the embedded
+and the topics guide the classification against the EC2U university unit types and EuroSciVoc, while the embedded
 `logo_Base64` image, which makes up most of the payload but no unit fact the dataset holds, is ignored.
 
+- **2026-12-10** – types classified against the university unit types alone, never against organisation types
 - **2026-10-28** – ported to the TypeScript loader: duplicated listing entries collapsed, head names read in the right
 	order, types and subjects classified against the taxonomies with the API cues, unchanged units skipped
 - **2022-05-03** – ingest description and head name
