@@ -33,6 +33,7 @@ only when the export lists it, as some parents belong to other institutions. The
 stated in French, apart from the EC2U unit type the classification assigns. The structure type and the scientific
 domains guide the classification against the EC2U university unit types and EuroSciVoc.
 
+- **2026-12-10** – federative structures classified as federations, with members only where the register names a parent
 - **2026-12-10** – structure type stated in French with each unit
 - **2026-12-10** – types classified against the university unit types alone, never against organisation types
 - **2026-10-28** – ported to the TypeScript loader: names translated to English, types and subjects classified against

@@ -32,6 +32,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   read as the English one
 - Units include the faculties of Iași, Turku and Umeå, typed with a new Faculty unit type kept apart from School, which
   now covers divisions devoted to one professional field; the units of Iași and Turku stand under their faculty
+- Federative research bodies are typed with a new Federation unit type, kept apart from research networks and areas:
+  the federative structures of Poitiers and the Institute of Interdisciplinary Research of Iași, with its member units
 
 ### Changed
 

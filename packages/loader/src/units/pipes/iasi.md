@@ -31,6 +31,7 @@ The faculties have rows of their own, so the units naming them as parents stand 
 sheet does not list, the botanical garden and a communication department: the units naming either stand directly under
 the university, and the run log reports both names as parents with no matching row.
 
+- **2026-12-10** – Institute of Interdisciplinary Research typed `Federation`, over the units naming it as parent
 - **2026-12-10** – faculties listed as rows of their own, so the units naming them as parents stand under them
 - **2026-12-10** – unit type stated from the `Type (English)` and `Type (Local)` columns, replacing the `Type` cue
 - **2026-12-10** – types classified against the university unit types alone, never against organisation types
