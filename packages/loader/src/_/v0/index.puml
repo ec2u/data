@@ -1,0 +1,168 @@
+@startuml
+
+title Event pipe run
+
+skinparam shadowing false
+skinparam defaultFontSize 14
+skinparam wrapWidth 300
+skinparam ArrowFontSize 12
+skinparam ArrowColor #555555
+skinparam ActivityBorderColor #555555
+skinparam ActivityBackgroundColor #F2F2F2
+skinparam ActivityBarColor #555555
+skinparam PartitionBorderColor #AAAAAA
+skinparam PartitionFontSize 13
+skinparam LegendBackgroundColor #FFFFFF
+skinparam LegendBorderColor #AAAAAA
+
+start
+
+:**scan**
+Every page address the source lists, each naming the event its page describes.
+<color:#00796B>**pipe** crawls the index pages of the source and lists the addresses of the event pages</color>;
+-> **URLLike**;
+
+fork
+
+    :**distinct**
+    Drops an address the scan yields a second time, so a page is neither fetched nor judged twice.;
+    -> **string**;
+
+    :**read**
+    Fetches each page, 10 at a time, and reads it into a document. A page the source fails to serve yields the failure of its request. A page the cleaner reads nothing from is dropped and left to the next run.
+    <color:#6A1B9A>**sink** reads a page into its main content or, failing that, into the schema.org event it embeds as JSON-LD, cleared of the noise that changes on every request</color>;
+    -> **Read | Failed**;
+
+    :**lookup**
+    Pairs each page with the record kept of it, from the records of the source loaded once as the run starts, and shows every page read to the witness of the run, for probes.
+    <color:#1F6FB5>**reads** the records of the source, once</color>;
+    -> **Read | Failed**;
+
+    partition "decided without the model" {
+
+        :**fail**
+        Skips pages the source failed to serve: records the day and outcome of the failed request, leaving the stored digest and the kept page as they were.
+        <color:#C00000>**writes** the failed request on the record of the page</color>; <<#DDEBF7>>
+        -> **Judged**;
+
+        :**retry**
+        Postpones a page whose last extraction yielded nothing until 1, 2, 4 … up to 30 days after that attempt, doubling with each failure in a row. Past the pause, the page goes on, whether its content changed or not.; <<#DDEBF7>>
+        -> **Judged**;
+
+        :**match**
+        Skips pages read under the digest they are recorded with, if their last extraction succeeded. Writes the record only where the reading disproves it: a count of changes in a row to start again, a failed request to clear, a record kept before pages were.
+        <color:#C00000>**writes** the record of the page, where stale</color>; <<#DDEBF7>>
+        -> **Judged**;
+
+        :**pace**
+        Lets a changed page through at once the first two times in a row. From the third, it is unstable: let through only 1, 2, 4 … up to 30 days after it was last tried, doubling with each further change, and postponed until then. Runs before rekey, so a page only the cleaner changed may wait as well.; <<#DDEBF7>>
+        -> **Judged**;
+
+        :**rekey**
+        For a changed page, reads the kept page again with the current cleaner. If that gives the new digest, only the cleaner changed: records the new digest and the page as received now, starts the count of changes again and skips the page.
+        <color:#1F6FB5>**reads** the kept page</color>
+        <color:#C00000>**writes** the record of the page</color>
+        <color:#B26A00>**warns** of a page changed twice in a row, with what differs from the kept page</color>; <<#DDEBF7>>
+        -> **Read**;
+
+        :**admit**
+        Caps how many pages of a source go to the model in a day: the larger of 10 and 10% of the records stored for it, over all the runs of that day. Lets pages through while the count of the day is under the cap and refuses the rest, which wait for a later day. A source with no records yet, or a run called with ""allowance=lifted"", has no cap and keeps no count.
+        <color:#1F6FB5>**reads** how many pages of the source went to the model today, anew for each page</color>
+        <color:#C00000>**writes** that count, one more for each page let through</color>; <<#DDEBF7>>
+        -> **Read**;
+
+    }
+
+    partition "decided by the model" {
+
+        :**extract**
+        Hands each page left, 10 at a time, to the model, which states the event it describes, if any. A cut-off answer is tried again with a fallback model, and an incomplete one yields nothing. The event is publishable if the page describes one and it is not over.
+        <color:#6A1B9A>**sink** prompts the model and checks its answer against the shape of an extracted event</color>
+        <color:#B26A00>**warns** of an incomplete answer</color>;
+        -> **Extracted**;
+
+        :**classify**
+        Tags each publishable event with concepts of the events taxonomy, keeping the most specific of each chain. An event the model fails on is dropped rather than published untagged; one not publishable passes through untagged.
+        <color:#6A1B9A>**sink** prompts the model, which may browse the taxonomy</color>
+        <color:#1F6FB5>**reads** the concepts of the taxonomy</color>
+        <color:#B26A00>**warns** of a concept the taxonomy does not hold</color>;
+        -> **Classified**;
+
+        fork
+
+            :**record**
+            Records the attempt on each page: its new digest, the day, the page as received and the changes or failures in a row. A page counts as successful if it yielded any event, publishable or not, and one more failure otherwise.
+            <color:#C00000>**writes** the record of the page</color>
+            <color:#B26A00>**warns** of a page that yielded no event</color>; <<#DDEBF7>>
+            -> **Delta**;
+
+        fork again
+
+            :**state**
+            States each publishable event, converted to the published shape, under the identifier named after its page address. An event no longer publishable retracts the one its page stated before.
+            <color:#6A1B9A>**sink** converts an extracted event into a published one, placing it in the city of the university where the page names none</color>
+            <color:#1F6FB5>**reads** the city of the university, once</color>;
+            -> **Delta**;
+
+        end fork
+
+    }
+
+fork again
+
+    :**delist**
+    Waits for the scan to end, then takes the records of the source it never named. Normally their pages are gone: retracts each record along with the event named after its address. If the scan names fewer than half as many pages as there are records, the scan itself looks broken: retracts nothing.
+    <color:#1F6FB5>**reads** the identifiers of the records of the source</color>
+    <color:#B26A00>**warns** when the scan looks broken and nothing is retracted</color>; <<#DDEBF7>>
+    -> **Delta**;
+
+fork again
+
+    :**define**
+    States the publisher the pipe reads events for.;
+    -> **Delta**;
+
+fork again
+
+    :**expire**
+    Retracts the events of the university of the publisher that are over, whether or not their pages are still listed: an event goes stale on its own, while its page never changes again.
+    <color:#1F6FB5>**reads** the dates of the events of the university</color>; <<#DDEBF7>>
+    -> **Delta**;
+
+end fork
+
+:**settle**
+Writes each change to the store on its own, as it comes and in no set order across branches, so a run cut short keeps what it wrote. A failed write is logged and counted as rejected.
+<color:#C00000>**writes** every change</color>;
+-> **Tally**;
+
+:**close**
+Logs how many pages of the source were read, repeated, unchanged, rekeyed, waiting, changed, failed, extracted and dropped.;
+
+if (any page refused?) then (no)
+    stop
+else (yes)
+    :fail the run;
+    end
+endif
+
+legend right
+    One sink shared by every event pipe: each pipe supplies only the crawl
+    of its source and the publisher it reads events for.
+
+    Each flow carries values of the type it names, as the events sink and the
+    v1 crawl and sync modules define them. Branches run side by side and
+    meet only at the commit. A step decides what becomes of the pages it is
+    responsible for. A page once decided skips every later step and never
+    reaches the model.
+
+    |<#DDEBF7>      | step deciding what becomes of some pages or events |
+    |<#F2F2F2>      | step deciding nothing: it only feeds, reads, completes or writes |
+    | <color:#1F6FB5>**reads**</color> | what the step reads from the store |
+    | <color:#C00000>**writes**</color> | what the step writes to the store |
+    | <color:#6A1B9A>**sink**</color> | what the events sink supplies to the step: cleaner, prompts, conversion |
+    | <color:#00796B>**pipe**</color> | what the pipe supplies to the step |
+    | <color:#B26A00>**warns**</color> | what the step logs a warning about |
+endlegend
+
+@enduml
