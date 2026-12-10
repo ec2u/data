@@ -119,6 +119,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- An event page whose event the published event shape rejects is tried again on a later run, rather than recorded as
+  extracted with no event stored until the page changes; the page record is written after the event it states, so a
+  run cut short never records a page as extracted without its event
 - Coimbra events held more than once are no longer extracted again whenever the site lists their sessions in another
   order: event pages of the Coimbra agenda are read with the sessions of an event in one order
 - The difference stated for a page reading differently, by the alert on unstable pages and by the probe, is no longer
