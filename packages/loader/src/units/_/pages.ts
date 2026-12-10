@@ -17,8 +17,9 @@
 import { base } from "@ec2u/data-shared";
 import { integer } from "@grafctory/blue/number";
 import { id, optional, required, resource } from "@grafctory/blue/resource";
-import { iri, string, text, timestamp } from "@grafctory/blue/string";
+import { iri, markdown, string, text, timestamp } from "@grafctory/blue/string";
 import { createNamespace, resolve } from "@grafctory/core/resource";
+import { content, outcome, timeline } from "./pages.core.js";
 
 
 /**
@@ -31,8 +32,8 @@ export const terms = createNamespace(resolve(base, "terms#"), [
 	"url",
 	"status",
 	"error",
-	"html",
-	"text",
+	"source",
+	"content",
 	"digest",
 	"location",
 	"checked",
@@ -56,7 +57,13 @@ export function Page() {
 		class: terms.Page,
 
 		name: "Page",
-		description: "Web page read while harvesting research units."
+		description: "Web page retrieved from a remote source.",
+
+		validators: [
+			timeline,
+			outcome,
+			content
+		]
 
 	}, {
 
@@ -120,24 +127,24 @@ export function Page() {
 		}),
 
 
-		html: optional(string, {
+		source: optional(string, {
 
-			name: "Source HTML",
+			name: "Source",
 			description: "Compressed HTML source of the page, as last served."
 
 		}),
 
-		text: optional(string, {
+		content: optional(markdown, {
 
-			name: "Cleaned Text",
-			description: "Page content, cleaned of markup and of whatever varies between requests."
+			name: "Content",
+			description: "Main content of the page, with request noise removed."
 
 		}),
 
 		digest: optional(string, {
 
-			name: "Content Digest",
-			description: "Digest of the cleaned page content."
+			name: "Digest",
+			description: "Digest of the page content."
 
 		})
 

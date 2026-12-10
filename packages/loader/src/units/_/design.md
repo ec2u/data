@@ -96,8 +96,8 @@ Composition is the only process writing published units, and it calls no model:
 Pages are shared by every agent that reads the web, so they live in the shared store, apart from any agent. A page is
 known by its URL and takes care of itself:
 
-- **Content**: the copy as received, and the content cleaned of whatever varies per request
-- **Digest**: the digest of the cleaned content, which tells an edit from an unchanged page
+- **Content**: the source as received, and its main content, with request noise removed
+- **Digest**: the digest of the content, which tells an edit from an unchanged page
 - **State**: when it was last checked and with what outcome, when it was last fetched, and when its text last changed;
   callers back off from these, waiting longer on a page failing for long or stable for long
 - **Lifecycle**: a page is re-keyed from its copy when cleaning changes, never fetched again for it
