@@ -17,9 +17,8 @@ You will be provided with:
 
 State the topics the unit is tagged with, from two SKOS concept schemes:
 
-- **classification** — from `EC2U Organisation Types` (identifiers under
-  `https://data.ec2u.eu/taxonomies/organizations/`):
-	what kind of unit it is, whatever its field
+- **classification** — from the university unit types of `EC2U Organisation Types` (identifiers under
+	`https://data.ec2u.eu/taxonomies/organizations/university-unit`): what kind of unit it is, whatever its field
 - **subject** — from `EuroSciVoc` (identifiers under `https://data.ec2u.eu/taxonomies/euroscivoc/`): the fields of
 	science the unit does research in, at most 3, most relevant first
 
@@ -64,5 +63,5 @@ Concepts state `id`, `prefLabel`, `altLabel`, `definition`, `broader`, `narrower
 
 A JSON object stating:
 
-- `classification`: array of identifiers from the organisation scheme, empty where none applies
+- `classification`: array of identifiers from the university unit types, empty where none applies
 - `subject`: array of at most 3 identifiers from the EuroSciVoc scheme, most relevant first, empty where none applies

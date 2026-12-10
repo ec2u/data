@@ -38,8 +38,8 @@ import { Extracted } from "./extract.js";
 const logger = log(import.meta.url);
 
 const tools = [
-	searchConcepts(events),
-	browseConcepts(events)
+	searchConcepts(events.id),
+	browseConcepts(events.id)
 ];
 
 
@@ -176,8 +176,8 @@ export function classify(pipeline: string): Task<State<typeof Extracted>, State<
 
 	async function known(ids: readonly Reference[] = []): Promise<readonly Reference[]> {
 
-		const concepts = new Set((await getConceptEntries(events, ids)).map(({ id }) => id));
-		const tops = new Set((await getConceptEntries(events)).map(({ id }) => id));
+		const concepts = new Set((await getConceptEntries(events.id, ids)).map(({ id }) => id));
+		const tops = new Set((await getConceptEntries(events.id)).map(({ id }) => id));
 
 		const stated = ids.filter(id => {
 

@@ -17,8 +17,8 @@
 /**
  * Concept navigation tool for the Gemini API.
  *
- * Provides {@link browseConcepts} for opening a set of taxonomies to a generation as a `browseConcepts` function, so
- * that a classification reads a vocabulary as it is organised rather than only as it is worded.
+ * Provides {@link browseConcepts} for opening vocabularies to a generation as a `browseConcepts` function, so that a
+ * classification reads a vocabulary as it is organised rather than only as it is worded.
  *
  * Navigation is the companion of {@link searchConcepts search}: a search states which concepts read like the item at
  * hand, while browsing states what else stands beside them and what they fall under, so that a generation confirms it
@@ -41,11 +41,11 @@
  * @module
  */
 
-import type { Taxonomy } from "@ec2u/data-shared/taxonomies/index.js";
 import { dedent } from "@grafctory/core/strings";
 import { CallableTool, FunctionCall, Part, Tool, Type } from "@grafctory/llms-google";
 import { log, report } from "@grafctory/tape";
-import { getConceptEntries } from "../index.core.js";
+import type { Reference } from "@grafctory/qest/state";
+import { getConceptEntries, getVocabularyLabel } from "../index.core.js";
 
 
 const logger = log(import.meta.url);
@@ -56,32 +56,33 @@ const logger = log(import.meta.url);
 /**
  * Creates a concept navigation tool.
  *
- * Opens the given taxonomies to a generation as a `browseConcepts` function answering with the concepts of a vocabulary
- * as it is organised: the ones standing at its top, or the ones it names, each stated with its labels, its definition
- * and the concepts it stands under, over and beside. Naming the concepts a previous answer stated as narrower descends
- * one level, so that a generation reaches what it needs without the vocabulary ever being handed over whole. Calls that
- * can't be served are handed back as an error response rather than raised, so that a failed call doesn't interrupt the
- * generation loop.
+ * Opens the given vocabularies to a generation as a `browseConcepts` function answering with the concepts of a
+ * vocabulary as it is organised: the ones standing at its top, or the ones it names, each stated with its labels, its
+ * definition and the concepts it stands under, over and beside. Naming the narrower concepts a previous answer stated
+ * descends one level, so that the vocabulary is never handed over whole. A call that can't be served is answered with
+ * an error rather than raised, so that it doesn't interrupt the generation loop.
  *
- * A call names the taxonomy it walks, and only the ones stated here can be named, so that a generation ranges over the
- * vocabularies it is entitled to and no further.
+ * A call names the vocabulary it walks, and only the ones stated here can be named, so that a generation ranges over
+ * the vocabularies it is entitled to and no further. A vocabulary rooted at a concept holds only the branch under it,
+ * so that a generation can't reach any concept from elsewhere in the same taxonomy.
  *
- * Each taxonomy is read from the store on the first call naming it and retained for the lifetime of the process, so
- * one edited afterwards is taken up by a later run.
+ * Each taxonomy is read from the store the first time one of its vocabularies is needed and retained for the lifetime
+ * of the process, so that a taxonomy edited afterwards is taken up by the next run.
  *
- * @param taxonomies The taxonomies a call may name; a call naming anything else is answered with an error
+ * @param roots The identifiers of the vocabularies a call may name, each a taxonomy or one of its concepts, opening the
+ * branch standing under it; a call naming anything else is answered with an error
  *
  * @returns A {@link https://googleapis.github.io/js-genai/release_docs/interfaces/types.CallableTool.html
  * CallableTool} declaring the `browseConcepts` function and handling the calls the model makes to it
  *
- * @throws {@link !RangeError RangeError} If no taxonomy is stated, as a generation would have nothing to walk
+ * @throws {@link !RangeError RangeError} If no root is stated, as a generation would have nothing to walk
  *
  * @see {@link https://ai.google.dev/gemini-api/docs/function-calling Function calling with the Gemini API}
  */
-export function browseConcepts(...taxonomies: readonly Taxonomy[]): CallableTool {
+export function browseConcepts(...roots: readonly Reference[]): CallableTool {
 
-	if ( taxonomies.length === 0 ) {
-		throw new RangeError("expected non-empty taxonomies");
+	if ( roots.length === 0 ) {
+		throw new RangeError("expected non-empty roots");
 	}
 
 	const name = "browseConcepts";
@@ -108,7 +109,7 @@ export function browseConcepts(...taxonomies: readonly Taxonomy[]): CallableTool
 
 					Available vocabularies:
 
-					${taxonomies.map(({ id, label }) => `- ${id} — ${label}`).join("\n")}
+					${await vocabularies()}
 				`,
 
 				parameters: {
@@ -117,7 +118,7 @@ export function browseConcepts(...taxonomies: readonly Taxonomy[]): CallableTool
 						taxonomy: {
 							type: Type.STRING,
 							format: "enum",
-							enum: taxonomies.map(({ id }) => id),
+							enum: [...roots],
 							description: "The identifier of the vocabulary to walk"
 						},
 						concepts: {
@@ -148,23 +149,20 @@ export function browseConcepts(...taxonomies: readonly Taxonomy[]): CallableTool
 
 					};
 
-					// the taxonomy is fixed for the tool and the concepts stand under it, so only what sets the call
-					// apart from the others is stated
+					// requested concepts stand under the named vocabulary, so only what sets them apart is logged
 
 					logger.info`browsing ${requested?.map(id => id.replace(`${taxonomy}/`, "")).join(", ")
 					?? "top concepts"}`;
 
 					try {
 
-						const browsed = taxonomies.find(({ id }) => id === taxonomy);
-
-						if ( browsed === undefined ) {
+						if ( !roots.includes(taxonomy) ) {
 
 							throw new RangeError(`unknown taxonomy <${taxonomy}>`);
 
 						} else {
 
-							const concepts = await getConceptEntries(browsed, requested);
+							const concepts = await getConceptEntries(taxonomy, requested);
 
 							const unknown = (requested ?? []).filter(id => !concepts.some(concept => concept.id === id));
 
@@ -206,5 +204,14 @@ export function browseConcepts(...taxonomies: readonly Taxonomy[]): CallableTool
 		}
 
 	};
+
+
+	async function vocabularies(): Promise<string> {
+
+		const lines = await Promise.all(roots.map(async root => `- ${root} — ${await getVocabularyLabel(root)}`));
+
+		return lines.join("\n");
+
+	}
 
 }

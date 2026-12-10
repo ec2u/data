@@ -27,6 +27,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A probe command reads a pipe twice from a workstation, minutes apart, calling no model and writing nothing, and lists
   the pages and entries reading differently between the two reads, from the copy the deployed loader kept and from the
   last probe, each page with the lines that differ, so the cleaning of a source is settled before it is deployed
+- Unit pages show the unit type in the terms of its own university, beside the EC2U type, as the source states it in
+  each language; partner sheets state it in the `Type (English)` and `Type (Local)` columns, a bare `Type` column still
+  read as the English one
+- Units include the faculties of Iași, Turku and Umeå, typed with a new Faculty unit type kept apart from School, which
+  now covers divisions devoted to one professional field; the units of Iași and Turku stand under their faculty
+- Federative research bodies are typed with a new Federation unit type, kept apart from research networks and areas:
+  the federative structures of Poitiers and the Institute of Interdisciplinary Research of Iași, with its member units
 
 ### Changed
 
@@ -119,6 +126,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Units are typed only with the university unit types of the organisation taxonomy, never as an organisation such as
+  an association or a university: the unit classifier is offered the unit type branch alone
 - An event page whose event the published event shape rejects is tried again on a later run, rather than recorded as
   extracted with no event stored until the page changes; the page record is written after the event it states, so a
   run cut short never records a page as extracted without its event

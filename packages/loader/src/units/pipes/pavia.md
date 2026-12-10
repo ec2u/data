@@ -27,9 +27,10 @@ listed among the service centres. Each linked homepage, mostly a department or c
 by its address and linked as its homepage; its main content is handed to the model, which states the official name, the
 acronym where the page defines one and the description in the language of the page, translated to English where it isn't
 English. A page that fails to be read stays in the crawl, so its unit is not retracted. Every unit stands directly under
-the university and is classified against the EC2U organisation taxonomy and EuroSciVoc from its page, where the legacy
+the university and is classified against the EC2U university unit types and EuroSciVoc from its page, where the legacy
 loader assigned every unit of a catalogue the fixed type of that catalogue.
 
+- **2026-12-10** – types classified against the university unit types alone, never against organisation types
 - **2026-10-28** – ported to the TypeScript loader: catalogue links read through a fixed selector instead of listed by
 	AI, unchanged homepages skipped before extraction, names and descriptions translated to English, types classified
 - **2024-11-11** – initial integration

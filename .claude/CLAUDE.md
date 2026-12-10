@@ -316,12 +316,13 @@ Issues live in `ec2u/data` and belong to the Knowledge Hub project (`github.com/
 
 ## Branching
 
-Branch issue work off `edge` (the development branch), not `next` or `main`. Issue branches follow the
-`{type}/gh-{number}-{slug}` convention and merge back into `edge`.
+`work` is the collector every change lands on before deployment. Branch issue work off `work`, never off `edge`,
+`next` or `main`: issue branches follow the `{type}/gh-{number}-{slug}` convention and squash-merge back into `work`,
+which is their merge target whatever the branch they were cut from. `work` reaches `edge` as one regular merge only
+when the user decides to deploy, so an issue merge never touches `edge`.
 
-`work` accrues the changes that belong to no issue, such as edits to the skills, the conventions and the tooling, and
-reaches `edge` as one push once they are worth deploying. Commit such a change there rather than carrying it on an
-issue branch, where the squash merge would fold it into unrelated work.
+Changes that belong to no issue, such as edits to the skills, the conventions and the tooling, are committed on `work`
+directly rather than carried on an issue branch, where the squash merge would fold them into unrelated work.
 
 ## Markdown
 
@@ -414,7 +415,7 @@ Datasets        <counts>
 	`Copyright` (not `Rights`), matching the dataset and taxonomy pages.
 - Only the body infobox wraps; tray infoboxes clip each value to one line, so long addresses never break mid-word.
 - The body infobox keeps what reads poorly in the tray or belongs with the description: properties with long labels or
-  many values (unit `Topics`, program and course `Subjects`, levels, audiences, keywords) and links to related resources
-  (courses, programs, organisational units). Do not move them into the tray.
+  many values (unit `Kind` and `Topics`, program and course `Subjects`, levels, audiences, keywords) and links to
+  related resources (courses, programs, organisational units). Do not move them into the tray.
 
 Update the table in the same change whenever a page adds, moves or renames a tray entry.

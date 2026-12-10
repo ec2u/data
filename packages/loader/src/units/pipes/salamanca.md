@@ -28,15 +28,18 @@ identifier; the listing repeats some groups, so each is stated once. The name is
 English, and the `topics` bullet list stands as the description. The scientific portal page and the head, written as
 `Family, Given`, are carried over. The `institute` field lists the institutes a group belongs to, comma-separated, each
 opening with `Instituto`; every institute is stated as a unit of its own, keyed by its name, under the university, with
-the groups under it, while a group belonging to no institute stands directly under the university. The knowledge branch
-and the RIS3 priority area guide the classification against EuroSciVoc, while the `department` fields, which the legacy
-loader turned into units of their own, are now always empty and are ignored.
+the groups under it, while a group belonging to no institute stands directly under the university. Groups and institutes
+state their type in Spanish, `Grupo de Investigación Reconocido` and `Instituto Universitario de Investigación`. The
+knowledge branch and the RIS3 priority area guide the classification against EuroSciVoc, while the `department` fields,
+which the legacy loader turned into units of their own, are now always empty and are ignored.
 
 Virtual institute memberships are read from the sheet rows marked `Active`, joining the `Code` column, the API `id` of
 the group, with the `VI` acronym. The sheet once named groups by their legacy ec2u/data IRIs in the `Unit` column, which
 the current units no longer carry; the `Code` column was filled from those IRIs on 2026-10-28, matching all 99 rows, and
 the `Unit` column is kept for reference only, as the pipe reads the `Code` column alone to join memberships.
 
+- **2026-12-10** – group and institute types stated in Spanish
+- **2026-12-10** – types classified against the university unit types alone, never against organisation types
 - **2026-10-28** – ported to the TypeScript loader: virtual institute sheet re-keyed by API id, inactive memberships
 	left out, names translated to English, types and subjects classified with the API cues, unchanged units skipped
 - **2022-10-20** – automated ingestion of research unit ‹› virtual institute associations

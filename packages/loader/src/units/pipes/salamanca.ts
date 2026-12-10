@@ -155,8 +155,9 @@ async function memberships(url: string): Promise<ReadonlyMap<string, readonly Re
  * standing as the description, along with the acronym, the scientific portal page and the head, named as
  * `Family, Given`. The institutes a group belongs to are stated as units of their own, keyed by their name, under the
  * university, with the group under them; a group belonging to no institute stands directly under the university. The
- * virtual institutes a group takes part in are taken from `memberships`. The knowledge branch and the RIS3 priority
- * area are handed on as cues guiding the classification against EuroSciVoc, along with the type of recognised group.
+ * virtual institutes a group takes part in are taken from `memberships`. Groups and institutes state their type in
+ * Spanish, and the type guides their classification against the EC2U organisation taxonomy. The knowledge branch and
+ * the RIS3 priority area are handed on as cues guiding the classification against EuroSciVoc.
  *
  * A listing that fails to be retrieved, or that answers with anything other than an array, yields no drafts at all; a
  * group stating no name, or any malformed fact, is logged and dropped, so it costs only itself rather than the listing.
@@ -248,8 +249,9 @@ function groups(memberships: ReadonlyMap<string, readonly Reference[]>): Task<Re
 
 			heads: [opt(text(head), person)].flatMap(multiple),
 
+			type: { [salamanca.locale]: GroupType },
+
 			cues: {
-				type: GroupType,
 				topics: cues.length === 0 ? undefined : cues.join("; ")
 			}
 
@@ -275,9 +277,7 @@ function groups(memberships: ReadonlyMap<string, readonly Reference[]>): Task<Re
 
 			heads: [],
 
-			cues: {
-				type: InstituteType
-			}
+			type: { [salamanca.locale]: InstituteType }
 
 		}));
 

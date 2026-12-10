@@ -15,7 +15,7 @@
  */
 
 import { euroscivoc } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
-import type { Taxonomy } from "@ec2u/data-shared/taxonomies/index.js";
+import { getConceptId } from "@ec2u/data-shared/taxonomies/index.js";
 import { organizations } from "@ec2u/data-shared/taxonomies/organizations.js";
 import { schema } from "@grafctory/blue";
 import { multiple, resource } from "@grafctory/blue/resource";
@@ -31,7 +31,7 @@ import { createGoogleAI, json } from "@grafctory/llms-google";
 import { validate } from "@grafctory/mime-jsonld";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
-import { getConceptEntries } from "../../taxonomies/index.core.js";
+import { getConceptEntries, isInBranch } from "../../taxonomies/index.core.js";
 import { browseConcepts } from "../../taxonomies/tools/browseConcepts.js";
 import { searchConcepts } from "../../taxonomies/tools/searchConcepts.js";
 import type { Entry } from "../sinks/sync.js";
@@ -41,9 +41,11 @@ const logger = log(import.meta.url);
 
 const subjects = 3; // the largest number of research subjects a unit is tagged with
 
+const Types = getConceptId(organizations, "university-unit");
+
 const tools = [
-	searchConcepts(organizations, euroscivoc),
-	browseConcepts(organizations, euroscivoc)
+	searchConcepts(Types, euroscivoc.id),
+	browseConcepts(Types, euroscivoc.id)
 ];
 
 
@@ -62,15 +64,15 @@ function Reported() {
 	return resource({
 
 		name: "Unit Concepts",
-		description: "The concepts of the organisation and EuroSciVoc vocabularies a single unit is tagged with"
+		description: "The university unit types and EuroSciVoc concepts a single unit is tagged with"
 
 	}, {
 
 		classification: multiple(iri, {
 			name: "Types",
 			description: `
-				The identifiers of the concepts from <${organizations.id}> naming the kind of unit, empty where none
-				applies; only identifiers read from a tool response, copied exactly.
+				The identifiers of the concepts from <${Types}> naming the kind of unit, empty where none applies;
+				only identifiers read from a tool response, copied exactly.
 			`
 		}),
 
@@ -92,11 +94,12 @@ function Reported() {
 /**
  * Creates a unit classifier.
  *
- * Tags each draft with the kind of unit it is, from the EC2U organisation taxonomy, and with up to three fields it does
- * research in, from EuroSciVoc, reading its English name and description along with the type and topics the source
- * states in its own words. Only concepts the taxonomies hold are stated, each chain cut to its most specific member. A
- * draft the model fails on is logged and dropped rather than handed on untagged, and records no digest downstream, so
- * that it is classified again on the next run, while the unit the store holds for it stays as it was.
+ * Tags each draft with the kind of unit it is, from the unit types of the EC2U organisation taxonomy, and with up to
+ * three fields it does research in, from EuroSciVoc, reading its English name and description along with the type and
+ * topics the source states in its own words. Only concepts the taxonomies hold are stated, and each chain is cut to its
+ * most specific member. Types come from the unit types alone, so that a unit is never typed as an organisation. A draft
+ * the model fails on is logged and dropped rather than handed on untagged, and records no digest downstream, so that it
+ * is classified again on the next run, while the unit the store holds for it stays as it was.
  *
  * @param pipeline The name of the pipe running the task, labelling its model calls so their cost is charged to it
  * @returns A task tagging a feed of draft entries with their concepts
@@ -114,8 +117,8 @@ export function classify(pipeline: string): Task<Entry, Classified> {
 
 				...entry,
 
-				classification: await known(organizations, classification),
-				subject: (await known(euroscivoc, subject)).slice(0, subjects)
+				classification: await known(Types, classification),
+				subject: (await known(euroscivoc.id, subject)).slice(0, subjects)
 
 			})))
 		))))
@@ -127,6 +130,7 @@ export function classify(pipeline: string): Task<Entry, Classified> {
 			id,
 			prefLabel,
 			definition,
+			type,
 			cues
 		}
 	}: Entry): Promise<readonly State<typeof Reported>[]> {
@@ -139,7 +143,7 @@ export function classify(pipeline: string): Task<Entry, Classified> {
 				contents: markdown`
 					- name: ${prefLabel.en ?? Object.values(prefLabel)[0] ?? ""}
 					- description: ${definition?.en ?? Object.values(definition ?? {})[0] ?? ""}
-					- stated type: ${cues?.type ?? ""}
+					- stated type: ${Object.values(type ?? {}).join(" / ")}
 					- stated topics: ${cues?.topics ?? ""}
 				`,
 
@@ -177,9 +181,9 @@ export function classify(pipeline: string): Task<Entry, Classified> {
 		}
 	}
 
-	async function known(taxonomy: Taxonomy, ids: readonly Reference[] = []): Promise<readonly Reference[]> {
+	async function known(root: Reference, ids: readonly Reference[] = []): Promise<readonly Reference[]> {
 
-		const concepts = new Set((await getConceptEntries(taxonomy, ids)).map(({ id }) => id));
+		const concepts = new Set((await getConceptEntries(root, ids)).map(({ id }) => id));
 
 		const stated = ids.filter(id => {
 
@@ -189,7 +193,7 @@ export function classify(pipeline: string): Task<Entry, Classified> {
 
 			} else {
 
-				logger.warning`unknown concept <${id}> for taxonomy <${taxonomy.id}>`;
+				logger.warning`unknown concept <${id}> for vocabulary <${root}>`;
 
 				return false;
 
@@ -198,11 +202,9 @@ export function classify(pipeline: string): Task<Entry, Classified> {
 		});
 
 		// a concept standing above another stated concept adds nothing a filter on the narrower one wouldn't find, so
-		// each chain is cut to its most specific member; concept identifiers are slash-separated paths along the
-		// hierarchy of their taxonomy, so standing above another concept is no more than a prefix test on the two
-		// identifiers
+		// each chain of broader and narrower stated concepts is cut to its most specific member
 
-		return stated.filter(id => !stated.some(other => other.startsWith(`${id}/`)));
+		return stated.filter(id => !stated.some(other => other !== id && isInBranch(id, other)));
 
 	}
 

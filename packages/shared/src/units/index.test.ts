@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
+import { validate } from "@grafctory/blue";
 import { describe, expect, it } from "vitest";
-import { getUnitId, units } from "./index.js";
+import { getUnitId, Unit, units } from "./index.js";
 
 
 const university = "https://data.ec2u.eu/universities/pavia";
@@ -25,6 +26,36 @@ const key = "DIP-INFO";
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+describe("Unit", () => {
+
+	describe("type", () => {
+
+		/**
+		 * Tells whether a unit stating `type` validates, as retrieved with its type alone.
+		 */
+		function valid(type: unknown): boolean {
+			return validate({ id: getUnitId(university, key), type }, {
+				shape: Unit,
+				model: { id: {}, type: { "*": {} } }
+			})({
+				value: () => true,
+				trace: () => false
+			});
+		}
+
+
+		it("accepts the term stated in several languages", async () => {
+			expect(valid({ en: "Research Centre", de: "Wissenschaftliches Zentrum" })).toBeTruthy();
+		});
+
+		it("rejects a term stated without a language", async () => {
+			expect(valid("Research Centre")).toBeFalsy();
+		});
+
+	});
+
+});
 
 describe("getUnitId", () => {
 

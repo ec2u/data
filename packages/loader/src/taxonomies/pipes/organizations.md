@@ -17,5 +17,7 @@ pruning the sheet below that share requires a forced reload.
 |--------------------------------------|-----------------------------------------|------------------------------------------------------------------------------------------|
 | `base-taxonomies-ec2u-organizations` | EC2U organization type spreadsheet [en] | CSV export URL held in GCP Secret Manager under this key; header row, blank rows skipped |
 
+- **2026-12-10** – Federation unit type added for bodies coordinating member units, apart from Network and Area
+- **2026-12-10** – Faculty unit type added beside School, which now covers divisions devoted to one professional field
 - **2026-10-26** – publisher and licenses stated with their labels alongside the taxonomy
 - **2025-09-26** – initial integration
