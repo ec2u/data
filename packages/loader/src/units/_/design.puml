@@ -1,0 +1,74 @@
+@startuml
+title Research Units
+
+top to bottom direction
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam nodesep 30
+skinparam ranksep 90
+
+rectangle "Discover" as discover {
+	agent "API and catalogue reader" as reader
+	agent "unit sheet reader" as sheet
+	agent "institute sheet reader" as institutes
+	agent "submission intake" as intake
+	agent "…" as more
+	rectangle "web crawler" as crawler {
+		agent "navigate" as navigate
+		agent "judge page role" as role
+	}
+}
+
+agent "reconcile" as reconcile
+agent "retrieve" as retrieve
+
+rectangle "Store" as store {
+	database "pages" as pages
+	database "claims" as claims
+	database "units" as units
+}
+
+rectangle "Curate" as curate {
+	agent "extract\n<size:10>model</size>" as extract
+	agent "enrich\n<size:10>model</size>" as enrich
+	agent "link" as link
+}
+
+rectangle "Compose" as compose {
+	agent "authority" as authority
+	agent "generated flag" as flag
+	agent "validate" as validate
+}
+
+' discovery
+
+more ---> reconcile
+intake ---> reconcile
+institutes ---> reconcile
+sheet ---> reconcile
+reader ---> reconcile
+role ---> reconcile
+navigate -right-> role
+
+reconcile ---> units
+reconcile ---> claims : leads
+navigate ---> retrieve
+retrieve ---> pages : fetch if due
+
+' curation
+
+curate -up---> retrieve
+curate -up---> claims
+
+' composition
+
+claims ----> compose
+compose -up---> units : publish or remove
+
+extract -[hidden]right- enrich
+enrich -[hidden]right- link
+
+authority -right-> flag
+flag -right-> validate
+
+@enduml
