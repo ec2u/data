@@ -16,16 +16,16 @@
 
 import type { Partner } from "@ec2u/data-shared/index.core.js";
 import type { Markdown } from "@grafctory/core/strings";
+import { type Delta, settle, type Tally } from "@grafctory/data-store";
 import { pipe, type Sink } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toArray } from "@grafctory/flow/sinks";
 import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
-import { type Delta, settle, type Tally } from "@grafctory/data-store";
-import { allowance } from "../../_/sync/allowance.js";
-import { delist, filed } from "../../_/sync/records.js";
 import { main } from "../../_/clean.js";
+import { allowance } from "../../_/sync/allowance.js";
 import { type Read, read } from "../../_/sync/read.js";
+import { delist, filed } from "../../_/sync/records.js";
 import { tracker } from "../../_/sync/track.js";
 import { extract } from "../tasks/extract.js";
 import { complete, retract, stated } from "./sync.js";
@@ -81,7 +81,8 @@ export type Page = {
  * @param options.force Whether every page is extracted afresh, ignoring the page records and the extraction allowance
  * of the source, as needed after a change to the extraction prompt that unchanged pages would otherwise never pick
  * up; defaults to `false`
- * @param options.pipeline The name of the pipe running the sink, labelling its model calls so their cost is charged to it
+ * @param options.pipeline The name of the pipe running the sink, labelling its model calls so their cost is charged to
+ * it
  *
  * @returns A sink drawing a feed of unit page addresses and resolving to a tally of what it did
  *
@@ -142,27 +143,27 @@ export function crawl(university: Partner, {
 				urls => pipe(
 					(items(urls))
 					(distinct(String)) // a page the scan lists again is neither fetched nor judged twice
-					(fork(retrieval, urls => pipe(
-						(items(urls))
-						(read(main()))
-						(map(read => pages.judge(read)))
-					)))
-					(tee(
-						judged => pipe( // what a reading settles about the record of its page with no extraction
-							(items(judged))
-							(flat(map(({ deltas }) => items(deltas))))
-						),
-						judged => pipe(
-							(items(judged))
-							(map(({ page }) => page))
-							(trim())
-							(quota.admit(({ url, document }) => ({ entry: url, current: digest(document) })))
-							(fork(analysis, pages => pipe(
-								(items(pages))
-								(flat(map(async page => items(await attempt(page)))))
-							)))
-						)
-					))
+						(fork(retrieval, urls => pipe(
+							(items(urls))
+							(read(main()))
+							(map(read => pages.judge(read)))
+						)))
+						(tee(
+							judged => pipe( // what a reading settles about the record of its page with no extraction
+								(items(judged))
+								(flat(map(({ deltas }) => items(deltas))))
+							),
+							judged => pipe(
+								(items(judged))
+								(map(({ page }) => page))
+								(trim())
+								(quota.admit(({ url, document }) => ({ entry: url, current: digest(document) })))
+								(fork(analysis, pages => pipe(
+									(items(pages))
+									(flat(map(async page => items(await attempt(page)))))
+								)))
+							)
+						))
 				),
 				urls => pipe(
 					(items(urls))

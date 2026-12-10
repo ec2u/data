@@ -20,27 +20,27 @@ import { getPersonId, Person, persons } from "@ec2u/data-shared/persons/index.js
 import { getUnitId, Unit, units, Units } from "@ec2u/data-shared/units/index.js";
 import type { State } from "@grafctory/blue/value";
 import { opt } from "@grafctory/core";
+import { localised } from "@grafctory/core/language";
 import { clip, tidy } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
+import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
 import { type Feed, pipe, type Sink, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toArray, toSet } from "@grafctory/flow/sinks";
 import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
-import { delta, type Delta, lookup, retire, settle, type Tally } from "@grafctory/data-store";
 import type { Reference } from "@grafctory/qest/state";
-import { localised } from "@grafctory/core/language";
-import { allowance } from "../../_/sync/allowance.js";
 import { attend, roster } from "../../_/sync/entries.js";
+import { allowance } from "../../_/sync/index.js";
 import { delist } from "../../_/sync/records.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 
 
-const analysis = 10; // the number of drafts translated and classified at the same time by the model // !!! as option
+const Analysis = 10; // the number of drafts translated and classified at the same time by the model // !!! as option
 
-const survival = 0.75; // the smallest fraction of the stored units a sheet must account for // !!! as option
+const Survival = 0.75; // the smallest fraction of the stored units a sheet must account for // !!! as option
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -198,7 +198,7 @@ export function sync(university: Partner, {
 					(items(drafts))
 					(map((draft): Entry => ({ hash: digest(draft), draft })))
 					(attend(entries, quota, {
-						concurrency: analysis,
+						concurrency: Analysis,
 						name: ({ id }) => id,
 						id: ({ id }) => getUnitId(university.id, id),
 						complete: complete(university, pipeline)
@@ -274,7 +274,7 @@ export function complete(university: Partner, pipeline: string): Task<Entry, Del
 
 	return entries => pipe(
 		(items(entries))
-		(fork(analysis, entries => pipe(
+		(fork(Analysis, entries => pipe(
 			(items(entries))
 			(translate(university, pipeline))
 			(classify(pipeline))
@@ -438,7 +438,7 @@ export function retract(university: Partner): Task<string, Delta> {
 		return pipe(
 			(items(keys))
 			(map(key => getUnitId(university.id, key)))
-			(retire({ survival, existing }))
+			(retire({ survival: Survival, existing }))
 			(map(id => delta(id, Unit, null)))
 		);
 
