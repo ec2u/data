@@ -48,9 +48,10 @@ const analysis = 10; // the number of pages analysed at the same time by the mod
  * {@link harvest} cleaner and judged against the record kept of it, as {@link tracker} describes: a page reading as
  * it did when its event was last extracted costs a fetch and no model call, whatever became of that event, and one
  * that keeps reading differently is extracted at growing intervals. The remaining pages are admitted to extraction
- * through the day's {@link allowance} of the source. The event of each admitted page is extracted and classified, and
- * the attempt is recorded with the page whether or not it yielded an event. An event worth publishing is stated, and
- * a page that is no longer worth publishing withdraws the event it once stated from the dataset.
+ * through the day's {@link allowance} of the source. The event of each admitted page is extracted and classified. An
+ * event worth publishing is stated, and a page that is no longer worth publishing withdraws the event it once stated
+ * from the dataset. The attempt is then recorded with the page, after what it stated: it succeeded only if the page
+ * stated or withdrew an event, so a page whose event the published shape rejects is tried again on a later run.
  *
  * Pages past the allowance are left as they stand for a later day: the run states everything else and then fails, so
  * it is reported like any other failed run. Under `force` the page records are ignored, so the source counts as not
@@ -156,16 +157,35 @@ export function sync({
 
 		return urls => {
 
-			async function attempt(page: Read) {
-				return {
-					page,
-					payloads: await pipe(
-						(items([page]))
-						(extract(pipeline))
-						(classify(pipeline))
-						(toArray())
+			async function attempt(page: Read): Promise<readonly Delta[]> {
+
+				const deltas = await pipe(
+					(items([page]))
+					(extract(pipeline))
+					(classify(pipeline))
+					(when(payload => payload.publishable,
+						publishable => pipe(
+							(items(publishable))
+							(convert(publisher, city))
+							(map(event =>
+								delta(event.id, Event, event)
+							))
+						),
+						withdrawn => pipe( // a page not worth publishing withdraws the event it once stated
+							(items(withdrawn))
+							(map(({ url }) =>
+								delta(getEventId(url), Event, null)
+							))
+						))
 					)
-				};
+					(toArray())
+				);
+
+				// succeeded only if a delta survived conversion, so a page whose event the published shape rejects
+				// is tried again; recorded last, so a run cut short never leaves a record claiming an unstated event
+
+				return [...deltas, pages.attempted(page, deltas.length > 0)];
+
 			}
 
 
@@ -193,32 +213,7 @@ export function sync({
 						(quota.admit(({ url, document }) => ({ entry: url, current: digest(document) })))
 						(fork(analysis, retrieved => pipe(
 							(items(retrieved))
-							(map(attempt))
-							(tee(
-								attempts => pipe( // every page extracted states the attempt, whatever came of it
-									(items(attempts))
-									(map(({ page, payloads }) => pages.attempted(page, payloads.length > 0)))
-								),
-								attempts => pipe(
-									(items(attempts))
-									(flat(map(({ payloads }) => items(payloads))))
-									(when(payload => payload.publishable,
-										publishable => pipe(
-											(items(publishable))
-											(convert(publisher, city))
-											(map(event =>
-												delta(event.id, Event, event)
-											))
-										),
-										withdrawn => pipe( // a page not worth publishing withdraws the event it once stated
-											(items(withdrawn))
-											(map(({ url }) =>
-												delta(getEventId(url), Event, null)
-											))
-										))
-									)
-								)
-							))
+							(flat(map(async page => items(await attempt(page)))))
 						)))
 					)
 				))
