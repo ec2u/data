@@ -27,7 +27,7 @@ import { items } from "@grafctory/flow/feeds";
 import { flat, map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { getResource } from "@grafctory/gear/space";
-import { createGoogleAI, FinishReason, json } from "@grafctory/llms-google";
+import { createGoogleAI, json } from "@grafctory/llms-google";
 import { validate } from "@grafctory/mime-jsonld";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
@@ -166,18 +166,7 @@ export function classify(pipeline: string): Task<Entry, Classified> {
 
 			});
 
-			// a turn that reasoned itself out of room carries no usable answer, and reports as malformed JSON unless
-			// the finish reason is read before the payload
-
-			if ( response.candidates?.[0]?.finishReason === FinishReason.MAX_TOKENS ) {
-
-				throw new Error("truncated answer");
-
-			} else {
-
-				return [json<State<typeof Reported>>(response)];
-
-			}
+			return [json<State<typeof Reported>>(response)];
 
 		} catch ( error ) {
 

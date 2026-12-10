@@ -26,10 +26,10 @@ import { items } from "@grafctory/flow/feeds";
 import { flat, map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { getResource } from "@grafctory/gear/space";
-import { createGoogleAI, FinishReason, type GenerateContentResponse, json, ThinkingLevel } from "@grafctory/llms-google";
+import { CompletionError, createGoogleAI, json, ThinkingLevel } from "@grafctory/llms-google";
 import { validate } from "@grafctory/mime-jsonld";
 import { log, report } from "@grafctory/tape";
-import { budget, type Limits } from "@kxta/llms/budget.js";
+import { budget, type Limits } from "@grafctory/llms/usage";
 import type { Entry } from "../sinks/sync.js";
 
 
@@ -147,7 +147,7 @@ export function translate(university: Partner, pipeline: string): Task<Entry, En
 	}): Promise<readonly State<typeof Reported>[]> {
 		try {
 
-			return [json<State<typeof Reported>>(await request(name, description, Seeds))];
+			return [await request(name, description, Seeds)];
 
 		} catch ( error ) {
 
@@ -160,7 +160,7 @@ export function translate(university: Partner, pipeline: string): Task<Entry, En
 
 	async function request(
 		name: undefined | string, description: undefined | string, [seed, ...rest]: readonly number[]
-	): Promise<GenerateContentResponse> {
+	): Promise<State<typeof Reported>> {
 
 		const response = await ai.models.generateContent({
 
@@ -193,9 +193,23 @@ export function translate(university: Partner, pipeline: string): Task<Entry, En
 		// an answer cut short is asked for again under a fresh seed, as the fixed sampling would make a plain retry
 		// repeat it and a weaker model would leave more out, not less
 
-		return response.candidates?.[0]?.finishReason === FinishReason.MAX_TOKENS && rest.length > 0
-			? request(name, description, rest)
-			: response;
+		try {
+
+			return json<State<typeof Reported>>(response);
+
+		} catch ( error ) {
+
+			if ( error instanceof CompletionError && error.kind === "budget" && rest.length > 0 ) {
+
+				return request(name, description, rest);
+
+			} else {
+
+				throw error;
+
+			}
+
+		}
 
 	}
 

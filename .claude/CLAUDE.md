@@ -258,10 +258,11 @@ minutes do not suit, by the minutes to wait between the two reads. The report li
 - **reading differently from the last probe on this workstation**: the same against the previous probe, kept under
   `packages/loader/cache/probes`, which is all there is for a pipe not yet deployed
 
-Each page is shown with the lines found on one side only. The probe reads through the server credentials, as the
-server does, so the store refuses any write that escapes it. It runs on the workstation: a site that blocks it, as
-`360.uaic.ro` does, cannot be probed, and a source serving the cloud differently shows on the first deployed runs,
-where the loader reports it by itself.
+Each page is shown with the lines found on one side only, marked `-` and `+`, followed by the lines both sides state
+at different places, marked `~`. The probe reads through the server credentials, as the server does, so the store
+refuses any write that escapes it. It runs on the workstation: a site that blocks it, as `360.uaic.ro` does, cannot
+be probed, and a source serving the cloud differently shows on the first deployed runs, where the loader reports it
+by itself.
 
 Two limits to keep in mind when reading a report. Where the deployed loader has written no record for a page yet, a page
 whose key differs from the one stored with its entry is counted among those the run would extract but not listed: the

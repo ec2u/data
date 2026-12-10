@@ -21,7 +21,7 @@ import { html } from "@grafctory/mime-xml";
 import { type AnyNode, type Element } from "domhandler";
 import { findAll, textContent } from "domutils";
 import { describe, expect, it } from "vitest";
-import { unbust, unfeed } from "./noise.js";
+import { unbust, unfeed, unshuffle } from "./noise.js";
 
 
 async function page(src: string, base?: string): Promise<AnyNode> {
@@ -225,6 +225,69 @@ describe("unfeed", () => {
 		unfeed(tree);
 
 		expect(text(tree)).toBe("GroupNews first");
+
+	});
+
+});
+
+describe("unshuffle", () => {
+
+	const event = "https://agenda.coimbra.pt/event/6xl0m9vrkwjt1m7n";
+
+	async function read(sessions: readonly string[], base: string = event): Promise<AnyNode> {
+
+		const [tree] = await pipe(
+			(items([`<html><body><div id="main"><h1>Aurora</h1><div>${
+				sessions.map(session => `<div class="text-2xl border-l-4 border-blue-500"><span>${session}</span></div>`).join("")
+			}<div class="line-clamp-3">auditório TAGV</div></div><p>A performance.</p></div></body></html>`]))
+			(html(base))
+			(toArray())
+		);
+
+		return tree ?? expect.unreachable("parsed no page");
+
+	}
+
+	function text(tree: AnyNode): string {
+		return textContent(tree).replace(/\s+/g, " ").trim();
+	}
+
+
+	it("yields the same page whichever order the site lists the sessions of an event in", async () => {
+
+		expect(text(unshuffle(await read(["22 Jan 2027 21:30", "22 Jan 2027 14:30", "23 Jan 2027 18:00"]))))
+			.toBe(text(unshuffle(await read(["23 Jan 2027 18:00", "22 Jan 2027 14:30", "22 Jan 2027 21:30"]))));
+
+	});
+
+	it("keeps every session, and what the page states around them in its place", async () => {
+
+		expect(text(unshuffle(await read(["22 Jan 2027 21:30", "22 Jan 2027 14:30"]))))
+			.toBe("Aurora22 Jan 2027 14:3022 Jan 2027 21:30auditório TAGVA performance.");
+
+	});
+
+	it("keeps sessions stated alike", async () => {
+
+		expect(text(unshuffle(await read(["22 Jan 2027 21:30", "22 Jan 2027 14:30", "22 Jan 2027 21:30"]))))
+			.toBe("Aurora22 Jan 2027 14:3022 Jan 2027 21:3022 Jan 2027 21:30auditório TAGVA performance.");
+
+	});
+
+	it("keeps the pages of other sites as they stand", async () => {
+
+		expect(text(unshuffle(await read(["22 Jan 2027 21:30", "22 Jan 2027 14:30"], "https://example.org/"))))
+			.toBe("Aurora22 Jan 2027 21:3022 Jan 2027 14:30auditório TAGVA performance.");
+
+	});
+
+	it("leaves the page it is given as it stands", async () => {
+
+		const tree = await read(["22 Jan 2027 21:30", "22 Jan 2027 14:30"]);
+
+		unshuffle(tree);
+
+		expect(text(tree)).toBe("Aurora22 Jan 2027 21:3022 Jan 2027 14:30auditório TAGVA performance.");
 
 	});
 

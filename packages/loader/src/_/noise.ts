@@ -15,7 +15,7 @@
  */
 
 import { type AnyNode, cloneNode, type Element, isTag } from "domhandler";
-import { findAll, removeElement } from "domutils";
+import { findAll, removeElement, replaceElement, textContent } from "domutils";
 import { base } from "@kxta/mime-xml/base.js";
 
 
@@ -28,6 +28,16 @@ const CacheBusted = /^https:\/\/www\.umu\.se\//;
  * The site whose pages embed news feeds and state the departments of a group under either of two addresses.
  */
 const Site = "https://www.umu.se/";
+
+/**
+ * The site whose event pages list the sessions of an event in an order drawn anew for each page view.
+ */
+const Agenda = "https://agenda.coimbra.pt/";
+
+/**
+ * The class marking the block stating one session of an event on the pages of the agenda.
+ */
+const Session = "border-l-4";
 
 /**
  * Addresses of the English pages of the site.
@@ -160,8 +170,52 @@ export function unfeed(tree: AnyNode): AnyNode {
 		return node !== null && (isTag(node) && classed(node, name) || within(node.parent, name));
 	}
 
-	function classed(element: Element, name: string): boolean {
-		return (element.attribs["class"] ?? "").split(/\s+/).includes(name);
+}
+
+/**
+ * Lists the sessions of an event in one order on the pages of known sites serving them in varying order.
+ *
+ * Meant as a `denoise()` rule for pages whose digest decides whether they are extracted again. Event pages of the
+ * Coimbra agenda state each session of an event, its date and time, in a block of its own, and list the blocks of an
+ * event held more than once in an order that varies from one request to the next, which would make an unchanged page
+ * look changed. Sessions are ordered by their text: an order that is always the same, though not that of their dates.
+ * Whatever else the page states keeps its place, and pages of other sites are returned as they stand.
+ *
+ * @param tree The parsed page
+ *
+ * @returns A copy of `tree` listing the sessions of its event in the order of their text, leaving `tree` as it stands
+ */
+export function unshuffle(tree: AnyNode): AnyNode {
+
+	const copy = cloneNode(tree, true); // edited in place, as unbust() does
+
+	const sessions = findAll(element => classed(element, Session) && (base(element) ?? "").startsWith(Agenda), [copy]);
+
+	// settled for every session before any is replaced, as replacing one changes what its siblings are
+
+	const ordered = sessions.map(session => {
+
+		const siblings = sessions.filter(other => other.parent === session.parent);
+		const sorted = [...siblings].sort((x, y) => compare(textContent(x), textContent(y)));
+
+		return cloneNode(sorted[siblings.indexOf(session)] ?? session, true);
+
+	});
+
+	sessions.forEach((session, index) => replaceElement(session, ordered[index] ?? session));
+
+	return copy;
+
+
+	function compare(x: string, y: string): number {
+		return x < y ? -1 : x > y ? 1 : 0;
 	}
 
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+function classed(element: Element, name: string): boolean {
+	return (element.attribs["class"] ?? "").split(/\s+/).includes(name);
 }

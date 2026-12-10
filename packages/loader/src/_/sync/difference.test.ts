@@ -25,8 +25,20 @@ describe("difference()", () => {
 		expect(difference("# Title\nold line\nshared", "# Title\nshared\nnew line")).toBe("- old line\n+ new line");
 	});
 
-	it("states nothing for readings holding the same lines", async () => {
+	it("states nothing for equal readings", async () => {
 		expect(difference("a\nb", "a\nb")).toBe("");
+	});
+
+	it("states a line once for each time one reading states it more than the other", async () => {
+		expect(difference("a\na\na\nb", "a\nb\nb")).toBe("- a\n- a\n+ b");
+	});
+
+	it("states the lines both readings state at different places", async () => {
+		expect(difference("a\nb\nc\nd", "a\nc\nb\nd")).toBe("~ c\n~ b");
+	});
+
+	it("states moved lines after those found in one reading only", async () => {
+		expect(difference("a\nold\nb", "b\nnew\na")).toBe("- old\n+ new\n~ b\n~ a");
 	});
 
 	it("cuts long sides and long lines short", async () => {
