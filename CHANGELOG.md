@@ -30,6 +30,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Unit pages show the unit type in the terms of its own university, beside the EC2U type, as the source states it in
   each language; partner sheets state it in the `Type (English)` and `Type (Local)` columns, a bare `Type` column still
   read as the English one
+- Units include the faculties of Iași, Turku and Umeå, typed with a new Faculty unit type kept apart from School, which
+  now covers divisions devoted to one professional field; the units of Iași and Turku stand under their faculty
 
 ### Changed
 

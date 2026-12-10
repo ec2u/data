@@ -110,8 +110,7 @@ export function csv(university: Partner): Task<URLLike, Draft> {
 				logger.warning`ignored repeated rows for units <${duplicated.join("; ")}>`;
 			}
 
-			// parents often name faculties the sheet doesn't list, so they're reported once per sheet rather than per
-			// row
+			// an unlisted parent is often named by many rows, so it's reported once per sheet
 
 			const unmatched = [...new Set(records.flatMap(record => values(record["Parent"])))]
 				.filter(parent => !records.some(candidate => named(candidate, parent)));

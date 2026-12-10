@@ -34,6 +34,7 @@ description in the language of the page, translated to English where it isn't En
 stays in the crawl, so its unit is not retracted, and is left as it was until the page can be read again. Every unit
 stands directly under the university and is classified against the EC2U university unit types and EuroSciVoc.
 
+- **2026-12-10** – faculties typed with the Faculty unit type rather than School, which the schools proper keep
 - **2026-12-10** – types classified against the university unit types alone, never against organisation types
 - **2026-12-03** – pages under `www.umu.se` are read without the news their department lists or teases on them
   (blocks `generelltlistblock` and `standardsidapuff` linking `/nyheter/` or `/en/news/`), and with news items and the
