@@ -88,23 +88,18 @@ fork
         <color:#B26A00>**warns** of a concept the taxonomy does not hold</color>;
         -> **Classified**;
 
-        fork
+        :**state**
+        States each publishable event, converted to the published shape, under the identifier named after its page address. An event the published shape rejects is dropped. An event no longer publishable retracts the one its page stated before.
+        <color:#6A1B9A>**sink** converts an extracted event into a published one, placing it in the city of the university where the page names none</color>
+        <color:#1F6FB5>**reads** the city of the university, once</color>
+        <color:#B26A00>**warns** of an event the published shape rejects</color>;
+        -> **Delta**;
 
-            :**record**
-            Records the attempt on each page: its new digest, the day, the page as received and the changes or failures in a row. A page counts as successful if it yielded any event, publishable or not, and one more failure otherwise.
-            <color:#C00000>**writes** the record of the page</color>
-            <color:#B26A00>**warns** of a page that yielded no event</color>; <<#DDEBF7>>
-            -> **Delta**;
-
-        fork again
-
-            :**state**
-            States each publishable event, converted to the published shape, under the identifier named after its page address. An event no longer publishable retracts the one its page stated before.
-            <color:#6A1B9A>**sink** converts an extracted event into a published one, placing it in the city of the university where the page names none</color>
-            <color:#1F6FB5>**reads** the city of the university, once</color>;
-            -> **Delta**;
-
-        end fork
+        :**record**
+        Records the attempt on each page, after the changes state made for it, so a run cut short never records a page as extracted without its event: its new digest, the day, the page as received and the changes or failures in a row. A page counts as successful if state stated or retracted an event for it, and one more failure otherwise, so a page whose event the published shape rejects is tried again.
+        <color:#C00000>**writes** the record of the page</color>
+        <color:#B26A00>**warns** of a page that yielded no event</color>; <<#DDEBF7>>
+        -> **Delta**;
 
     }
 

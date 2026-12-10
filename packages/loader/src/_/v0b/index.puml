@@ -102,11 +102,11 @@ fork
     partition #FCE4EC "specific to events" {
 
         :**publish**
-        Converts an event that can be published to the published format, named after the page address and marked as AI-generated. A venue with no city is placed in the city of the university. An event the ""Event"" shape rejects is dropped. An answer that cannot be published withdraws the event stored for the page. Passes the page on after its changes.
+        Converts an event that can be published to the published format, named after the page address and marked as AI-generated. A venue with no city is placed in the city of the university. An event the ""Event"" shape rejects is dropped, leaving the page with nothing. An answer that cannot be published withdraws the event stored for the page. Passes the page on after its changes.
         <color:#1F6FB5>**reads** the city of the university, once</color>
         <color:#AD1457>**changes** the ""Event"" of the page: stored, or removed</color>
         <color:#B26A00>**warns** of an event the shape rejects</color>
-        <color:#2E7D32>**v0b** in the code, track runs in this branch, side by side with publish, so their changes come in no set order</color>; <<#DDEBF7>>
+        <color:#2E7D32>**v0b** in the code, track runs in this branch, right after publish, rather than at the commit</color>; <<#DDEBF7>>
         -> **Delta | { page: Read, payloads: readonly Classified[] }**;
 
     }
@@ -150,15 +150,14 @@ end fork
 partition "commit" {
 
     :**track**
-    Turns each page sent to the model into the change rewriting its page record: digest, copy, day of the attempt, day of the last success, and counts of changes and failures in a row. The attempt succeeded if the page yielded anything, even an answer that cannot be published. Passes every other change on as it is. A page comes after the changes publish made for it, so a run cut short never records a page as done without its event.
+    Turns each page sent to the model into the change rewriting its page record: digest, copy, day of the attempt, day of the last success, and counts of changes and failures in a row. The attempt succeeded if publish stated or withdrew an event for the page: a page whose event the ""Event"" shape rejected is tried again on a later run. Passes every other change on as it is. A page comes after the changes publish made for it, so a run cut short never records a page as done without its event.
     <color:#AD1457>**changes** its ""Page"" record</color>
     <color:#B26A00>**warns** of a page that yielded nothing</color>;
     -> **Delta**;
 
     :**settle**
     The only step writing to the store. Writes the changes the others yield one at a time, in the order they arrive, so a run cut short keeps what it wrote. A failed write is logged and counted as rejected; a state the store refuses as invalid fails the run.
-    <color:#C00000>**writes** every change</color>
-    <color:#2E7D32>**v0b** in the code, the change to a page record may arrive before the change to its event</color>;
+    <color:#C00000>**writes** every change</color>;
     -> **Tally**;
 
 }
