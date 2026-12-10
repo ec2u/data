@@ -415,7 +415,7 @@ Datasets        <counts>
 	`Copyright` (not `Rights`), matching the dataset and taxonomy pages.
 - Only the body infobox wraps; tray infoboxes clip each value to one line, so long addresses never break mid-word.
 - The body infobox keeps what reads poorly in the tray or belongs with the description: properties with long labels or
-  many values (unit `Topics`, program and course `Subjects`, levels, audiences, keywords) and links to related resources
-  (courses, programs, organisational units). Do not move them into the tray.
+  many values (unit `Kind` and `Topics`, program and course `Subjects`, levels, audiences, keywords) and links to
+  related resources (courses, programs, organisational units). Do not move them into the tray.
 
 Update the table in the same change whenever a page adds, moves or renames a tray entry.
