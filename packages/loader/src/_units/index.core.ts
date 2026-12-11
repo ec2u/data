@@ -52,15 +52,25 @@
  * @module
  */
 
+import { LabelLength } from "@ec2u/data-shared";
+import { Unit, units } from "@ec2u/data-shared/units/index.js";
+import { opt, type Optional } from "@grafctory/core";
+import { unique } from "@grafctory/core/arrays";
+import { clip } from "@grafctory/core/strings";
+import type { State } from "@grafctory/blue/value";
+import { createStore } from "@grafctory/data-store";
 import { type Feed, pipe } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toArray } from "@grafctory/flow/sinks";
 import { map } from "@grafctory/flow/tasks";
+import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { cutoff } from "@kxta/flow/cutoff.js";
-import type { Change, Execution } from "@kxta/sync/pipeline.js";
-import { RNSR, RNSRPipeline } from "./pipes/poitiers/rnrs.js";
+import { Build, type Change, Execution, type Fragment, Pipeline, Report } from "@kxta/sync/pipeline.js";
+import { getBuildId, getExecutionId, Pipe } from "../_2/index.js";
+import { RNSR, RNSRPipe } from "./pipes/poitiers/rnrs.js";
+import { translation, TranslationPipe } from "./curation/translation.js";
 
 
 /**
@@ -74,13 +84,27 @@ const Budget = 45*60*1000; // ms
 const Retention = 30*24*60*60*1000; // ms
 
 /**
- * The discovery pipelines, in the order they run, each keyed by the identifier its executions are recorded under.
+ * The discovery pipelines, in the order they run, each with the feed of the changes it makes to its reports.
  */
-const Pipelines: ReadonlyMap<Reference, () => Feed<Change>> = new Map([
+const Pipelines: readonly (readonly [Pipe, () => Feed<Change>])[] = [
 
-	[RNSRPipeline, RNSR]
+	[RNSRPipe, RNSR]
 
-]);
+];
+
+/**
+ * The curation pipelines, stating the derived reports complementing the reports of discovery.
+ */
+const Curators: readonly Pipe[] = [
+
+	TranslationPipe
+
+];
+
+/**
+ * The authorities of reports, from the one whose facts prevail.
+ */
+const Authorities: readonly Authority[] = ["primary", "secondary", "derived"];
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -94,6 +118,23 @@ const logger = log(import.meta.url);
  * The outcome of a pipeline execution.
  */
 type Status = NonNullable<Execution["status"]>
+
+/**
+ * The standing of the source a report is taken from.
+ */
+type Authority = Report["authority"]
+
+/**
+ * A report on a unit, as read for building it.
+ */
+type Statement = {
+
+	readonly pipeline: Pipe
+	readonly id: Reference
+	readonly authority: Authority
+	readonly fragment: Fragment<typeof Unit>
+
+}
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -125,7 +166,7 @@ export async function Units(): Promise<void> {
  */
 async function discover(deadline: AbortSignal): Promise<readonly Reference[]> {
 
-	return [...Pipelines].reduce(
+	return Pipelines.reduce(
 		async (flagged, [pipeline, feed]) => [...await flagged, ...await attempt(pipeline, feed, deadline)],
 		Promise.resolve<readonly Reference[]>([])
 	);
@@ -135,13 +176,11 @@ async function discover(deadline: AbortSignal): Promise<readonly Reference[]> {
 /**
  * Runs a discovery pipeline unless the deadline is past.
  */
-async function attempt(
-	pipeline: Reference, feed: () => Feed<Change>, deadline: AbortSignal
-): Promise<readonly Reference[]> {
+async function attempt(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSignal): Promise<readonly Reference[]> {
 
 	if ( deadline.aborted ) {
 
-		logger.info`deferred pipeline <${pipeline}> to the next call`;
+		logger.info`deferred pipeline <${pipeline.id}> to the next call`;
 
 		return [];
 
@@ -159,9 +198,7 @@ async function attempt(
  * A pipeline that fails yields nothing here: the changes it made before failing are already recorded on its execution,
  * and reach downstream through {@link pending}.
  */
-async function drain(
-	pipeline: Reference, feed: () => Feed<Change>, deadline: AbortSignal
-): Promise<readonly Reference[]> {
+async function drain(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSignal): Promise<readonly Reference[]> {
 
 	const execution = await started(pipeline);
 
@@ -176,7 +213,7 @@ async function drain(
 
 		if ( deadline.aborted ) {
 
-			logger.warning`cut off pipeline <${pipeline}> at the deadline`;
+			logger.warning`cut off pipeline <${pipeline.id}> at the deadline`;
 
 			await ended(execution, "timeout");
 
@@ -190,7 +227,7 @@ async function drain(
 
 	} catch ( error ) {
 
-		logger.error`failed pipeline <${pipeline}>: ${report(error)}`;
+		logger.error`failed pipeline <${pipeline.id}>: ${report(error)}`;
 
 		await ended(execution, "failure");
 
@@ -207,6 +244,10 @@ async function drain(
  * Builds the units needing attention one after the other, starting none past the deadline.
  */
 async function settle(units: ReadonlySet<Reference>, deadline: AbortSignal): Promise<void> {
+
+	const store = service(createStore);
+
+	await Promise.all(Curators.map(pipeline => store.insert({ entry: pipeline.id, shape: Pipe, state: pipeline })));
 
 	// cut off ahead of the stages, so that a unit in progress is built whole
 
@@ -228,9 +269,12 @@ async function build(unit: Reference): Promise<Reference> {
 
 	const start = new Date().toISOString();
 
-	await curate(unit);
-	await compose(unit);
-	await reap(unit);
+	await curate(unit, await statements(unit));
+
+	const stated = await statements(unit);
+
+	await compose(unit, stated);
+	await reap(unit, stated);
 
 	await record(unit, start);
 
@@ -240,35 +284,177 @@ async function build(unit: Reference): Promise<Reference> {
 
 
 /**
- * Complements the reports of a unit with reports of its own, each redone only when its own inputs changed.
+ * Complements the reports of a unit with derived reports, each redone only when its own inputs changed.
  */
-async function curate(unit: Reference): Promise<void> {
+async function curate(unit: Reference, stated: readonly Statement[]): Promise<void> {
 
-	// !!! extract the pages the reports point to, enrich with translations and classifications, link parents and heads
+	// !!! extract the pages the reports point to, classify, link parents and heads
+
+	const backing = stated.filter(isBacking);
+
+	await translation(unit, backing[0]?.pipeline.university, merge(backing));
 
 	logger.debug`curated <${unit}>`;
 
 }
 
 /**
- * Builds the published unit from its reports, each fact taken from the report of highest authority stating it.
+ * Publishes a unit composed from its reports, each fact taken from the report of highest authority stating it.
+ *
+ * Language maps are merged at the level of their language tags, so that each text comes from the report of highest
+ * authority stating it in that language. Completes what no report states: the label, and the university as parent of
+ * a unit stated as part of no other. A unit backed by no primary or secondary report is left to {@link reap}, and one
+ * named in no English is left unpublished until curation translates its name.
  */
-async function compose(unit: Reference): Promise<void> {
+async function compose(unit: Reference, stated: readonly Statement[]): Promise<void> {
 
-	// !!! compose the live reports, flag the unit as generated if any fact comes from a model, validate and publish
+	const [backing] = stated.filter(isBacking);
 
-	logger.debug`composed <${unit}>`;
+	if ( backing !== undefined ) {
+
+		const fragment = merge(stated);
+
+		const { university } = backing.pipeline;
+		const { prefLabel } = fragment;
+
+		const parents: Optional<State<typeof Unit>["unitOf"]> = fragment.unitOf ?? opt(university, id => [id]);
+
+		if ( prefLabel === undefined || typeof prefLabel === "string" || prefLabel.en === undefined ) {
+
+			logger.warning`left <${unit}> unpublished, as named in no English`;
+
+		} else if ( parents === undefined ) {
+
+			logger.warning`left <${unit}> unpublished, as part of no organisation`;
+
+		} else {
+
+			await service(createStore).insert({
+				entry: unit,
+				shape: Unit,
+				state: {
+
+					...fragment,
+
+					id: unit,
+
+					dataset: units.id,
+					university,
+
+					label: Object.fromEntries(Object.entries(prefLabel).map(([tag, label]) =>
+						[tag, clip(label, LabelLength)]
+					)),
+
+					prefLabel,
+					unitOf: parents
+
+				}
+			});
+
+			logger.debug`composed <${unit}>`;
+
+		}
+
+	}
 
 }
 
 /**
- * Removes a unit no primary or secondary report backs any longer, together with the reports still attached to it.
+ * Removes a unit no primary or secondary report backs any longer, together with the derived reports still attached
+ * to it.
  */
-async function reap(unit: Reference): Promise<void> {
+async function reap(unit: Reference, stated: readonly Statement[]): Promise<void> {
 
-	// !!! remove the unit with its derived reports if no primary or secondary report backs it
+	if ( !stated.some(isBacking) ) {
 
-	logger.debug`reaped <${unit}>`;
+		const store = service(createStore);
+
+		await Promise.all(stated.map(({ id }) => store.delete({ entry: id, shape: Report })));
+		await store.delete({ entry: unit, shape: Unit });
+
+		logger.info`reaped <${unit}>`;
+
+	}
+
+}
+
+
+/**
+ * Reads the reports on a unit stated by every pipeline, from the one whose facts prevail.
+ *
+ * Reports of equal authority keep the order of the pipelines stating them.
+ */
+async function statements(unit: Reference): Promise<readonly Statement[]> {
+
+	const store = service(createStore);
+
+	const stated = await Promise.all([...Pipelines.map(([pipeline]) => pipeline), ...Curators].map(async pipeline => {
+
+		const held = await store.lookup({
+			entry: pipeline.id,
+			shape: Pipeline,
+			model: {
+				reports: {
+					id: {},
+					authority: {},
+					fragment: {},
+					"?resource": [unit] // !!! DSL
+				}
+			}
+		});
+
+		return (held?.reports ?? []).map(({ id, authority, fragment }): Statement => ({
+			pipeline,
+			id,
+			authority,
+			fragment: JSON.parse(fragment) // trusted, as stated by the pipelines themselves
+		}));
+
+	}));
+
+	return [...stated.flat()].sort((x, y) => Authorities.indexOf(x.authority)-Authorities.indexOf(y.authority));
+
+}
+
+/**
+ * Checks whether a report backs the existence of the unit it describes.
+ *
+ * @returns true if the report is taken from a primary or secondary source; false otherwise
+ */
+function isBacking({ authority }: Statement): boolean {
+
+	return authority !== "derived";
+
+}
+
+/**
+ * Merges the fragments of a list of reports, from the one whose facts prevail.
+ *
+ * Each member is taken from the first report stating it, except language maps, merged at the level of their language
+ * tags, so that each text is taken from the first report stating it in that language.
+ */
+function merge(stated: readonly Statement[]): Fragment<typeof Unit> {
+
+	return stated.reduceRight<Record<string, unknown>>((merged, { fragment }) => ({
+		...merged, ...Object.fromEntries(Object.entries(fragment).map(([key, value]) => {
+
+			const held = merged[key];
+
+			return [key, isLocalised(held) && isLocalised(value) ? { ...held, ...value } : value];
+
+		}))
+	}), {});
+
+}
+
+/**
+ * Checks whether a fragment value is a language map.
+ *
+ * @returns true if `value` is a plain object, the only kind of object fragments state; false otherwise
+ */
+function isLocalised(value: unknown): value is Readonly<Record<string, unknown>> {
+
+	return typeof value === "object" && value !== null && !Array.isArray(value);
 
 }
 
@@ -278,15 +464,42 @@ async function reap(unit: Reference): Promise<void> {
 /**
  * Records the start of a pipeline execution, before it runs.
  *
+ * Restates the pipeline, so that its record follows the code, and deletes its executions past the retention period.
+ *
  * @returns A promise resolving to the identifier of the execution
  */
-async function started(pipeline: Reference): Promise<Reference> {
+async function started(pipeline: Pipe): Promise<Reference> {
 
-	// !!! create an execution of the pipeline with its start time, and delete the executions older than Retention
+	const store = service(createStore);
 
-	logger.debug`started pipeline <${pipeline}>`;
+	const now = Date.now();
+	const execution = getExecutionId();
 
-	return pipeline;
+	await store.insert({ entry: pipeline.id, shape: Pipe, state: pipeline });
+
+	const held = await store.lookup({
+		entry: pipeline.id,
+		shape: Pipeline,
+		model: { executions: { id: {}, started: {} } }
+	});
+
+	await Promise.all((held?.executions ?? [])
+		.filter(({ started }) => Date.parse(started) < now-Retention)
+		.map(({ id }) => store.delete({ entry: id, shape: Execution }))
+	);
+
+	await store.insert({
+		entry: execution,
+		shape: Execution,
+		state: {
+			pipeline: pipeline.id,
+			started: new Date(now).toISOString()
+		}
+	});
+
+	logger.debug`started pipeline <${pipeline.id}> as <${execution}>`;
+
+	return execution;
 
 }
 
@@ -297,9 +510,16 @@ async function started(pipeline: Reference): Promise<Reference> {
  */
 async function recorded(execution: Reference, { resource, change }: Change): Promise<Reference> {
 
-	// !!! link the unit among the created, updated or deleted ones of the execution
+	const stated = await ledger(execution);
 
-	logger.debug`recorded <${change}> report of <${resource}> on <${execution}>`;
+	await service(createStore).insert({
+		entry: execution,
+		shape: Execution,
+		state: {
+			...stated,
+			[change]: unique([...stated[change] ?? [], resource])
+		}
+	});
 
 	return resource;
 
@@ -310,9 +530,50 @@ async function recorded(execution: Reference, { resource, change }: Change): Pro
  */
 async function ended(execution: Reference, status: Status): Promise<void> {
 
-	// !!! update the execution with its elapsed time and status
+	const stated = await ledger(execution);
+
+	await service(createStore).insert({
+		entry: execution,
+		shape: Execution,
+		state: {
+			...stated,
+			elapsed: `PT${((Date.now()-Date.parse(stated.started))/1000).toFixed(3)}S`,
+			status
+		}
+	});
 
 	logger.debug`ended <${execution}> as <${status}>`;
+
+}
+
+/**
+ * Reads the record of a pipeline execution, as stated so far.
+ *
+ * @throws Error If the execution is not recorded
+ */
+async function ledger(execution: Reference) {
+
+	const stated = await service(createStore).lookup({
+		entry: execution,
+		shape: Execution,
+		model: {
+			pipeline: {},
+			started: {},
+			created: {},
+			updated: {},
+			deleted: {}
+		}
+	});
+
+	if ( stated === undefined ) {
+
+		throw new Error(`missing execution <${execution}>`);
+
+	} else {
+
+		return stated;
+
+	}
 
 }
 
@@ -324,9 +585,31 @@ async function ended(execution: Reference, status: Status): Promise<void> {
  */
 async function pending(): Promise<readonly Reference[]> {
 
-	// !!! read the units linked by executions started after the build of each unit, or with no build at all
+	const store = service(createStore);
 
-	return [];
+	const held = await Promise.all(Pipelines.map(([pipeline]) => store.lookup({
+		entry: pipeline.id,
+		shape: Pipeline,
+		model: { executions: { started: {}, created: {}, updated: {}, deleted: {} } }
+	})));
+
+	const latest = new Map(held
+		.flatMap(stated => stated?.executions ?? [])
+		.flatMap(({ started, created = [], updated = [], deleted = [] }) => [...created, ...updated, ...deleted]
+			.map((unit): readonly [Reference, number] => [unit, Date.parse(started)])
+		)
+		.sort(([, x], [, y]) => x-y) // later executions override earlier ones
+	);
+
+	const due = await Promise.all([...latest].map(async ([unit, started]) => {
+
+		const build = await store.lookup({ entry: getBuildId(unit), shape: Build, model: { built: {} } });
+
+		return build === undefined || Date.parse(build.built) < started ? [unit] : [];
+
+	}));
+
+	return due.flat();
 
 }
 
@@ -335,7 +618,14 @@ async function pending(): Promise<readonly Reference[]> {
  */
 async function record(unit: Reference, start: string): Promise<void> {
 
-	// !!! store the build of the unit with its start time
+	await service(createStore).insert({
+		entry: getBuildId(unit),
+		shape: Build,
+		state: {
+			built: start,
+			resource: unit
+		}
+	});
 
 	logger.debug`built <${unit}> as of <${start}>`;
 

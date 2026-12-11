@@ -22,13 +22,13 @@ import type { State } from "@grafctory/blue/value";
 import { resolve } from "@grafctory/core/resource";
 import { Reference } from "@grafctory/qest/state";
 import { Pipeline } from "@kxta/sync/pipeline.js";
+import { createHash, randomUUID } from "node:crypto";
 
 
 /**
  * Ingestion pipeline feeding the datasets of the EC2U Knowledge Hub.
  */
 export type Pipe = State<typeof Pipe>
-
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -95,5 +95,31 @@ export function getPipelineId(code: string): Reference {
 export function getReportId(pipeline: Reference, key: string): Reference {
 
 	return `${pipeline}/${encodeURIComponent(key)}`;
+
+}
+
+/**
+ * Identifies a new execution of a pipeline.
+ *
+ * @returns A fresh identifier, never naming an execution stated before
+ */
+export function getExecutionId(): Reference {
+
+	return resolve(base, `/executions/${randomUUID()}`);
+
+}
+
+/**
+ * Identifies the build of a resource.
+ *
+ * The same resource always names the same build, so that each build replaces the record of the one before.
+ *
+ * @param resource The identifier of the built resource
+ *
+ * @returns The identifier of the build of `resource`
+ */
+export function getBuildId(resource: Reference): Reference {
+
+	return resolve(base, `/builds/${createHash("sha256").update(resource).digest("hex")}`);
 
 }

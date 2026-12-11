@@ -17,7 +17,7 @@
 import { poitiers } from "@ec2u/data-shared/index.core.js";
 import { euroscivoc } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
 import { getConceptId } from "@ec2u/data-shared/taxonomies/index.js";
-import { type Unit } from "@ec2u/data-shared/units/index.js";
+import { type Unit, units } from "@ec2u/data-shared/units/index.js";
 import { type Nullable, opt, type Optional } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
@@ -31,7 +31,7 @@ import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { getPipelineId, getReportId } from "../../../_2/index.js";
+import { getPipelineId, getReportId, type Pipe } from "../../../_2/index.js";
 import { execute } from "../../../index.core.js";
 import {
 	type Change, type Fragment, isChanged, Pipeline, Report
@@ -40,9 +40,26 @@ import { pinUnitId } from "../../tools/pin/index.js";
 
 
 /**
+ * The RNSR pipeline, stating the research units of Poitiers University.
+ */
+export const RNSRPipe: Pipe = immutable({
+
+	id: getPipelineId("units-poitiers-rnsr"),
+
+	label: "Units › Poitiers › RNSR",
+
+	university: poitiers.id,
+	datasets: [units.id]
+
+});
+
+/**
  * The identifier of the RNSR pipeline.
  */
-export const RNSRPipeline = getPipelineId("units-poitiers-rnsr");
+export const RNSRPipeline = RNSRPipe.id;
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 const DataURL = "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets"
 	+"/fr-esr-structures-recherche-publiques-actives/exports/json"
