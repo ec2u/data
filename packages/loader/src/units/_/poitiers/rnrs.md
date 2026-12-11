@@ -1,0 +1,38 @@
+---
+title: Units › Poitiers › RNSR
+summary: Discovery agent reading the RNSR register for the research units of Poitiers University
+description: How the RNSR discovery agent states the research structures Poitiers University supervises as unit leads.
+status: planned
+---
+
+# 2026-12-11 – RNSR Discovery Agent
+
+Units are read from the JSON export of the French national register of research structures (RNSR), filtered to the
+structures Université de Poitiers is a supervising body (`tutelle`) of, with one unit fragment per structure.
+
+| Source                                                                   | Description                                      |
+|--------------------------------------------------------------------------|--------------------------------------------------|
+| [data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/…][rnsr-export] | RNSR bulk export, structures under Poitiers [fr] |
+
+Each structure is keyed by its national structure number (`numero_national_de_structure`), which is also stated as its
+identifier. Its register record (`fiche_rnsr`) is the page defining it. Only web addresses are kept from the record and
+from the website (`site_web`), and missing facts come as `null` rather than being left out. An export that fails to be
+retrieved yields no fragments at all, so the leads of the previous scan stay as they were.
+
+The name (`libelle`) and the structure type (`type_de_structure`) are stated in French, as the register writes them. The
+acronym (`sigle`) is carried over unchanged, and translations into other languages are left to curation.
+
+Parents come from the parent numbers the register states (`numero_de_structure_parent`), each stated as a parent unit. A
+parent belonging to another institution stays unlinked until a lead from some other seed names it.
+
+Each scientific domain (`domaine_scientifique`) is mapped by a fixed table to the broad EuroSciVoc fields it spans,
+which curation refines rather than replaces. A domain missing from the table is logged and left out, so a domain the
+register adds later shows up in the logs as a warning until the table is extended to cover it.
+
+The people in charge (`prenom_du_responsable` and `nom_du_responsable`) are not stated yet. A fragment can only link a
+person identifier derived from the name, so the name itself would be lost and no person could be published for it.
+
+- **2026-12-11** – scientific domains mapped to EuroSciVoc fields
+- **2026-12-11** – initial integration
+
+[rnsr-export]: https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets/fr-esr-structures-recherche-publiques-actives/exports/json?where=%22Universit%C3%A9%20de%20Poitiers%22%20in%20tutelles

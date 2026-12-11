@@ -32,12 +32,13 @@ virtual institute.
 
 ## RNSR Reader
 
-Reads the [RNSR export][rnsr-export], filtered to the structures Poitiers supervises.
+Reads the [RNSR export][rnsr-export], filtered to the structures Poitiers supervises, as the [agent notes](rnrs.md) detail.
 
 - **Leads**: one per structure, keyed by its national structure number, which is also published as the unit code
-- **Facts**: name in French, acronym, website, register record as the defining page, type, domains and heads
-- **Parent hints**: the parent numbers the export states, matched only when the same export lists them, as some parents
-	belong to other institutions
+- **Facts**: name and type in French, acronym, website, register record as the defining page, and the broad EuroSciVoc
+	fields its scientific domains map to; heads are left out until fragments can carry person names
+- **Parent hints**: every parent number the export states, including those naming structures of other institutions,
+	which stay unlinked until a lead from some other seed states them as units of their own
 
 ## Web Crawler
 
