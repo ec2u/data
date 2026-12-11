@@ -27,7 +27,7 @@ import { date, markdown, text } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import { dedent } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
-import { base, EC2U, ec2u, Entity, licenses } from "./index.core.js";
+import { base, EC2U, ec2u, Entity, licenses, rdfs } from "./index.core.js";
 
 
 export const datasets = immutable({
@@ -157,7 +157,7 @@ export function Dataset() {
 
 			foreign: true,
 
-			reverse: ec2u.dataset,
+			forward: rdfs.member,
 
 			description: "Resources published in the dataset."
 
