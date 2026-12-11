@@ -52,7 +52,7 @@ export async function LLL() {
 	return pipe(
 		(items(await vault(DataURL)))
 		(fetch(reject()))
-		(csv({ header: true, skip: true, trim: true }))
+		(csv({ header: true, skip: true, trim: true, lenient: true }))
 		(flat(map(row)))
 		(distinct(draft => identify(draft) ?? draft.key))
 		(sync(Source, {

@@ -50,7 +50,8 @@ const CSVFormat = immutable({
 
 	header: true,
 	skip: true,
-	trim: true
+	trim: true,
+	lenient: true
 
 });
 
