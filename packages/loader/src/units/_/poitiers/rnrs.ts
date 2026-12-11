@@ -34,7 +34,7 @@ import { link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { execute } from "../../../index.core.js";
-import { type Fragment, isChanged, Report } from "../index.js";
+import { type Fragment, isChanged, Report, Reporter as ReporterShape } from "../index.js";
 import { pinUnitId } from "../units.js";
 
 
@@ -43,6 +43,11 @@ const Reporter = resolve(base, "/reporters/units/poitiers-rnsr");
 const DataURL = "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets"
 	+"/fr-esr-structures-recherche-publiques-actives/exports/json"
 	+"?where=%22Universit%C3%A9%20de%20Poitiers%22%20in%20tutelles";
+
+/**
+ * The least share of the reported structures a scan must list before the reports of unlisted ones are withdrawn.
+ */
+const WithdrawalQuorum = 0.5;
 
 /**
  * The EuroSciVoc fields each scientific domain of the register spans, keyed by the domain as the register words it.
@@ -169,9 +174,7 @@ export function RNSR(): Feed<Reference> {
 	function insert(): Task<Structure, Reference> {
 		return flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
 
-			const key = structure.numero_national_de_structure;
-
-			const entry = `${Reporter}/${encodeURIComponent(key)}`;
+			const entry = entryOf(structure.numero_national_de_structure);
 			const state = fragment(structure);
 
 			const stored = await store.lookup({
@@ -214,18 +217,40 @@ export function RNSR(): Feed<Reference> {
 
 			const listed = await pipe(
 				(items(structures))
-				(map(structure => structure.numero_national_de_structure))
+				(map(structure => entryOf(structure.numero_national_de_structure)))
 				(toSet())
 			);
 
-			// !!! delete the reports of this reporter whose keys are not listed, unless far fewer structures are listed
-			//  than were stated before, and return the units they referenced
+			const stated = await store.lookup({
+				entry: Reporter,
+				shape: ReporterShape,
+				model: { reports: { id: {}, resource: {} } }
+			});
 
-			return [];
+			const reports = stated?.reports ?? [];
+			const unlisted = reports.filter(report => !listed.has(report.id));
+
+			if ( listed.size < reports.length*WithdrawalQuorum ) {
+
+				logger.warning`withdrawal refused: <${listed.size}> structures listed against <${reports.length}> reported`;
+
+				return [];
+
+			} else {
+
+				await Promise.all(unlisted.map(report => store.delete({ entry: report.id, shape: Report })));
+
+				return unlisted.map(report => report.resource);
+
+			}
 
 		});
 	}
 
+
+	function entryOf(key: string): string {
+		return `${Reporter}/${encodeURIComponent(key)}`;
+	}
 
 	async function structures(response: Response): Promise<readonly Structure[]> {
 

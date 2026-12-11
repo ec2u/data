@@ -16,7 +16,7 @@
 
 import { base, Entity } from "@ec2u/data-shared";
 import { reference } from "@grafctory/blue/reference";
-import { id, required, resource, type ResourceShape } from "@grafctory/blue/resource";
+import { id, multiple, required, resource, type ResourceShape } from "@grafctory/blue/resource";
 import { iri, string } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import type { Lazy, Optional, Value } from "@grafctory/core";
@@ -35,6 +35,7 @@ export const terms = createNamespace(resolve(base, "terms#"), [
 
 	"resource",
 	"reporter",
+	"report",
 	"authority",
 	"fragment"
 
@@ -85,6 +86,9 @@ export function Report() {
 
 		reporter: required(reference(Reporter), {
 
+			forward: terms,
+			reverse: terms.report,
+
 			name: "Reporting Agent",
 			description: "Agent stating the description."
 
@@ -124,6 +128,18 @@ export function Reporter() {
 
 		name: "Reporter",
 		description: "Agent stating partial descriptions of resources."
+
+	}, {
+
+		reports: multiple(reference(Report), {
+
+			foreign: true,
+			forward: terms.report,
+
+			name: "Stated Reports",
+			description: "Partial descriptions of resources stated by the agent."
+
+		})
 
 	});
 }
