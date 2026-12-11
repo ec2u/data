@@ -26,7 +26,7 @@ import { fetch } from "@grafctory/data-url";
 import { type Feed, pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toSet } from "@grafctory/flow/sinks";
-import { chain, flat, map, tee } from "@grafctory/flow/tasks";
+import { chain, flat, fork, map, tee } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
@@ -47,7 +47,12 @@ const DataURL = "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1
 /**
  * The least share of the structures with a lead that a scan must list before the leads of unlisted ones are withdrawn.
  */
-const WithdrawalQuorum = 0.5;
+const Quorum = 0.5;
+
+/**
+ * The most structures stated at the same time, bounding the store lookups and model calls in flight.
+ */
+const Concurrency = 8;
 
 /**
  * The EuroSciVoc fields each scientific domain of the register spans, keyed by the domain as the register words it.
@@ -172,7 +177,7 @@ export function RNSR(): Feed<Reference> {
 
 
 	function insert(): Task<Structure, Reference> {
-		return flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
+		return fork(Concurrency, flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
 
 			const entry = getLeadId(PipeId, structure.numero_national_de_structure);
 			const state = fragment(structure);
@@ -211,7 +216,7 @@ export function RNSR(): Feed<Reference> {
 
 			}
 
-		}));
+		})));
 	}
 
 	function remove(): Task<Structure, Reference> {
@@ -232,7 +237,7 @@ export function RNSR(): Feed<Reference> {
 			const leads = stated?.leads ?? [];
 			const unlisted = leads.filter(lead => !listed.has(lead.id));
 
-			if ( listed.size < leads.length*WithdrawalQuorum ) {
+			if ( listed.size < leads.length*Quorum ) {
 
 				logger.warning`refused withdrawal with <${listed.size}> listed structures for <${leads.length}> leads`;
 
@@ -322,4 +327,3 @@ export function RNSR(): Feed<Reference> {
 	}
 
 }
-
