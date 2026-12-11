@@ -33,7 +33,7 @@ const MatchThreshold = 0.85;
 export function score(keys: Keys, entries: readonly Entry[]): Optional<Reference> {
 
 	return rank(keys, entries)
-		.filter(([, score]) => score >= MatchThreshold)
+		.filter(([, , score]) => score >= MatchThreshold)
 		.map(([unit]) => unit)
 		.at(0);
 

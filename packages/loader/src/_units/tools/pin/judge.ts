@@ -76,7 +76,7 @@ function Verdict() {
 export async function judge(keys: Keys, entries: readonly Entry[]): Promise<Optional<Reference>> {
 
 	const shortlist = rank(keys, entries)
-		.filter(([, score]) => score >= CandidateThreshold)
+		.filter(([, , score]) => score >= CandidateThreshold)
 		.slice(0, ShortlistSize);
 
 	if ( shortlist.length === 0 ) {
@@ -101,7 +101,7 @@ export async function judge(keys: Keys, entries: readonly Entry[]): Promise<Opti
 
 				contents: JSON.stringify({
 					fragment: keys,
-					candidates: shortlist.map(([unit, , known]) => ({ unit, ...known }))
+					candidates: shortlist.map(([unit, known]) => ({ unit, ...known }))
 				}),
 
 				config: {

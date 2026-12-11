@@ -48,7 +48,7 @@ export type Entry = readonly [unit: Reference, keys: Keys]
 /**
  * A unit a fragment may stand for, with its match keys, scored by how closely they resemble those of the fragment.
  */
-export type Match = readonly [unit: Reference, score: number, keys: Keys]
+export type Match = readonly [unit: Reference, keys: Keys, score: number]
 
 /**
  * The facts a unit is recognised by when matching fragments.
@@ -98,13 +98,12 @@ export function getUnitKeys(fragment: Fragment<typeof Unit>): Keys {
 export function rank(keys: Keys, entries: readonly Entry[]): readonly Match[] {
 
 	return entries
-		.map(([unit, known]): Match => [unit,
+		.map(([unit, known]): Match => [unit, known,
 			WordsWeight*similarity(known.words, keys.words)
 			+HostsWeight*(intersects([known.hosts, keys.hosts]) ? 1 : 0)
-			+ParentsWeight*(intersects([known.parents, keys.parents]) ? 1 : 0),
-			known
+			+ParentsWeight*(intersects([known.parents, keys.parents]) ? 1 : 0)
 		])
-		.sort(([, x], [, y]) => y-x);
+		.sort(([, , x], [, , y]) => y-x);
 
 	function similarity(x: readonly string[], y: readonly string[]): number {
 
