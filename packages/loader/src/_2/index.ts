@@ -17,11 +17,11 @@
 import { base, Dataset, ec2u, Entity } from "@ec2u/data-shared";
 import { University } from "@ec2u/data-shared/universities/index.js";
 import { reference } from "@grafctory/blue/reference";
-import { nonempty, optional, resource } from "@grafctory/blue/resource";
+import { multiple, nonempty, optional, resource } from "@grafctory/blue/resource";
 import type { State } from "@grafctory/blue/value";
-import { resolve } from "@grafctory/core/resource";
+import { base as core, resolve } from "@grafctory/core/resource";
 import { Reference } from "@grafctory/qest/state";
-import { Pipeline } from "@kxta/sync/pipeline.js";
+import { Execution, Lead, Pipeline } from "@kxta/sync/lead.js";
 import { createHash, randomUUID } from "node:crypto";
 
 
@@ -60,6 +60,29 @@ export function Pipe() {
 			name: "Target Datasets",
 			description: "Datasets publishing the resources the pipeline ingests."
 
+		}),
+
+
+		leads: multiple(reference(Lead), {
+
+			foreign: true,
+			forward: core.lead,
+
+			name: "Resource Leads",
+			description: "Partial descriptions of resources the pipeline states."
+
+		}),
+
+		executions: multiple(reference(Execution), {
+
+			foreign: true,
+			captive: true,
+
+			forward: core.execution,
+
+			name: "Pipeline Executions",
+			description: "Executions of the pipeline over the retention period, each with its outcome."
+
 		})
 
 	});
@@ -71,28 +94,28 @@ export function Pipe() {
 /**
  * Identifies a pipeline.
  *
- * @param code The code naming the pipeline, unique among all pipelines whatever the dataset their reports describe
+ * @param code The code naming the pipeline, unique among all pipelines whatever the dataset their leads describe
  *
  * @returns The identifier of the pipeline named `code`
  */
-export function getPipelineId(code: string): Reference {
+export function getPipeId(code: string): Reference {
 
 	return resolve(base, `/pipelines/${encodeURIComponent(code)}`);
 
 }
 
 /**
- * Identifies a report stated by a pipeline.
+ * Identifies a lead stated by a pipeline.
  *
- * The same key always names the same report of a pipeline, so that a source re-read on a later run finds the reports it
- * already stated, while equal keys used by different pipelines never name the same report.
+ * The same key always names the same lead of a pipeline, so that a source re-read on a later run finds the leads it
+ * already stated, while equal keys used by different pipelines never name the same lead.
  *
- * @param pipeline The identifier of the pipeline stating the report
+ * @param pipeline The identifier of the pipeline stating the lead
  * @param key The key the pipeline names the described resource with
  *
- * @returns The identifier of the report stated by `pipeline` under `key`
+ * @returns The identifier of the lead stated by `pipeline` under `key`
  */
-export function getReportId(pipeline: Reference, key: string): Reference {
+export function getLeadId(pipeline: Reference, key: string): Reference {
 
 	return `${pipeline}/${encodeURIComponent(key)}`;
 

@@ -37,7 +37,7 @@ import { service } from "@grafctory/gear";
 import { createFetch } from "@grafctory/http";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { uuid } from "@kxta/core/uuid.js";
-import { content, outcome, timeline } from "./webpage.core.js";
+import { content, outcome, timeline } from "./page.core.js";
 
 
 /**
@@ -45,7 +45,7 @@ import { content, outcome, timeline } from "./webpage.core.js";
  *
  * Carries the outcome of the last request and the snapshot of the last successful one, kept while the page fails.
  */
-export type WebPage = State<typeof WebPage>
+export type Page = State<typeof Page>
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -56,12 +56,12 @@ export type WebPage = State<typeof WebPage>
  * A page is identified by its URL and shared by every reader. It records facts, not policy: each caller decides when
  * the page is due for a new check, and what in its snapshot counts as content rather than noise.
  */
-export function WebPage() {
+export function Page() {
 	return resource({
 
-		class: base.WebPage,
+		class: base.Page,
 
-		name: "Web Page",
+		name: "Page",
 		description: "Web page retrieved from a remote source.",
 
 		validators: [
@@ -168,7 +168,7 @@ export async function retrieve(url: URLLike, {
 
 	readonly age?: number
 
-} = {}): Promise<WebPage> {
+} = {}): Promise<Page> {
 
 	const store = service(createStore);
 	const fetch = service(createFetch);
@@ -183,7 +183,7 @@ export async function retrieve(url: URLLike, {
 
 	const stored = await store.lookup({
 		entry,
-		shape: WebPage,
+		shape: Page,
 		model: {
 			id: {}, url: {}, location: {},
 			checked: {}, fetched: {}, changed: {},
@@ -202,12 +202,12 @@ export async function retrieve(url: URLLike, {
 	/**
 	 * Checks a page and stores the outcome.
 	 */
-	async function check(entry: string, url: string, kept: Optional<WebPage>): Promise<WebPage> {
+	async function check(entry: string, url: string, kept: Optional<Page>): Promise<Page> {
 
 		const checked = new Date().toISOString();
 		const response = await fetch(url);
 
-		const page: WebPage = immutable({
+		const page: Page = immutable({
 			id: entry, url, ...(response.ok ? await fetched(response, checked, kept) : {
 				...kept,
 				checked,
@@ -216,7 +216,7 @@ export async function retrieve(url: URLLike, {
 			})
 		});
 
-		await store.insert({ entry, shape: WebPage, state: pack(page) });
+		await store.insert({ entry, shape: Page, state: pack(page) });
 
 		return page;
 
@@ -228,8 +228,8 @@ export async function retrieve(url: URLLike, {
 	async function fetched(
 		response: Response,
 		checked: string,
-		kept: Optional<WebPage>
-	): Promise<Omit<WebPage, "id" | "url">> {
+		kept: Optional<Page>
+	): Promise<Omit<Page, "id" | "url">> {
 
 		const snapshot = await response.text();
 
@@ -248,7 +248,7 @@ export async function retrieve(url: URLLike, {
 	/**
 	 * Compresses the snapshot of a page for storage.
 	 */
-	function pack(page: WebPage): WebPage {
+	function pack(page: Page): Page {
 
 		return immutable({
 			...page,
@@ -260,7 +260,7 @@ export async function retrieve(url: URLLike, {
 	/**
 	 * Restores the snapshot of a stored page.
 	 */
-	function unpack(page: WebPage): WebPage {
+	function unpack(page: Page): Page {
 
 		return immutable({
 			...page,

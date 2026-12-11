@@ -22,8 +22,8 @@ import { createStore } from "@grafctory/data-store";
 import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { type Fragment, Report } from "@kxta/sync/pipeline.js";
-import { getPipelineId, getReportId, type Pipe } from "../../_2/index.js";
+import { type Fragment, Lead } from "@kxta/sync/lead.js";
+import { getPipeId, getLeadId, type Pipe } from "../../_2/index.js";
 import { translateUnit } from "../tools/translate/index.js";
 
 
@@ -32,7 +32,7 @@ import { translateUnit } from "../tools/translate/index.js";
  */
 export const TranslationPipe: Pipe = immutable({
 
-	id: getPipelineId("units-translation"),
+	id: getPipeId("units-translation"),
 
 	label: "Units › Translation",
 
@@ -51,21 +51,21 @@ const logger = log(import.meta.url);
 /**
  * Translates the name and description of a unit to English, where no source states them in English.
  *
- * Keeps one derived report per unit, stating the local texts it translated beside their English translation and
- * flagged as generated, so that composition merges the translations at the level of their language tag. The report is
+ * Keeps one derived lead per unit, stating the local texts it translated beside their English translation and
+ * flagged as generated, so that composition merges the translations at the level of their language tag. The lead is
  * redone only when the local texts it was translated from change, and deleted once there is nothing left to translate.
- * A translation that fails leaves the report as it stands, to be tried again on a later build.
+ * A translation that fails leaves the lead as it stands, to be tried again on a later build.
  *
  * @param unit The identifier of the unit
  * @param university The identifier of the university whose language the local texts are written in, if known
- * @param stated The unit as composed from its primary and secondary reports
+ * @param stated The unit as composed from its primary and secondary leads
  */
 export async function translation(
 	unit: Reference, university: Optional<Reference>, stated: Fragment<typeof Unit>
 ): Promise<void> {
 
 	const store = service(createStore);
-	const entry = getReportId(TranslationPipe.id, unit);
+	const entry = getLeadId(TranslationPipe.id, unit);
 
 	const locale = university === undefined ? undefined : getPartner(university).locale;
 
@@ -78,14 +78,14 @@ export async function translation(
 			: stated.definition[locale]
 	};
 
-	const held = await store.lookup({ entry, shape: Report, model: { fragment: {} } });
+	const held = await store.lookup({ entry, shape: Lead, model: { fragment: {} } });
 	const kept: Optional<Fragment<typeof Unit>> = held === undefined ? undefined : JSON.parse(held.fragment); // ours
 
 	if ( locale === undefined || source.name === undefined && source.description === undefined ) {
 
 		if ( held !== undefined ) {
 
-			await store.delete({ entry, shape: Report });
+			await store.delete({ entry, shape: Lead });
 
 			logger.info`withdrawn translation of <${unit}>`;
 
@@ -121,7 +121,7 @@ export async function translation(
 
 			await store.insert({
 				entry,
-				shape: Report,
+				shape: Lead,
 				state: {
 					resource: unit,
 					pipeline: TranslationPipe.id,

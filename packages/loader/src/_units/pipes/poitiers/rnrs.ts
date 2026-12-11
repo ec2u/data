@@ -31,11 +31,11 @@ import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { getPipelineId, getReportId, type Pipe } from "../../../_2/index.js";
+import { getPipeId, getLeadId, Pipe } from "../../../_2/index.js";
 import { execute } from "../../../index.core.js";
 import {
-	type Change, type Fragment, isChanged, Pipeline, Report
-} from "@kxta/sync/pipeline.js";
+	type Change, type Fragment, isChanged, Lead
+} from "@kxta/sync/lead.js";
 import { pinUnitId } from "../../tools/pin/index.js";
 
 
@@ -44,7 +44,7 @@ import { pinUnitId } from "../../tools/pin/index.js";
  */
 export const RNSRPipe: Pipe = immutable({
 
-	id: getPipelineId("units-poitiers-rnsr"),
+	id: getPipeId("units-poitiers-rnsr"),
 
 	label: "Units › Poitiers › RNSR",
 
@@ -66,7 +66,7 @@ const DataURL = "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1
 	+"?where=%22Universit%C3%A9%20de%20Poitiers%22%20in%20tutelles";
 
 /**
- * The least share of the structures with a report that a scan must list before unlisted ones lose their reports.
+ * The least share of the structures with a lead that a scan must list before unlisted ones lose their leads.
  */
 const Quorum = 0.5;
 
@@ -174,13 +174,13 @@ type Structure = {
 /**
  * Creates the discovery pipeline for the French national register of research structures (RNSR).
  *
- * Retrieves the export of the research structures Poitiers University supervises and keeps one report per structure,
+ * Retrieves the export of the research structures Poitiers University supervises and keeps one lead per structure,
  * identified by its national structure number. Names and types are stated in French, as the register states
  * them; the acronym, the website and the register record are carried over. Scientific domains are stated as the
  * EuroSciVoc fields they span; a domain missing from the mapping is logged and left out. An export that fails to be
- * retrieved or parsed fails the run, changing no report at all.
+ * retrieved or parsed fails the run, changing no lead at all.
  *
- * @returns A feed of the changes made to the reports, naming the units they describe: reports stated for the first
+ * @returns A feed of the changes made to the leads, naming the units they describe: leads stated for the first
  * time, stated again with changed content, or deleted as the register no longer lists their structure
  */
 export function RNSR(): Feed<Change> {
@@ -213,36 +213,36 @@ export function RNSR(): Feed<Change> {
 
 			const listed = await pipe(
 				(items(structures))
-				(map(structure => getReportId(RNSRPipeline, structure.numero_national_de_structure)))
+				(map(structure => getLeadId(RNSRPipeline, structure.numero_national_de_structure)))
 				(toSet())
 			);
 
 			const stated = await store.lookup({
 				entry: RNSRPipeline,
-				shape: Pipeline,
-				model: { reports: { id: {}, resource: {} } }
+				shape: Pipe,
+				model: { leads: { id: {}, resource: {} } }
 			});
 
-			const reports = stated?.reports ?? [];
-			const unlisted = reports.filter(report => !listed.has(report.id));
+			const leads = stated?.leads ?? [];
+			const unlisted = leads.filter(lead => !listed.has(lead.id));
 
-			if ( listed.size < reports.length*Quorum ) {
+			if ( listed.size < leads.length*Quorum ) {
 
-				logger.warning`refused withdrawal with <${listed.size}> listed structures for <${reports.length}> reports`;
+				logger.warning`refused withdrawal with <${listed.size}> listed structures for <${leads.length}> leads`;
 
 				return [];
 
 			} else {
 
-				await Promise.all(unlisted.map(async report => {
+				await Promise.all(unlisted.map(async lead => {
 
-					await store.delete({ entry: report.id, shape: Report });
+					await store.delete({ entry: lead.id, shape: Lead });
 
-					logger.info`withdrawn <${report.id}> as <${report.resource}>`;
+					logger.info`withdrawn <${lead.id}> as <${lead.resource}>`;
 
 				}));
 
-				return unlisted.map(report => ({ resource: report.resource, change: "deleted" }));
+				return unlisted.map(lead => ({ resource: lead.resource, change: "deleted" }));
 
 			}
 
@@ -252,12 +252,12 @@ export function RNSR(): Feed<Change> {
 
 	async function state(structure: Structure): Promise<Optional<Change>> {
 
-		const entry = getReportId(RNSRPipeline, structure.numero_national_de_structure);
+		const entry = getLeadId(RNSRPipeline, structure.numero_national_de_structure);
 		const stated = fragment(structure, await parents(structure));
 
 		const stored = await store.lookup({
 			entry,
-			shape: Report,
+			shape: Lead,
 			model: {
 				resource: {},
 				fragment: {}
@@ -272,7 +272,7 @@ export function RNSR(): Feed<Change> {
 
 			await store.insert({
 				entry,
-				shape: Report,
+				shape: Lead,
 				state: {
 					resource: unit,
 					pipeline: RNSRPipeline,
@@ -294,12 +294,12 @@ export function RNSR(): Feed<Change> {
 	async function parents(structure: Structure): Promise<readonly Reference[]> {
 
 		const units = await Promise.all((structure.numero_de_structure_parent ?? []).map(parent => store.lookup({
-			entry: getReportId(RNSRPipeline, parent),
-			shape: Report,
+			entry: getLeadId(RNSRPipeline, parent),
+			shape: Lead,
 			model: { resource: {} }
 		})));
 
-		return units.flatMap(report => report === undefined ? [] : [report.resource]);
+		return units.flatMap(lead => lead === undefined ? [] : [lead.resource]);
 
 	}
 

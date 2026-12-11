@@ -23,7 +23,7 @@
  *
  * - **Discovery**: the discovery pipelines run one after the other, so pins never race, and the shared store and model
  *   are never loaded by several executions at once
- * - **Attention**: each pipeline hands on the changes it makes to its reports, and the handler gathers the units they
+ * - **Attention**: each pipeline hands on the changes it makes to its leads, and the handler gathers the units they
  *   describe as the units needing attention
  * - **Downstream**: curation, composition and reaping run on those units alone, with no scan of the store to find
  *   what changed
@@ -39,14 +39,14 @@
  * The handler stays sound under failure and interruption:
  *
  * - **Isolated pipelines**: a pipeline that fails is logged and skipped, and the others run as planned; the units it
- *   flagged before failing still reach downstream, as each report it committed stands on its own
- * - **Execution records**: an execution is recorded when it starts, links the units whose reports it changes as it
+ *   flagged before failing still reach downstream, as each lead it committed stands on its own
+ * - **Execution records**: an execution is recorded when it starts, links the units whose leads it changes as it
  *   runs, and records its time and status when it ends; a month of executions shows how each pipeline went
- * - **Durable attention**: a unit needs attention while an execution changed one of its reports after its last build,
+ * - **Durable attention**: a unit needs attention while an execution changed one of its leads after its last build,
  *   so a call cut short leaves the units it flagged to the next call instead of losing them
- * - **Single writers**: reports are written by their pipeline alone, executions by discovery and builds by downstream,
+ * - **Single writers**: leads are written by their pipeline alone, executions by discovery and builds by downstream,
  *   so no record is ever written from two sides, and units carry no bookkeeping
- * - **Idempotent stages**: discovery skips unchanged reports and downstream recomputes each unit from the reports
+ * - **Idempotent stages**: discovery skips unchanged leads and downstream recomputes each unit from the leads
  *   backing it, so a stage repeated after an interruption wastes effort and corrupts nothing
  *
  * @module
@@ -67,7 +67,7 @@ import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { cutoff } from "@kxta/flow/cutoff.js";
-import { Build, type Change, Execution, type Fragment, Pipeline, Report } from "@kxta/sync/pipeline.js";
+import { Build, type Change, Execution, type Fragment, Lead } from "@kxta/sync/lead.js";
 import { getBuildId, getExecutionId, Pipe } from "../_2/index.js";
 import { RNSR, RNSRPipe } from "./pipes/poitiers/rnrs.js";
 import { translation, TranslationPipe } from "./curation/translation.js";
@@ -84,7 +84,7 @@ const Budget = 45*60*1000; // ms
 const Retention = 30*24*60*60*1000; // ms
 
 /**
- * The discovery pipelines, in the order they run, each with the feed of the changes it makes to its reports.
+ * The discovery pipelines, in the order they run, each with the feed of the changes it makes to its leads.
  */
 const Pipelines: readonly (readonly [Pipe, () => Feed<Change>])[] = [
 
@@ -93,7 +93,7 @@ const Pipelines: readonly (readonly [Pipe, () => Feed<Change>])[] = [
 ];
 
 /**
- * The curation pipelines, stating the derived reports complementing the reports of discovery.
+ * The curation pipelines, stating the derived leads complementing the leads of discovery.
  */
 const Curators: readonly Pipe[] = [
 
@@ -102,9 +102,9 @@ const Curators: readonly Pipe[] = [
 ];
 
 /**
- * The authorities of reports, from the one whose facts prevail.
+ * The authorities of leads, from the one whose facts prevail.
  */
-const Authorities: readonly Authority[] = ["primary", "secondary", "derived"];
+const Authorities: readonly Authority[] = ["refined", "primary", "secondary", "derived"];
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -120,12 +120,12 @@ const logger = log(import.meta.url);
 type Status = NonNullable<Execution["status"]>
 
 /**
- * The standing of the source a report is taken from.
+ * The standing of the source a lead is taken from.
  */
-type Authority = Report["authority"]
+type Authority = Lead["authority"]
 
 /**
- * A report on a unit, as read for building it.
+ * A lead on a unit, as read for building it.
  */
 type Statement = {
 
@@ -162,7 +162,7 @@ export async function Units(): Promise<void> {
 /**
  * Runs the discovery pipelines one after the other, starting none past the deadline.
  *
- * @returns A promise resolving to the units whose reports the pipelines changed
+ * @returns A promise resolving to the units whose leads the pipelines changed
  */
 async function discover(deadline: AbortSignal): Promise<readonly Reference[]> {
 
@@ -263,7 +263,7 @@ async function settle(units: ReadonlySet<Reference>, deadline: AbortSignal): Pro
 }
 
 /**
- * Builds a unit from its reports, recording the build once curation, composition and reaping are done.
+ * Builds a unit from its leads, recording the build once curation, composition and reaping are done.
  */
 async function build(unit: Reference): Promise<Reference> {
 
@@ -284,11 +284,11 @@ async function build(unit: Reference): Promise<Reference> {
 
 
 /**
- * Complements the reports of a unit with derived reports, each redone only when its own inputs changed.
+ * Complements the leads of a unit with derived leads, each redone only when its own inputs changed.
  */
 async function curate(unit: Reference, stated: readonly Statement[]): Promise<void> {
 
-	// !!! extract the pages the reports point to, classify, link parents and heads
+	// !!! extract the pages the leads point to, classify, link parents and heads
 
 	const backing = stated.filter(isBacking);
 
@@ -299,11 +299,11 @@ async function curate(unit: Reference, stated: readonly Statement[]): Promise<vo
 }
 
 /**
- * Publishes a unit composed from its reports, each fact taken from the report of highest authority stating it.
+ * Publishes a unit composed from its leads, each fact taken from the lead of highest authority stating it.
  *
- * Language maps are merged at the level of their language tags, so that each text comes from the report of highest
- * authority stating it in that language. Completes what no report states: the label, and the university as parent of
- * a unit stated as part of no other. A unit backed by no primary or secondary report is left to {@link reap}, and one
+ * Language maps are merged at the level of their language tags, so that each text comes from the lead of highest
+ * authority stating it in that language. Completes what no lead states: the label, and the university as parent of
+ * a unit stated as part of no other. A unit backed by no primary or secondary lead is left to {@link reap}, and one
  * named in no English is left unpublished until curation translates its name.
  */
 async function compose(unit: Reference, stated: readonly Statement[]): Promise<void> {
@@ -360,7 +360,7 @@ async function compose(unit: Reference, stated: readonly Statement[]): Promise<v
 }
 
 /**
- * Removes a unit no primary or secondary report backs any longer, together with the derived reports still attached
+ * Removes a unit no primary or secondary lead backs any longer, together with the derived leads still attached
  * to it.
  */
 async function reap(unit: Reference, stated: readonly Statement[]): Promise<void> {
@@ -369,7 +369,7 @@ async function reap(unit: Reference, stated: readonly Statement[]): Promise<void
 
 		const store = service(createStore);
 
-		await Promise.all(stated.map(({ id }) => store.delete({ entry: id, shape: Report })));
+		await Promise.all(stated.map(({ id }) => store.delete({ entry: id, shape: Lead })));
 		await store.delete({ entry: unit, shape: Unit });
 
 		logger.info`reaped <${unit}>`;
@@ -380,9 +380,9 @@ async function reap(unit: Reference, stated: readonly Statement[]): Promise<void
 
 
 /**
- * Reads the reports on a unit stated by every pipeline, from the one whose facts prevail.
+ * Reads the leads on a unit stated by every pipeline, from the one whose facts prevail.
  *
- * Reports of equal authority keep the order of the pipelines stating them.
+ * Leads of equal authority keep the order of the pipelines stating them.
  */
 async function statements(unit: Reference): Promise<readonly Statement[]> {
 
@@ -392,9 +392,9 @@ async function statements(unit: Reference): Promise<readonly Statement[]> {
 
 		const held = await store.lookup({
 			entry: pipeline.id,
-			shape: Pipeline,
+			shape: Pipe,
 			model: {
-				reports: {
+				leads: {
 					id: {},
 					authority: {},
 					fragment: {},
@@ -403,7 +403,7 @@ async function statements(unit: Reference): Promise<readonly Statement[]> {
 			}
 		});
 
-		return (held?.reports ?? []).map(({ id, authority, fragment }): Statement => ({
+		return (held?.leads ?? []).map(({ id, authority, fragment }): Statement => ({
 			pipeline,
 			id,
 			authority,
@@ -417,21 +417,21 @@ async function statements(unit: Reference): Promise<readonly Statement[]> {
 }
 
 /**
- * Checks whether a report backs the existence of the unit it describes.
+ * Checks whether a lead backs the existence of the unit it describes.
  *
- * @returns true if the report is taken from a primary or secondary source; false otherwise
+ * @returns true if the lead is taken from a primary or secondary source; false otherwise
  */
 function isBacking({ authority }: Statement): boolean {
 
-	return authority !== "derived";
+	return authority === "primary" || authority === "secondary";
 
 }
 
 /**
- * Merges the fragments of a list of reports, from the one whose facts prevail.
+ * Merges the fragments of a list of leads, from the one whose facts prevail.
  *
- * Each member is taken from the first report stating it, except language maps, merged at the level of their language
- * tags, so that each text is taken from the first report stating it in that language.
+ * Each member is taken from the first lead stating it, except language maps, merged at the level of their language
+ * tags, so that each text is taken from the first lead stating it in that language.
  */
 function merge(stated: readonly Statement[]): Fragment<typeof Unit> {
 
@@ -479,7 +479,7 @@ async function started(pipeline: Pipe): Promise<Reference> {
 
 	const held = await store.lookup({
 		entry: pipeline.id,
-		shape: Pipeline,
+		shape: Pipe,
 		model: { executions: { id: {}, started: {} } }
 	});
 
@@ -504,7 +504,7 @@ async function started(pipeline: Pipe): Promise<Reference> {
 }
 
 /**
- * Records a change a pipeline execution made to its reports, linking the unit the report describes.
+ * Records a change a pipeline execution made to its leads, linking the unit the lead describes.
  *
  * @returns A promise resolving to the unit
  */
@@ -589,7 +589,7 @@ async function pending(): Promise<readonly Reference[]> {
 
 	const held = await Promise.all(Pipelines.map(([pipeline]) => store.lookup({
 		entry: pipeline.id,
-		shape: Pipeline,
+		shape: Pipe,
 		model: { executions: { started: {}, created: {}, updated: {}, deleted: {} } }
 	})));
 
@@ -614,7 +614,7 @@ async function pending(): Promise<readonly Reference[]> {
 }
 
 /**
- * Records the build of a unit, stamped with its start, so that a report changed while it ran leaves the unit due.
+ * Records the build of a unit, stamped with its start, so that a lead changed while it ran leaves the unit due.
  */
 async function record(unit: Reference, start: string): Promise<void> {
 
