@@ -50,6 +50,7 @@ export type Scanner = State<typeof Scanner>
  */
 export type Scan = State<typeof Scan>
 
+
 /**
  * Resource as a single lead describes it.
  *
@@ -60,6 +61,8 @@ export type Scan = State<typeof Scan>
  */
 export type Fragment<S extends Lazy<ResourceShape>> = Partial<State<S>>
 
+
+//// !!! ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * Build of a resource from its leads, as last made.
@@ -94,7 +97,7 @@ export type Change = {
  * Partial description of a resource, taken from a single data source.
  *
  * A resource is composed from all the leads describing it. The lead keeps its {@link Fragment} as opaque JSON, so
- * one lead shape serves every kind of resource, and only the scanner stating a lead can read its fragment.
+ * one lead shape serves every kind of resource, and only the scanner stating a lead can read its content.
  */
 export function Lead() {
 	return resource({
@@ -105,23 +108,6 @@ export function Lead() {
 	}, {
 
 		id: id(),
-
-		resource: required(iri, {
-
-			name: "Described Resource",
-			description: "Resource the lead describes."
-
-		}),
-
-		scanner: required(reference(Scanner), {
-
-			forward: base,
-			reverse: base.lead,
-
-			name: "Lead Scanner",
-			description: "Scanner stating the lead."
-
-		}),
 
 		authority: required(string("refined", "primary", "secondary", "derived"), {
 
@@ -139,10 +125,27 @@ export function Lead() {
 
 		}),
 
-		fragment: required(string, {
+		resource: required(iri, {
 
-			name: "Partial Resource",
-			description: "Resource members the lead states, serialised as JSON."
+			name: "Lead Subject",
+			description: "Resource the lead describes."
+
+		}),
+
+		content: required(string, {
+
+			name: "Lead Content",
+			description: "Partial description of the lead subject, serialised as JSON."
+
+		}),
+
+		scanner: required(reference(Scanner), {
+
+			forward: base,
+			reverse: base.lead,
+
+			name: "Lead Scanner",
+			description: "Scanner stating the lead."
 
 		})
 

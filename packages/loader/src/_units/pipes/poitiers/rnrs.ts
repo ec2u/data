@@ -261,13 +261,13 @@ export function RNSR(): Feed<Change> {
 			shape: Lead,
 			model: {
 				resource: {},
-				fragment: {}
+				content: {}
 			}
 		});
 
 		const unit = stored?.resource ?? await pinUnitId(poitiers.id, stated);
 
-		if ( isSame(stated, opt(stored?.fragment, JSON.parse)) ) {
+		if ( isSame(stated, opt(stored?.content, JSON.parse)) ) {
 
 			return undefined;
 
@@ -282,7 +282,7 @@ export function RNSR(): Feed<Change> {
 					resource: unit,
 					scanner: RNSRPipeline,
 					authority: "primary",
-					fragment: JSON.stringify(stated)
+					content: JSON.stringify(stated)
 				}
 			});
 

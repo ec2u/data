@@ -397,17 +397,17 @@ async function statements(unit: Reference): Promise<readonly Statement[]> {
 				leads: {
 					id: {},
 					authority: {},
-					fragment: {},
+					content: {},
 					"?resource": [unit] // !!! DSL
 				}
 			}
 		});
 
-		return (held?.leads ?? []).map(({ id, authority, fragment }): Statement => ({
+		return (held?.leads ?? []).map(({ id, authority, content }): Statement => ({
 			pipeline,
 			id,
 			authority,
-			fragment: JSON.parse(fragment) // trusted, as stated by the pipelines themselves
+			fragment: JSON.parse(content) // trusted, as stated by the pipelines themselves
 		}));
 
 	}));

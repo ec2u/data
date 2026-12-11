@@ -78,8 +78,8 @@ export async function translation(
 			: stated.definition[locale]
 	};
 
-	const held = await store.lookup({ entry, shape: Lead, model: { fragment: {} } });
-	const kept: Optional<Fragment<typeof Unit>> = held === undefined ? undefined : JSON.parse(held.fragment); // ours
+	const held = await store.lookup({ entry, shape: Lead, model: { content: {} } });
+	const kept: Optional<Fragment<typeof Unit>> = held === undefined ? undefined : JSON.parse(held.content); // ours
 
 	if ( locale === undefined || source.name === undefined && source.description === undefined ) {
 
@@ -126,7 +126,7 @@ export async function translation(
 					resource: unit,
 					scanner: TranslationPipe.id,
 					authority: "derived",
-					fragment: JSON.stringify(fragment)
+					content: JSON.stringify(fragment)
 				}
 			});
 
