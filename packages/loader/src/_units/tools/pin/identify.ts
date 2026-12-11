@@ -14,23 +14,20 @@
  * limitations under the License.
  */
 
-import type { Unit } from "@ec2u/data-shared/units/index.js";
 import type { Optional } from "@grafctory/core";
 import { intersects } from "@grafctory/core/arrays";
 import type { Reference } from "@grafctory/qest/state";
-import type { Fragment } from "../../../_2/index.js";
-import { type Candidates, getUnitKeys } from "./index.core.js";
+import type { Entry, Keys } from "./index.core.js";
 
 
 /**
  * Matches a fragment on the identifiers and website hosts shared beyond a single source.
  */
-export function identify(fragment: Fragment<typeof Unit>, candidates: Candidates): Optional<Reference> {
+export function identify(keys: Keys, candidates: readonly Entry[]): Optional<Reference> {
 
-	const keys = getUnitKeys(fragment);
-
-	return [...candidates].find(([, candidate]) => intersects([candidate.ids, keys.ids])
-		|| intersects([candidate.hosts, keys.hosts])
-	)?.[0];
+	return candidates
+		.filter(([, candidate]) => intersects([candidate.ids, keys.ids]) || intersects([candidate.hosts, keys.hosts]))
+		.map(([unit]) => unit)
+		.at(0);
 
 }

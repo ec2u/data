@@ -14,11 +14,9 @@
  * limitations under the License.
  */
 
-import type { Unit } from "@ec2u/data-shared/units/index.js";
 import type { Optional } from "@grafctory/core";
 import type { Reference } from "@grafctory/qest/state";
-import type { Fragment } from "../../../_2/index.js";
-import { type Candidates, getUnitKeys, rank } from "./index.core.js";
+import { type Entry, type Keys, rank } from "./index.core.js";
 
 
 /**
@@ -32,10 +30,11 @@ const MatchThreshold = 0.85;
 /**
  * Matches a fragment on how closely it resembles a unit of its university.
  */
-export function score(fragment: Fragment<typeof Unit>, candidates: Candidates): Optional<Reference> {
+export function score(keys: Keys, candidates: readonly Entry[]): Optional<Reference> {
 
-	const [[unit, score] = [undefined, 0]] = rank(getUnitKeys(fragment), candidates);
-
-	return score >= MatchThreshold ? unit : undefined;
+	return rank(keys, candidates)
+		.filter(([, score]) => score >= MatchThreshold)
+		.map(([unit]) => unit)
+		.at(0);
 
 }

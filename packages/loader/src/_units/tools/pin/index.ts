@@ -32,7 +32,7 @@ import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import type { Fragment } from "../../../_2/index.js";
 import { identify } from "./identify.js";
-import { getUnitKeys } from "./index.core.js";
+import { type Entry, getUnitKeys } from "./index.core.js";
 import { judge } from "./judge.js";
 import { score } from "./score.js";
 
@@ -68,11 +68,13 @@ export async function pinUnitId(university: Reference, fragment: Fragment<typeof
 
 	});
 
-	const candidates = new Map((stated?.resources ?? []).map(unit => [unit.id, getUnitKeys(unit)]));
+	const candidates = (stated?.resources ?? []).map((unit): Entry => [unit.id, getUnitKeys(unit)]);
 
-	return identify(fragment, candidates)
-		?? score(fragment, candidates)
-		?? await judge(fragment, candidates)
+	const keys = getUnitKeys(fragment);
+
+	return identify(keys, candidates)
+		?? score(keys, candidates)
+		?? await judge(keys, candidates)
 		?? getUnitId(university, crypto.randomUUID());
 
 }

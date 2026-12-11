@@ -14,11 +14,9 @@
  * limitations under the License.
  */
 
-import type { Unit } from "@ec2u/data-shared/units/index.js";
 import type { Optional } from "@grafctory/core";
 import type { Reference } from "@grafctory/qest/state";
-import type { Fragment } from "../../../_2/index.js";
-import { type Candidates, getUnitKeys, rank } from "./index.core.js";
+import { type Entry, type Keys, rank } from "./index.core.js";
 
 
 /**
@@ -37,12 +35,9 @@ const ShortlistSize = 5;
 /**
  * Asks the model which of the units closest to a fragment it stands for, if any.
  */
-export async function judge(
-	fragment: Fragment<typeof Unit>,
-	candidates: Candidates
-): Promise<Optional<Reference>> {
+export async function judge(keys: Keys, candidates: readonly Entry[]): Promise<Optional<Reference>> {
 
-	const shortlist = rank(getUnitKeys(fragment), candidates)
+	const shortlist = rank(keys, candidates)
 		.filter(([, score]) => score >= CandidateThreshold)
 		.slice(0, ShortlistSize);
 

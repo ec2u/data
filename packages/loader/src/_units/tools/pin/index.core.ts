@@ -41,9 +41,9 @@ const ParentsWeight = 0.15;
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * The units a fragment may stand for, each with its match keys.
+ * A unit a fragment may stand for, with its match keys.
  */
-export type Candidates = ReadonlyMap<Reference, Keys>
+export type Entry = readonly [unit: Reference, keys: Keys]
 
 /**
  * A unit a fragment may stand for, with the score of how closely its keys resemble those of the fragment.
@@ -95,9 +95,9 @@ export function getUnitKeys(fragment: Fragment<typeof Unit>): Keys {
 /**
  * Ranks candidate units by how closely their keys resemble fragment keys, closest first.
  */
-export function rank(keys: Keys, candidates: Candidates): readonly Match[] {
+export function rank(keys: Keys, candidates: readonly Entry[]): readonly Match[] {
 
-	return [...candidates]
+	return candidates
 		.map(([unit, candidate]): Match => [unit,
 			WordsWeight*similarity(candidate.words, keys.words)
 			+HostsWeight*(intersects([candidate.hosts, keys.hosts]) ? 1 : 0)
