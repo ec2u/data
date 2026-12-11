@@ -17,7 +17,7 @@
 import { poitiers } from "@ec2u/data-shared/index.core.js";
 import { euroscivoc } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
 import { getConceptId } from "@ec2u/data-shared/taxonomies/index.js";
-import { getUnitId, type Unit } from "@ec2u/data-shared/units/index.js";
+import { type Unit } from "@ec2u/data-shared/units/index.js";
 import { type Nullable, opt } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
@@ -25,8 +25,8 @@ import { createStore } from "@grafctory/data-store";
 import { fetch } from "@grafctory/data-url";
 import { type Feed, pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { toSet } from "@grafctory/flow/sinks";
-import { chain, flat, fork, map, tee } from "@grafctory/flow/tasks";
+import { toArray, toSet } from "@grafctory/flow/sinks";
+import { chain, flat, fork, map, peek, tee } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
@@ -114,6 +114,7 @@ const logger = log(import.meta.url);
 if ( import.meta.main ) {
 	await execute(() => pipe(
 		(items(RNSR()))
+		(peek(console.log))
 		(toSet())
 	));
 }
@@ -177,46 +178,96 @@ export function RNSR(): Feed<Reference> {
 
 
 	function insert(): Task<Structure, Reference> {
-		return fork(Concurrency, flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
+		return chain(async (feed: Feed<Structure>): Promise<Feed<Reference>> => {
 
-			const entry = getLeadId(PipeId, structure.numero_national_de_structure);
-			const state = fragment(structure);
+			// the units pinned so far, keyed by structure number: structures are drawn parents first, so a structure
+			// finds the promises of the units its parents are pinned to, and links them once they settle
 
-			const stored = await store.lookup({
+			const pinned = new Map<string, Promise<Reference>>();
+
+			return pipe(
+				(items(order(await pipe((items(feed))(toArray())))))
+				(fork(Concurrency, flat(map((structure: Structure): Promise<readonly Reference[]> => {
+
+					const statement = state(structure, Promise.all((structure.numero_de_structure_parent ?? [])
+						.flatMap(parent => pinned.get(parent) ?? [])
+					));
+
+					pinned.set(structure.numero_national_de_structure, statement.then(([unit]) => unit));
+
+					return statement.then(([unit, changed]) => changed ? [unit] : []);
+
+				}))))
+			);
+
+		});
+	}
+
+	/**
+	 * Orders structures parents first, so that every structure follows the structures it is part of.
+	 */
+	function order(structures: readonly Structure[]): readonly Structure[] {
+
+		const parents = new Map(structures.map(structure => [
+			structure.numero_national_de_structure,
+			structure.numero_de_structure_parent ?? []
+		]));
+
+		const depth = (code: string, path: ReadonlySet<string>): number => path.has(code) ? 0 : Math.max(0,
+			...(parents.get(code) ?? []).map(parent => parents.has(parent) ? 1+depth(parent, new Set([...path, code])) : 0)
+		);
+
+		return structures
+			.map((structure): readonly [Structure, number] => [structure, depth(structure.numero_national_de_structure, new Set())])
+			.sort(([, x], [, y]) => x-y)
+			.map(([structure]) => structure);
+
+	}
+
+	/**
+	 * States the lead of a structure, pinning its unit on first sight.
+	 *
+	 * @returns A promise resolving to the unit the structure is pinned to, and whether its lead was stated or changed
+	 */
+	async function state(structure: Structure, parents: Promise<readonly Reference[]>): Promise<readonly [Reference, boolean]> {
+
+		const entry = getLeadId(PipeId, structure.numero_national_de_structure);
+		const stated = fragment(structure, await parents);
+
+		const stored = await store.lookup({
+			entry,
+			shape: Lead,
+			model: {
+				resource: {},
+				fragment: {}
+			}
+		});
+
+		const unit = stored?.resource ?? await pinUnitId(poitiers.id, stated);
+
+		if ( isChanged(stated, opt(stored?.fragment, JSON.parse)) ) {
+
+			logger.info`stated <${structure.numero_national_de_structure}> ${structure.libelle} as <${unit}>`;
+
+			await store.insert({
 				entry,
 				shape: Lead,
-				model: {
-					resource: {},
-					fragment: {}
+				state: {
+					resource: unit,
+					pipe: PipeId,
+					authority: "primary",
+					fragment: JSON.stringify(stated)
 				}
 			});
 
-			const unit = stored?.resource ?? await pinUnitId(poitiers.id, state);
+			return [unit, true];
 
-			if ( isChanged(state, opt(stored?.fragment, JSON.parse)) ) {
+		} else {
 
-				logger.info`stated <${structure.numero_national_de_structure}> ${structure.libelle} as <${unit}>`;
+			return [unit, false];
 
-				await store.insert({
-					entry,
-					shape: Lead,
-					state: {
-						resource: unit,
-						pipe: PipeId,
-						authority: "primary",
-						fragment: JSON.stringify(state)
-					}
-				});
+		}
 
-				return [unit];
-
-			} else {
-
-				return [];
-
-			}
-
-		})));
 	}
 
 	function remove(): Task<Structure, Reference> {
@@ -274,12 +325,10 @@ export function RNSR(): Feed<Reference> {
 		type_de_structure,
 		domaine_scientifique,
 
-		numero_de_structure_parent,
-
 		prenom_du_responsable,
 		nom_du_responsable
 
-	}: Structure): Fragment<typeof Unit> {
+	}: Structure, parents: readonly Reference[]): Fragment<typeof Unit> {
 
 		return immutable({
 
@@ -294,9 +343,7 @@ export function RNSR(): Feed<Reference> {
 			type: opt(type_de_structure ?? undefined, type => ({ [poitiers.locale]: type })),
 			subject: (domaine_scientifique ?? []).flatMap(subjects),
 
-			unitOf: opt(numero_de_structure_parent ?? undefined, parents => parents.length === 0 ? undefined
-				: nonempty(parents.map(parent => getUnitId(poitiers.id, parent)))
-			)
+			unitOf: parents.length === 0 ? undefined : nonempty(parents)
 
 			// !!! only the IRI of each head is kept and the name is dropped, so no person record can be created for it
 

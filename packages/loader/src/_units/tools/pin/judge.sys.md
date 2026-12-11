@@ -41,5 +41,6 @@ Generate a JSON object with a single property:
 # Guidelines
 
 - Names in different languages may describe the same unit: judge on meaning, not on wording.
-- A shared website host is strong evidence only when it is specific to the unit, not shared by the whole university.
+- A shared website host is weak evidence: one site may describe several units, such as a laboratory and its teams, or
+  the whole university.
 - A conflicting identifier or parent is strong evidence against a match.

@@ -27,15 +27,15 @@ const logger = log(import.meta.url);
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Matches a fragment on the identifiers and website hosts shared beyond a single source.
+ * Matches a fragment on the identifiers shared beyond a single source.
+ *
+ * Website hosts are no evidence of identity here, as one site may describe several units, such as a laboratory and its
+ * teams: they only weigh in the score.
  */
 export function identify(keys: Keys, entries: readonly Entry[]): Optional<Reference> {
 
 	const [unit, shared] = entries
-		.map(([unit, known]): readonly [Reference, readonly string[]] => [unit, [
-			...intersection([known.ids, keys.ids]),
-			...intersection([known.hosts, keys.hosts])
-		]])
+		.map(([unit, known]): readonly [Reference, readonly string[]] => [unit, intersection([known.ids, keys.ids])])
 		.find(([, shared]) => shared.length > 0) ?? [];
 
 	if ( unit === undefined ) {
