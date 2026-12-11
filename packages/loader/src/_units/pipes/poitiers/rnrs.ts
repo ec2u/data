@@ -18,7 +18,7 @@ import { poitiers } from "@ec2u/data-shared/index.core.js";
 import { euroscivoc } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
 import { getConceptId } from "@ec2u/data-shared/taxonomies/index.js";
 import { type Unit } from "@ec2u/data-shared/units/index.js";
-import { type Nullable, opt } from "@grafctory/core";
+import { type Nullable, opt, type Optional } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
 import { createStore } from "@grafctory/data-store";
@@ -34,7 +34,7 @@ import { log } from "@grafctory/tape";
 import { getLeadId, getPipeId } from "../../../_2/ec2u.js";
 import { execute } from "../../../index.core.js";
 import {
-	type Fragment, isChanged, Lead, Pipe
+	type Change, type Fragment, isChanged, Lead, Pipe
 } from "../../../_2/index.js";
 import { pinUnitId } from "../../tools/pin/index.js";
 
@@ -160,10 +160,10 @@ type Structure = {
  * EuroSciVoc fields they span; a domain missing from the mapping is logged and left out. An export that fails to be
  * retrieved or parsed fails the run, changing no lead at all.
  *
- * @returns A feed of the units needing attention: those whose lead was stated or changed, and those whose lead
- * was withdrawn as the register no longer lists their structure
+ * @returns A feed of the changes made to the leads, naming the units they describe: leads stated for the first time,
+ * stated again with changed content, or deleted as the register no longer lists their structure
  */
-export function RNSR(): Feed<Reference> {
+export function RNSR(): Feed<Change> {
 
 	const store = service(createStore);
 
@@ -178,18 +178,18 @@ export function RNSR(): Feed<Reference> {
 	);
 
 
-	function insert(): Task<Structure, Reference> {
-		return fork(Concurrency, flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
+	function insert(): Task<Structure, Change> {
+		return fork(Concurrency, flat(map(async (structure: Structure): Promise<readonly Change[]> => {
 
-			const [unit, changed] = await state(structure);
+			const change = await state(structure);
 
-			return changed ? [unit] : [];
+			return change === undefined ? [] : [change];
 
 		})));
 	}
 
-	function remove(): Task<Structure, Reference> {
-		return chain(async (structures: Feed<Structure>): Promise<readonly Reference[]> => {
+	function remove(): Task<Structure, Change> {
+		return chain(async (structures: Feed<Structure>): Promise<readonly Change[]> => {
 
 			const listed = await pipe(
 				(items(structures))
@@ -222,7 +222,7 @@ export function RNSR(): Feed<Reference> {
 
 				}));
 
-				return unlisted.map(lead => lead.resource);
+				return unlisted.map(lead => ({ resource: lead.resource, change: "deleted" }));
 
 			}
 
@@ -230,7 +230,7 @@ export function RNSR(): Feed<Reference> {
 	}
 
 
-	async function state(structure: Structure): Promise<readonly [Reference, boolean]> {
+	async function state(structure: Structure): Promise<Optional<Change>> {
 
 		const entry = getLeadId(PipeId, structure.numero_national_de_structure);
 		const stated = fragment(structure, await parents(structure));
@@ -261,11 +261,11 @@ export function RNSR(): Feed<Reference> {
 				}
 			});
 
-			return [unit, true];
+			return { resource: unit, change: stored === undefined ? "created" : "updated" };
 
 		} else {
 
-			return [unit, false];
+			return undefined;
 
 		}
 

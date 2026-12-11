@@ -17,8 +17,9 @@
 import { integer } from "@grafctory/blue/number";
 import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource, type ResourceShape } from "@grafctory/blue/resource";
-import { iri, markdown, string, text, timestamp } from "@grafctory/blue/string";
+import { duration, iri, markdown, string, text, timestamp } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
+import type { Reference } from "@grafctory/qest/state";
 import type { Lazy, Optional, Value } from "@grafctory/core";
 import { base } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
@@ -27,9 +28,19 @@ import { content, outcome, timeline } from "./page.core.js";
 
 
 /**
- * Pipeline ingesting a data source, with the leads it states.
+ * Pipeline ingesting a data source, with the leads it states and its recent executions.
  */
 export type Pipe = State<typeof Pipe>
+
+/**
+ * Single execution of an ingestion pipeline, with its outcome.
+ */
+export type Execution = State<typeof Execution>
+
+/**
+ * Build of a resource from its leads, as last made.
+ */
+export type Build = State<typeof Build>
 
 /**
  * Partial description of a resource, as stated by a single data source.
@@ -43,6 +54,16 @@ export type Lead = State<typeof Lead>
  */
 export type Page = State<typeof Page>
 
+
+/**
+ * A change a pipeline made to its leads, naming the resource the lead describes.
+ */
+export type Change = {
+
+	readonly resource: Reference
+	readonly change: "created" | "updated" | "deleted"
+
+}
 
 /**
  * A resource as one data source describes it.
@@ -98,6 +119,134 @@ export function Pipe() {
 			name: "Source Leads",
 			description: "Partial descriptions of resources taken from the ingested data source."
 
+		}),
+
+		executions: multiple(reference(Execution), {
+
+			foreign: true,
+			captive: true,
+
+			forward: base.execution,
+
+			name: "Pipeline Executions",
+			description: "Executions of the pipeline over the retention period, each with its outcome."
+
+		})
+
+	});
+}
+
+/**
+ * Single execution of an ingestion pipeline, with its outcome.
+ *
+ * An execution is recorded as it starts, so one with no status was still running or was stopped before it could
+ * record its outcome.
+ */
+export function Execution() {
+	return resource({
+
+		name: "Pipeline Execution",
+		description: "Single execution of an ingestion pipeline, with its outcome."
+
+	}, {
+
+		id: id(),
+
+
+		pipe: required(reference(Pipe), {
+
+			forward: base,
+			reverse: base.execution,
+
+			name: "Ingestion Pipeline",
+			description: "Pipeline the execution runs."
+
+		}),
+
+
+		started: required(timestamp(), {
+
+			name: "Start Time",
+			description: "UTC timestamp of the start of the execution."
+
+		}),
+
+		elapsed: optional(duration(), {
+
+			name: "Elapsed Time",
+			description: "Time taken by the execution."
+
+		}),
+
+
+		status: optional(string("success", "timeout", "failure"), {
+
+			name: "Execution Status",
+			description: dedent`
+				Outcome of the execution, absent while it runs.
+
+				- \`success\`: the execution ran to the end of its data source
+				- \`timeout\`: the execution was stopped at its deadline
+				- \`failure\`: the execution was stopped by an error
+			`
+
+		}),
+
+
+		created: multiple(iri, {
+
+			name: "Resources with Created Leads",
+			description: "Resources described by the leads the execution stated for the first time."
+
+		}),
+
+		updated: multiple(iri, {
+
+			name: "Resources with Updated Leads",
+			description: "Resources described by the leads the execution stated again with changed content."
+
+		}),
+
+		deleted: multiple(iri, {
+
+			name: "Resources with Deleted Leads",
+			description: "Resources described by the leads the execution deleted."
+
+		})
+
+	});
+}
+
+/**
+ * Build of a resource from its leads, as last made.
+ *
+ * A resource is due for a new build while an execution changed one of its leads after its last build; the build is
+ * recorded apart from the resource and its leads, so that pipelines and builds never write the same record.
+ */
+export function Build() {
+	return resource({
+
+		name: "Resource Build",
+		description: "Build of a resource from its leads, as last made."
+
+	}, {
+
+		id: id(),
+
+
+		built: required(timestamp(), {
+
+			name: "Build Time",
+			description: "UTC timestamp of the start of the last build of the resource."
+
+		}),
+
+
+		resource: required(iri, {
+
+			name: "Built Resource",
+			description: "Resource built from its leads."
+
 		})
 
 	});
@@ -118,6 +267,7 @@ export function Lead() {
 	}, {
 
 		id: id(),
+
 
 		resource: required(iri, {
 

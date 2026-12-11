@@ -16,7 +16,7 @@ seeds of each university.
 - **Pipe**: an ingestion pipeline harvesting one data source and stating what it finds as leads, whether it reads a
 	register, a sheet or, as a discovery agent, a site to navigate
 - **Lead**: the record linking a unit to one pipeline and to the fragment it states, with the authority its facts carry;
-	the pipeline names the lead from a key of its own and is the only one to write and withdraw it, and a unit exists only
+	the pipeline names the lead from a key of its own and is the only one to write and delete it, and a unit exists only
 	as long as some primary or secondary lead names it
 
 The implementation is a second-generation attempt, to be factored out for other datasets once proven. Pipelines, leads
@@ -47,19 +47,19 @@ One handler runs the whole dataset, in two stages over one store of pages, leads
 seeds say as leads; downstream turns the leads of the units that moved into published units, with no scan of the store
 to find them.
 
-| Stage    | Responsibility                                                         | Runs when                  |
-|----------|------------------------------------------------------------------------|----------------------------|
-| Discover | Scan a seed, state a lead for each unit it names, withdraw leads lost  | the pipeline is due        |
-| Curate   | Complement the leads of a unit with leads of its own                   | a lead of the unit changed |
-| Compose  | Build the published unit from its leads                                | a lead of the unit changed |
-| Reap     | Remove a unit no lead backs any longer, and delete its withdrawn leads | a lead of the unit changed |
+| Stage    | Responsibility                                                        | Runs when                  |
+|----------|-----------------------------------------------------------------------|----------------------------|
+| Discover | Scan a seed, state a lead for each unit it names, delete leads lost   | the pipeline is due        |
+| Curate   | Complement the leads of a unit with leads of its own                  | a lead of the unit changed |
+| Compose  | Build the published unit from its leads                               | a lead of the unit changed |
+| Reap     | Remove a unit no lead backs any longer, with the leads still attached | a lead of the unit changed |
 
 ## Scheduling
 
 Discovery pipelines never run at the same time. Pinning reads the units a university holds and names a new one where
 none matches, so two pipelines meeting the same new unit at once would each name it. The store and the model are also
-shared by every pipeline, and several runs at once would overload them. The handler therefore runs all pipelines, of
-every university, in a single sequence, so pinning needs no lock.
+shared by every pipeline, and several executions at once would overload them. The handler therefore runs all pipelines,
+of every university, in a single sequence, so pinning needs no lock.
 
 The handler staggers the work itself: the scheduler calls it often, each call starts only the pipelines due by their own
 cadence and cuts work off at its deadline, and what is left waits for the next call. Pipelines are expected to be
@@ -67,10 +67,11 @@ incremental and quick once the store is primed, priming included from a workstat
 it committed and retracts nothing, its scan never having completed; a long-running pipeline, such as a crawler, paces
 itself across calls from its own progress.
 
-The store keeps what a call must hand on to the next one, and never on units. Each lead records when its pipeline last
-changed it and when downstream last settled its unit, so a unit needs attention while any of its leads changed since.
-Each pipeline records the start, outcome and tally of its last execution, which settles when it is next due and shows
-how it last went.
+The store keeps what a call must hand on to the next one in records of their own, each with a single writer, and never
+on leads or units. Each execution of a pipeline is recorded as it starts, links the units whose leads it created,
+updated or deleted as it goes, and is completed with its time and status as it ends; the latest settles when the
+pipeline is next due, and the executions of the last month show how it went. Each unit has a build, recording when
+downstream last started building it, so a unit needs attention while an execution started after its build links it.
 
 ## Discovery
 
@@ -81,10 +82,10 @@ once, when its first lead proposes it, and every later lead from any seed attach
 state; names, websites and parents only weigh in a score, as one site may describe several units.
 
 Each pipeline owns the lifecycle of its leads. It names each lead from a key of its own, such as a national number or a
-page address, rewrites the lead when what the seed states changes, and marks it as withdrawn once the seed no longer
-names the unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone. A
-withdrawn lead stays until downstream has settled its unit and then deletes it, so a run cut short still leaves the unit
-due for attention; a lead the seed names again before then is simply stated anew.
+page address, rewrites the lead when what the seed states changes, and deletes it once the seed no longer names the
+unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone. Every change it
+makes is handed on to the handler, which links its unit on the execution, so a deleted lead still leaves its unit due
+for attention.
 
 ### Web Discovery
 
@@ -96,7 +97,7 @@ its own:
 - **Page roles**: a page may list units, describe one, or hold nothing of interest; only the first two yield leads, and
 	the agent remembers the role it gave each page version, so an unchanged page is not judged again
 - **Complete crawl**: a crawl is complete only once every page in scope has been visited or was found unchanged, and
-	only a complete crawl lets the agent withdraw the leads it no longer finds on any of the pages in scope
+	only a complete crawl lets the agent delete the leads it no longer finds on any of the pages in scope
 
 ## Curation
 
@@ -121,9 +122,8 @@ Composition is the only process building published units, and it calls no model:
 ## Reaping
 
 The reaper removes a unit as soon as no primary or secondary lead backs it, together with the leads still attached to
-it, and deletes the withdrawn leads of the units that live on; a withdrawn lead backs no unit and states no facts. The
-leads of curation and of institute sheets are stated as derived: their facts are composed like any other, but they never
-keep a unit alive, so a unit lives as long as a seed proposing units names it.
+it. The leads of curation and of institute sheets are stated as derived: their facts are composed like any other, but
+they never keep a unit alive, so a unit lives as long as a seed proposing units names it.
 
 ## Maintenance
 
@@ -132,11 +132,11 @@ Every correction is a change to leads, recorded as data the pipelines respect, a
 involved like any others:
 
 - **Detach**: a lead pinned to the wrong unit is detached with an exclusion naming that unit, which only an operator
-	writes and the pin respects, so the next run pins the lead elsewhere rather than repeating the mistake
+	writes and the pin respects, so the next execution pins the lead elsewhere rather than repeating the mistake
 - **Merge**: two units that turn out to be one are merged by moving the leads of one onto the other; the name of the
 	absorbed unit stays as an alias of the surviving one, so institute sheets and outside links keep resolving
-- **Split**: a unit that turns out to be two is split by detaching the leads of the second one with an exclusion
-	naming the first, so the next run pins them apart and names the second unit anew
+- **Split**: a unit that turns out to be two is split by detaching the leads of the second unit, each with an
+	exclusion naming the first, so that the next execution of their pipelines pins them apart and names the second anew
 
 # Pages
 
@@ -157,14 +157,14 @@ change in cleaning re-keys those records from the kept snapshot rather than fetc
 
 - **Stable identity**: a lead is named from what its seed lists, never from what a page says about itself
 - **Stable reading**: an unchanged page reads the same on every fetch, with whatever varies per request cleaned away
-- **Change-only extraction**: an unchanged lead costs no model call, so a run right after another extracts nothing
-- **Once per run**: a lead the seeds list several times is fetched and extracted once
+- **Change-only extraction**: an unchanged lead costs no model call, so a second execution extracts nothing
+- **Once per execution**: a lead the seeds list several times is fetched and extracted once
 - **Code changes are free**: changing how pages are cleaned or keyed re-keys reader records without re-extracting
-- **Restartable**: each lead commits on its own, so an interrupted run loses nothing and the next one carries on
-- **Overlap-safe**: two runs drawing the same work waste effort and corrupt nothing
+- **Restartable**: each lead commits on its own, so an interrupted execution loses nothing and the next one carries on
+- **Overlap-safe**: two executions drawing the same work waste effort and corrupt nothing
 - **Failures are not absence**: a seed that fails to answer changes nothing and drops nothing
 - **Evidenced removal**: a pipeline drops a lead only on evidence of its own, and a unit goes once no lead backs it
 - **Broken-scan guard**: a scan listing too few of the leads its seed stated drops nothing
 - **Bounded cost**: a held seed has only a small daily share of its leads extracted, unless an operator lifts it
 - **Capped model calls**: every call bounds its output, so a looping answer never runs to the model limit
-- **Observable**: every run accounts for what it read, skipped, extracted and dropped
+- **Observable**: every execution accounts for what it read, skipped, extracted and dropped
