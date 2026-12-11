@@ -31,7 +31,7 @@ import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { getPipelineId, getReportId } from "../../../_2/ec2u.js";
+import { getPipelineId, getReportId } from "../../../_2/index.js";
 import { execute } from "../../../index.core.js";
 import {
 	type Change, type Fragment, isChanged, Pipeline, Report

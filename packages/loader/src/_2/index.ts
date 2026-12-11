@@ -14,10 +14,59 @@
  * limitations under the License.
  */
 
-import { base } from "@ec2u/data-shared";
+import { base, Dataset, ec2u, Entity } from "@ec2u/data-shared";
+import { University } from "@ec2u/data-shared/universities/index.js";
+import { reference } from "@grafctory/blue/reference";
+import { nonempty, optional, resource } from "@grafctory/blue/resource";
+import type { State } from "@grafctory/blue/value";
 import { resolve } from "@grafctory/core/resource";
 import { Reference } from "@grafctory/qest/state";
+import { Pipeline } from "@kxta/sync/pipeline.js";
 
+
+/**
+ * Ingestion pipeline feeding the datasets of the EC2U Knowledge Hub.
+ */
+export type Pipe = State<typeof Pipe>
+
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * Ingestion pipeline feeding the datasets of the EC2U Knowledge Hub.
+ */
+export function Pipe() {
+	return resource(Entity, Pipeline, {
+
+		space: ec2u,
+
+		name: "EC2U Pipeline",
+		description: "Ingestion pipeline feeding the datasets of the EC2U Knowledge Hub."
+
+	}, {
+
+		university: optional(reference(University), {
+
+			name: "Source University",
+			description: "EC2U university publishing the data source the pipeline ingests."
+
+		}),
+
+		datasets: nonempty(reference(Dataset), {
+
+			forward: ec2u.dataset,
+
+			name: "Target Datasets",
+			description: "Datasets publishing the resources the pipeline ingests."
+
+		})
+
+	});
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * Identifies a pipeline.

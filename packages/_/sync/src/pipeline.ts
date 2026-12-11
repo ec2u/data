@@ -16,7 +16,7 @@
 
 import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource, type ResourceShape } from "@grafctory/blue/resource";
-import { duration, iri, markdown, string, text, timestamp } from "@grafctory/blue/string";
+import { duration, iri, string, timestamp } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import type { Lazy, Optional, Value } from "@grafctory/core";
 import { base } from "@grafctory/core/resource";
@@ -81,23 +81,6 @@ export function Pipeline() {
 	}, {
 
 		id: id(),
-
-
-		name: optional(text, {
-
-			name: "Pipeline Name",
-			description: "Human-readable name identifying the pipeline."
-
-		}),
-
-		description: optional(markdown, {
-
-			name: "Pipeline Description",
-			description: dedent`
-				Integration notes of the pipeline, detailing the sources it reads and its change log.
-			`
-
-		}),
 
 
 		reports: multiple(reference(Report), {
