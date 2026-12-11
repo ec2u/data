@@ -17,7 +17,7 @@
 import { poitiers } from "@ec2u/data-shared/index.core.js";
 import { euroscivoc } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
 import { getConceptId } from "@ec2u/data-shared/taxonomies/index.js";
-import { getUnitId, type Unit, units } from "@ec2u/data-shared/units/index.js";
+import { getUnitId, type Unit } from "@ec2u/data-shared/units/index.js";
 import { type Nullable, opt } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
@@ -38,7 +38,7 @@ import {
 import { pinUnitId } from "../../tools/pin/index.js";
 
 
-const Reporter = getReporterId(units.id, "poitiers-rnsr");
+const Reporter = getReporterId("units-poitiers-rnsr");
 
 const DataURL = "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets"
 	+"/fr-esr-structures-recherche-publiques-actives/exports/json"

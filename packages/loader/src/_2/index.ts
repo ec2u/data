@@ -184,15 +184,14 @@ export function getReportId(reporter: Reference, key: string): Reference {
 }
 
 /**
- * Identifies an agent reporting on a dataset.
+ * Identifies a reporting agent.
  *
- * @param dataset The identifier of the dataset the agent reports on
- * @param code The code naming the agent within the dataset
+ * @param code The code naming the agent, unique among all agents whatever the dataset they report on
  *
- * @returns The identifier of the agent named `code` reporting on `dataset`
+ * @returns The identifier of the agent named `code`
  */
-export function getReporterId(dataset: Reference, code: string): Reference {
+export function getReporterId(code: string): Reference {
 
-	return resolve(base, `/reporters${new URL(dataset).pathname}${code}`);
+	return resolve(base, `/reporters/${encodeURIComponent(code)}`);
 
 }
