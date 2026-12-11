@@ -23,8 +23,8 @@
  * @module
  */
 
-import { isNumber, isString, type Optional } from "@grafctory/core";
-import { all, fail, type Trace } from "@grafctory/core/trace";
+import { isNumber, isString } from "@grafctory/core";
+import { all, test, type Validator } from "@grafctory/core/trace";
 import { NetworkError } from "@grafctory/http";
 import type { Resource } from "@grafctory/qest/state";
 
@@ -34,64 +34,63 @@ import type { Resource } from "@grafctory/qest/state";
  *
  * A fetch is a successful check, so it falls no later than the last check. A change is found by a fetch,
  * so it falls no later than the last fetch. Times falling at the same moment are accepted, as on a first fetch.
- *
- * @param page The page record to check
- *
- * @returns A trace naming the times out of order, or `undefined` if they follow one another
  */
-export function timeline(page: Resource): Optional<Trace> {
+export const timeline: Validator<Resource> = all(
 
-	const checked = isString(page.checked) ? page.checked : undefined;
-	const fetched = isString(page.fetched) ? page.fetched : undefined;
-	const changed = isString(page.changed) ? page.changed : undefined;
+	test(({ checked, fetched }) =>
+		!isString(fetched) || isString(checked) && fetched <= checked
+		|| ["fetched after the last check"]
+	),
 
-	return all(
-		fetched !== undefined && (checked === undefined || fetched > checked)
-			&& fail(["fetched after the last check"]),
-		changed !== undefined && (fetched === undefined || changed > fetched)
-			&& fail(["changed after the last fetch"])
-	)(page);
+	test(({ fetched, changed }) =>
+		!isString(changed) || isString(fetched) && changed <= fetched
+		|| ["changed after the last fetch"]
+	)
 
-}
+);
 
 /**
  * Checks that the last request agrees with its status.
  *
  * A status is stated only once the page was checked. A successful status marks the last check as the last fetch and
  * states no error, while any other status leaves the last fetch behind. A network error always states its cause.
- *
- * @param page The page record to check
- *
- * @returns A trace naming the disagreements, or `undefined` if the status agrees with the last request
  */
-export function outcome(page: Resource): Optional<Trace> {
+export const outcome: Validator<Resource> = all(
 
-	const status = isNumber(page.status) ? page.status : undefined;
-	const checked = isString(page.checked) ? page.checked : undefined;
-	const fetched = isString(page.fetched) ? page.fetched : undefined;
-	const successful = status !== undefined && status >= 200 && status < 300;
+	test(({ status, checked }) =>
+		!isNumber(status) || isString(checked)
+		|| ["status stated with no check"]
+	),
 
-	return all(
-		status !== undefined && checked === undefined && fail(["status stated with no check"]),
-		successful !== (checked !== undefined && fetched === checked)
-			&& fail(["status disagreeing with the last fetch"]),
-		page.error !== undefined && successful && fail(["error stated on a successful status"]),
-		status === NetworkError && page.error === undefined && fail(["network error stated with no cause"])
-	)(page);
+	test(({ status, checked, fetched }) =>
+		successful(status) === (isString(checked) && fetched === checked)
+		|| ["status disagreeing with the last fetch"]
+	),
 
-}
+	test(({ status, error }) =>
+		error === undefined || !successful(status)
+		|| ["error stated on a successful status"]
+	),
+
+	test(({ status, error }) =>
+		status !== NetworkError || error !== undefined
+		|| ["network error stated with no cause"]
+	)
+
+);
 
 /**
  * Checks that the snapshot of a page is kept once it was fetched, and only then.
- *
- * @param page The page record to check
- *
- * @returns A trace naming the disagreement, or `undefined` if the snapshot agrees with the last fetch
  */
-export function content(page: Resource): Optional<Trace> {
+export const content: Validator<Resource> = test(({ snapshot, fetched }) =>
+	(snapshot === undefined) === (fetched === undefined)
+	|| ["snapshot disagreeing with the last fetch"]
+);
 
-	return (page.snapshot !== undefined) !== (page.fetched !== undefined)
-		? fail(["snapshot disagreeing with the last fetch"])(page)
-		: undefined;
 
+/**
+ * Checks whether a status reports a successful request.
+ */
+function successful(status: unknown): boolean {
+	return isNumber(status) && status >= 200 && status < 300;
 }
