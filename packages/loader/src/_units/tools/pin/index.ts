@@ -49,7 +49,7 @@ import { score } from "./score.js";
  */
 export async function pinUnitId(university: Reference, fragment: Fragment<typeof Unit>): Promise<Reference> {
 
-	const stated = await service(createStore).lookup({
+	const stored = await service(createStore).lookup({
 
 		entry: units.id,
 		shape: Units,
@@ -68,13 +68,13 @@ export async function pinUnitId(university: Reference, fragment: Fragment<typeof
 
 	});
 
-	const candidates = (stated?.resources ?? []).map((unit): Entry => [unit.id, getUnitKeys(unit)]);
 
 	const keys = getUnitKeys(fragment);
+	const entries = (stored?.resources ?? []).map((unit): Entry => [unit.id, getUnitKeys(unit)]);
 
-	return identify(keys, candidates)
-		?? score(keys, candidates)
-		?? await judge(keys, candidates)
+	return identify(keys, entries)
+		?? score(keys, entries)
+		?? await judge(keys, entries)
 		?? getUnitId(university, crypto.randomUUID());
 
 }

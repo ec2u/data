@@ -35,9 +35,9 @@ const ShortlistSize = 5;
 /**
  * Asks the model which of the units closest to a fragment it stands for, if any.
  */
-export async function judge(keys: Keys, candidates: readonly Entry[]): Promise<Optional<Reference>> {
+export async function judge(keys: Keys, entries: readonly Entry[]): Promise<Optional<Reference>> {
 
-	const shortlist = rank(keys, candidates)
+	const shortlist = rank(keys, entries)
 		.filter(([, score]) => score >= CandidateThreshold)
 		.slice(0, ShortlistSize);
 

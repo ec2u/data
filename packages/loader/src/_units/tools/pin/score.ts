@@ -30,9 +30,9 @@ const MatchThreshold = 0.85;
 /**
  * Matches a fragment on how closely it resembles a unit of its university.
  */
-export function score(keys: Keys, candidates: readonly Entry[]): Optional<Reference> {
+export function score(keys: Keys, entries: readonly Entry[]): Optional<Reference> {
 
-	return rank(keys, candidates)
+	return rank(keys, entries)
 		.filter(([, score]) => score >= MatchThreshold)
 		.map(([unit]) => unit)
 		.at(0);

@@ -95,13 +95,13 @@ export function getUnitKeys(fragment: Fragment<typeof Unit>): Keys {
 /**
  * Ranks candidate units by how closely their keys resemble fragment keys, closest first.
  */
-export function rank(keys: Keys, candidates: readonly Entry[]): readonly Match[] {
+export function rank(keys: Keys, entries: readonly Entry[]): readonly Match[] {
 
-	return candidates
-		.map(([unit, candidate]): Match => [unit,
-			WordsWeight*similarity(candidate.words, keys.words)
-			+HostsWeight*(intersects([candidate.hosts, keys.hosts]) ? 1 : 0)
-			+ParentsWeight*(intersects([candidate.parents, keys.parents]) ? 1 : 0)
+	return entries
+		.map(([unit, known]): Match => [unit,
+			WordsWeight*similarity(known.words, keys.words)
+			+HostsWeight*(intersects([known.hosts, keys.hosts]) ? 1 : 0)
+			+ParentsWeight*(intersects([known.parents, keys.parents]) ? 1 : 0)
 		])
 		.sort(([, x], [, y]) => y-x);
 

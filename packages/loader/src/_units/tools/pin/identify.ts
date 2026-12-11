@@ -23,10 +23,10 @@ import type { Entry, Keys } from "./index.core.js";
 /**
  * Matches a fragment on the identifiers and website hosts shared beyond a single source.
  */
-export function identify(keys: Keys, candidates: readonly Entry[]): Optional<Reference> {
+export function identify(keys: Keys, entries: readonly Entry[]): Optional<Reference> {
 
-	return candidates
-		.filter(([, candidate]) => intersects([candidate.ids, keys.ids]) || intersects([candidate.hosts, keys.hosts]))
+	return entries
+		.filter(([, known]) => intersects([known.ids, keys.ids]) || intersects([known.hosts, keys.hosts]))
 		.map(([unit]) => unit)
 		.at(0);
 
