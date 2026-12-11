@@ -43,7 +43,8 @@ The dataset is maintained unattended, and no one reviews units before publicatio
 # Processing
 
 One handler runs the whole dataset in two stages over one store of pages, reports and units. Discovery states what the
-seeds say as reports; downstream then turns the reports of the units that moved into published units.
+seeds say as reports; downstream then turns the reports of the units that moved into published units. Each pipeline is
+stored with the university whose seed it reads, if any, and the datasets it feeds.
 
 | Stage    | Responsibility                                                            | Runs when                    |
 |----------|---------------------------------------------------------------------------|------------------------------|
@@ -98,9 +99,12 @@ A web seed is a site to navigate, not a list to read, so its pipeline is a disco
 Curation adds reports to a unit, one subtask per kind of report, each redone only when its own inputs change:
 
 - **Extract**: the facts of each page a report points to, read with the model once per page version
-- **Enrich**: translations and classifications, made with the model once per version of the reports they read. Broad
-	classifications a seed states, such as the scientific domains of a national register, are kept and refined into
-	narrower concepts. Where the seed is authoritative, the model chooses only within the branches they name
+- **Translate**: the English name and description of a unit no seed names in English, translated from the language of
+	its university; the report keeps the local texts beside their translation, so it is redone only when they change, and
+	is deleted once a seed states the English texts itself
+- **Classify**: classifications made with the model once per version of the reports they read. Broad classifications a
+	seed states, such as the scientific domains of a national register, are kept and refined into narrower concepts. Where
+	the seed is authoritative, the model chooses only within the branches they name
 - **Link**: parents from the parent hints of the reports, pinned like any report, institutes from the institute sheets
 	and heads from the facts; a parent not stored yet is left out until it appears. A seed naming parents by its own keys,
 	as a national register does, links them itself through the reports of those parents
@@ -109,9 +113,16 @@ Curation adds reports to a unit, one subtask per kind of report, each redone onl
 
 Composition is the only process building published units, and it calls no model:
 
-- **Authority**: each fact is taken from the report of highest authority stating it, with its provenance kept
+- **Authority**: each fact is taken from the report of highest authority stating it, and reports of equal authority
+	prevail in the order their pipelines run
+- **Language tags**: language maps are merged tag by tag, so a unit named in French by its seed and in English by
+	curation publishes both names
+- **Completion**: the label is taken from the name, and a unit stated as part of no other unit is attached to its
+	university
 - **Generated flag**: a unit is flagged as generated when any fact it publishes comes from a report the model produced
-- **Validation**: a unit the shape rejects is left as it was last published, and the rejection is logged
+- **Unpublished units**: a unit named in no English, or with no university to attach it to, is left unpublished and
+	logged until a later build completes it
+- **Validation**: a unit the shape rejects fails the call, as a rejection condemns every unit built the same way
 
 ## Reaping
 

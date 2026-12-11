@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-import { base, Dataset, ec2u, Entity } from "@ec2u/data-shared";
+import { base, Dataset, Entity } from "@ec2u/data-shared";
 import { University } from "@ec2u/data-shared/universities/index.js";
 import { reference } from "@grafctory/blue/reference";
 import { nonempty, optional, resource } from "@grafctory/blue/resource";
 import type { State } from "@grafctory/blue/value";
-import { resolve } from "@grafctory/core/resource";
+import { base as core, resolve } from "@grafctory/core/resource";
 import { Reference } from "@grafctory/qest/state";
 import { Pipeline } from "@kxta/sync/pipeline.js";
 import { createHash, randomUUID } from "node:crypto";
@@ -39,7 +39,7 @@ export type Pipe = State<typeof Pipe>
 export function Pipe() {
 	return resource(Entity, Pipeline, {
 
-		space: ec2u,
+		space: core,
 
 		name: "EC2U Pipeline",
 		description: "Ingestion pipeline feeding the datasets of the EC2U Knowledge Hub."
@@ -55,7 +55,7 @@ export function Pipe() {
 
 		datasets: nonempty(reference(Dataset), {
 
-			forward: ec2u.dataset,
+			forward: core.dataset,
 
 			name: "Target Datasets",
 			description: "Datasets publishing the resources the pipeline ingests."

@@ -40,6 +40,7 @@ reaches every unit it affects on the next scan, with no version number to bump b
 Once a scan completes, the pipeline deletes its reports for the structures the export no longer lists, unless the export
 lists far fewer structures than before. It never removes a unit, which the reaper does once no report backs it.
 
+- **2026-12-11** – units published by composition, with English names translated by curation
 - **2026-12-11** – scientific domains mapped to EuroSciVoc fields
 - **2026-12-11** – initial integration
 
