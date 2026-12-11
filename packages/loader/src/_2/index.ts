@@ -21,8 +21,9 @@ import { multiple, nonempty, optional, resource } from "@grafctory/blue/resource
 import type { State } from "@grafctory/blue/value";
 import { base as core, resolve } from "@grafctory/core/resource";
 import { Reference } from "@grafctory/qest/state";
+import { uuid } from "@kxta/core/uuid.js";
 import { Lead, Scan, Scanner } from "@kxta/sync/lead.js";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 
 /**
@@ -66,6 +67,8 @@ export function Pipe() {
 		leads: multiple(reference(Lead), {
 
 			foreign: true,
+			captive: true,
+
 			forward: core.lead,
 
 			name: "Resource Leads",
@@ -100,35 +103,35 @@ export function Pipe() {
  */
 export function getPipeId(code: string): Reference {
 
-	return resolve(base, `/pipelines/${encodeURIComponent(code)}`);
+	return resolve(base, `/pipes/${encodeURIComponent(code)}`);
 
 }
 
 /**
- * Identifies a lead stated by a pipeline.
+ * Identifies a lead stated by a pipe.
  *
- * The same key always names the same lead of a pipeline, so that a source re-read on a later run finds the leads it
- * already stated, while equal keys used by different pipelines never name the same lead.
+ * The same key always names the same lead of a pipe, so that a source re-read on a later run finds the leads it
+ * already stated, while equal keys used by different pipes never name the same lead.
  *
- * @param pipeline The identifier of the pipeline stating the lead
- * @param key The key the pipeline names the described resource with
+ * @param pipe The identifier of the pipe stating the lead
+ * @param key The key the pipe names the described resource with
  *
- * @returns The identifier of the lead stated by `pipeline` under `key`
+ * @returns The identifier of the lead stated by `pipe` under `key`
  */
-export function getLeadId(pipeline: Reference, key: string): Reference {
+export function getLeadId(pipe: Reference, key: string): Reference {
 
-	return `${pipeline}/${encodeURIComponent(key)}`;
+	return `urn:uuid:${uuid(`${pipe} ${key}`)}`;
 
 }
 
 /**
- * Identifies a new scan of a pipeline.
+ * Identifies a new scan of a pipe.
  *
  * @returns A fresh identifier, never naming a scan stated before
  */
 export function getScanId(): Reference {
 
-	return resolve(base, `/scans/${randomUUID()}`);
+	return `urn:uuid:${randomUUID()}`;
 
 }
 
@@ -143,6 +146,6 @@ export function getScanId(): Reference {
  */
 export function getBuildId(resource: Reference): Reference {
 
-	return resolve(base, `/builds/${createHash("sha256").update(resource).digest("hex")}`);
+	return `urn:uuid:${uuid(resource)}`;
 
 }

@@ -171,7 +171,7 @@ export function Lead() {
  * and never will, so shapes extending it keep the identifier their own base declares, whatever its name.
  *
  * To navigate from the scanner, extending shapes declare read-only backlinks of their own to its leads
- * (`foreign`, `forward: base.lead`) and scans (`foreign`, `captive`, `forward: base.scan`).
+ * (`foreign`, `captive`, `forward: base.lead`) and scans (`foreign`, `captive`, `forward: base.scan`).
  */
 export function Scanner() {
 	return resource({
