@@ -17,11 +17,11 @@
 /**
  * Identification of units from the facts sources state about them.
  *
- * A discovery agent meeting a unit none of its own keys names yet pins it to an identifier, either of a unit already
- * known or of a new one. It pins each unit once: every later scan finds the unit again through the agent's own key.
+ * A pipeline meeting a unit none of its own keys names yet pins it to an identifier, either of a unit already known or
+ * of a new one. It pins each unit once: every later scan finds the unit again through the pipeline's own key.
  *
  * A fragment that matches no known unit beyond doubt names a new unit, so a unit may be named twice. Pins are expected
- * to run one at a time for each university, so that two agents never name the same new unit at once.
+ * to run one at a time for each university, so that two pipelines never name the same new unit at once.
  *
  * @module
  */

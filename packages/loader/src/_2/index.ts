@@ -20,30 +20,11 @@ import { id, multiple, required, resource, type ResourceShape } from "@grafctory
 import { iri, string } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import type { Lazy, Optional, Value } from "@grafctory/core";
-import { createNamespace, resolve } from "@grafctory/core/resource";
+import { base as space, resolve } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
 import { digest } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 
-
-/**
- * The terms resource reports are stated with, private to the loader as only composed resources are published.
- */
-export const terms = createNamespace(resolve(base, "terms#"), [
-
-	"Report",
-	"Reporter",
-
-	"resource",
-	"reporter",
-	"report",
-	"authority",
-	"fragment"
-
-]);
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * A resource as one data source describes it.
@@ -58,20 +39,40 @@ export type Fragment<S extends Lazy<ResourceShape>> = Partial<State<S>>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+/**
+ * Pipeline ingesting a data source into partial descriptions of resources.
+ */
+export function Pipe() {
+	return resource(Entity, {
+
+		name: "Ingestion Pipeline",
+		description: "Pipeline ingesting a data source into partial descriptions of resources."
+
+	}, {
+
+		leads: multiple(reference(Lead), {
+
+			foreign: true,
+			forward: space.lead,
+
+			name: "Source Leads",
+			description: "Partial descriptions of resources taken from the ingested data source."
+
+		})
+
+	});
+}
 
 /**
  * Partial description of a resource, as stated by a single data source.
  *
- * Reports referencing the same resource are what the resource is composed from; the agent stating a report knows what
- * its fragment holds, so the report itself stays the same for every kind of resource.
+ * Leads referencing the same resource are what the resource is composed from; the pipeline stating a lead knows what
+ * its fragment holds, so the lead itself stays the same for every kind of resource.
  */
-export function Report() {
+export function Lead() {
 	return resource({
 
-		space: terms,
-		class: terms.Report,
-
-		name: "Report",
+		name: "Source Lead",
 		description: "Partial description of a resource, as stated by a single data source."
 
 	}, {
@@ -85,13 +86,13 @@ export function Report() {
 
 		}),
 
-		reporter: required(reference(Reporter), {
+		pipe: required(reference(Pipe), {
 
-			forward: terms,
-			reverse: terms.report,
+			forward: space,
+			reverse: space.lead,
 
-			name: "Reporting Agent",
-			description: "Agent stating the description."
+			name: "Ingestion Pipeline",
+			description: "Pipeline ingesting the data source the description is taken from."
 
 		}),
 
@@ -99,7 +100,7 @@ export function Report() {
 
 			name: "Source Authority",
 			description: dedent`
-				Standing of the source the reported facts are taken from.
+				Standing of the source the stated facts are taken from.
 
 				- \`primary\`: taken from an official record of the resource, as kept by its owner or by a public body
 				- \`secondary\`: taken from a source describing the resource without being an official record of it
@@ -112,33 +113,6 @@ export function Report() {
 
 			name: "Partial Resource",
 			description: "Resource members stated by the data source, serialised as JSON."
-
-		})
-
-	});
-}
-
-/**
- * Agent stating partial descriptions of resources.
- */
-export function Reporter() {
-	return resource(Entity, {
-
-		space: terms,
-		class: terms.Reporter,
-
-		name: "Reporter",
-		description: "Agent stating partial descriptions of resources."
-
-	}, {
-
-		reports: multiple(reference(Report), {
-
-			foreign: true,
-			forward: terms.report,
-
-			name: "Stated Reports",
-			description: "Partial descriptions of resources stated by the agent."
 
 		})
 
@@ -167,31 +141,31 @@ export function isChanged(pending: Value, current: Optional<Value>): boolean {
 
 
 /**
- * Identifies a report stated by an agent.
+ * Identifies a pipeline.
  *
- * The same key always names the same report of an agent, so that a source re-read on a later run finds the reports
- * it already stated, while equal keys used by different agents never name the same report.
+ * @param code The code naming the pipeline, unique among all pipelines whatever the dataset they state leads on
  *
- * @param reporter The identifier of the agent stating the report
- * @param key The key the agent names the reported resource with
- *
- * @returns The identifier of the report stated by `reporter` under `key`
+ * @returns The identifier of the pipeline named `code`
  */
-export function getReportId(reporter: Reference, key: string): Reference {
+export function getPipeId(code: string): Reference {
 
-	return `${reporter}/${encodeURIComponent(key)}`;
+	return resolve(base, `/pipes/${encodeURIComponent(code)}`);
 
 }
 
 /**
- * Identifies a reporting agent.
+ * Identifies a lead stated by a pipeline.
  *
- * @param code The code naming the agent, unique among all agents whatever the dataset they report on
+ * The same key always names the same lead of a pipeline, so that a source re-read on a later run finds the leads it
+ * already stated, while equal keys used by different pipelines never name the same lead.
  *
- * @returns The identifier of the agent named `code`
+ * @param pipe The identifier of the pipeline stating the lead
+ * @param key The key the pipeline names the described resource with
+ *
+ * @returns The identifier of the lead stated by `pipe` under `key`
  */
-export function getReporterId(code: string): Reference {
+export function getLeadId(pipe: Reference, key: string): Reference {
 
-	return resolve(base, `/reporters/${encodeURIComponent(code)}`);
+	return `${pipe}/${encodeURIComponent(key)}`;
 
 }

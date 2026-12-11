@@ -24,7 +24,7 @@ agent "retrieve\n<size:10>service</size>" as retrieve
 
 rectangle "Store" as store {
 	database "pages" as pages
-	database "reports" as reports
+	database "leads" as leads
 	database "units" as units
 }
 
@@ -47,7 +47,7 @@ agent "reap" as reap
 navigate -right-> role
 
 discover ---> reconcile : unit of a new lead
-discover ---> reports : state or drop leads
+discover ---> leads : state or drop leads
 reconcile ---> units : university units
 navigate ---> retrieve
 retrieve ---> pages : fetch if due
@@ -55,16 +55,16 @@ retrieve ---> pages : fetch if due
 ' curation
 
 curate -up---> retrieve
-curate -up---> reports
+curate -up---> leads
 
 ' composition
 
-reports ----> compose
+leads ----> compose
 compose -up---> units : publish
 
 ' reaping
 
-reports ----> reap : backing leads
+leads ----> reap : backing leads
 reap -up---> units : remove unbacked
 
 extract -[hidden]right- enrich

@@ -33,19 +33,19 @@ import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { execute } from "../../../index.core.js";
 import {
-	type Fragment, getReportId, getReporterId, isChanged, Report, Reporter as ReporterShape
+	type Fragment, getLeadId, getPipeId, isChanged, Lead, Pipe
 } from "../../../_2/index.js";
 import { pinUnitId } from "../../tools/pin/index.js";
 
 
-const Reporter = getReporterId("units-poitiers-rnsr");
+const PipeId = getPipeId("units-poitiers-rnsr");
 
 const DataURL = "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets"
 	+"/fr-esr-structures-recherche-publiques-actives/exports/json"
 	+"?where=%22Universit%C3%A9%20de%20Poitiers%22%20in%20tutelles";
 
 /**
- * The least share of the reported structures a scan must list before the reports of unlisted ones are withdrawn.
+ * The least share of the structures with a lead that a scan must list before the leads of unlisted ones are withdrawn.
  */
 const WithdrawalQuorum = 0.5;
 
@@ -145,15 +145,15 @@ type Structure = {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Creates a discovery agent for the French national register of research structures (RNSR).
+ * Creates an ingestion pipeline for the French national register of research structures (RNSR).
  *
- * Retrieves the export of the research structures Poitiers University supervises and keeps one report per structure,
+ * Retrieves the export of the research structures Poitiers University supervises and keeps one lead per structure,
  * identified by its national structure number. Names and types are stated in French, as the register states
  * them; the acronym, the website and the register record are carried over. Scientific domains are stated as the
  * EuroSciVoc fields they span; a domain missing from the mapping is logged and left out. An export that fails to be
- * retrieved or parsed fails the run, changing no report at all.
+ * retrieved or parsed fails the run, changing no lead at all.
  *
- * @returns A feed of the units needing attention: those whose report was stated or changed, and those whose report
+ * @returns A feed of the units needing attention: those whose lead was stated or changed, and those whose lead
  * was withdrawn as the register no longer lists their structure
  */
 export function RNSR(): Feed<Reference> {
@@ -174,12 +174,12 @@ export function RNSR(): Feed<Reference> {
 	function insert(): Task<Structure, Reference> {
 		return flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
 
-			const entry = getReportId(Reporter, structure.numero_national_de_structure);
+			const entry = getLeadId(PipeId, structure.numero_national_de_structure);
 			const state = fragment(structure);
 
 			const stored = await store.lookup({
 				entry,
-				shape: Report,
+				shape: Lead,
 				model: {
 					resource: {},
 					fragment: {}
@@ -194,10 +194,10 @@ export function RNSR(): Feed<Reference> {
 
 				await store.insert({
 					entry,
-					shape: Report,
+					shape: Lead,
 					state: {
 						resource: unit,
-						reporter: Reporter,
+						pipe: PipeId,
 						authority: "primary",
 						fragment: JSON.stringify(state)
 					}
@@ -219,36 +219,36 @@ export function RNSR(): Feed<Reference> {
 
 			const listed = await pipe(
 				(items(structures))
-				(map(structure => getReportId(Reporter, structure.numero_national_de_structure)))
+				(map(structure => getLeadId(PipeId, structure.numero_national_de_structure)))
 				(toSet())
 			);
 
 			const stated = await store.lookup({
-				entry: Reporter,
-				shape: ReporterShape,
-				model: { reports: { id: {}, resource: {} } }
+				entry: PipeId,
+				shape: Pipe,
+				model: { leads: { id: {}, resource: {} } }
 			});
 
-			const reports = stated?.reports ?? [];
-			const unlisted = reports.filter(report => !listed.has(report.id));
+			const leads = stated?.leads ?? [];
+			const unlisted = leads.filter(lead => !listed.has(lead.id));
 
-			if ( listed.size < reports.length*WithdrawalQuorum ) {
+			if ( listed.size < leads.length*WithdrawalQuorum ) {
 
-				logger.warning`refused withdrawal with <${listed.size}> listed structures for <${reports.length}> reports`;
+				logger.warning`refused withdrawal with <${listed.size}> listed structures for <${leads.length}> leads`;
 
 				return [];
 
 			} else {
 
-				await Promise.all(unlisted.map(async report => {
+				await Promise.all(unlisted.map(async lead => {
 
-					await store.delete({ entry: report.id, shape: Report });
+					await store.delete({ entry: lead.id, shape: Lead });
 
-					logger.info`withdrawn <${report.id}> as <${report.resource}>`;
+					logger.info`withdrawn <${lead.id}> as <${lead.resource}>`;
 
 				}));
 
-				return unlisted.map(report => report.resource);
+				return unlisted.map(lead => lead.resource);
 
 			}
 

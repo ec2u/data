@@ -22,7 +22,7 @@ maintenance principles, and improvement procedures.
 	answers, to be tightened from logged usage.
 - Names reach the model as normalised word lists rather than as the labels the sources state, which may leave too little
 	evidence to tell a unit from its parent or its parts.
-- The call is bounded by no extraction allowance of its own: the agent pinning a fragment must admit it against the
+- The call is bounded by no extraction allowance of its own: the pipeline pinning a fragment must admit it against the
 	allowance of its source, as an unstable source would otherwise reach the model once for every new fragment.
 
 ---
@@ -36,7 +36,7 @@ maintenance principles, and improvement procedures.
 **Rationale**:
 
 - Stating no unit names a new one: the cost is a duplicate, visible as two units of one university alike in name
-- A wrong match binds the reports of two units to one identifier, and nothing downstream tells them apart again
+- A wrong match binds the leads of two units to one identifier, and nothing downstream tells them apart again
 
 **Alternative Rejected**: Stating the closest candidate whenever one is plausible
 

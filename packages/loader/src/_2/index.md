@@ -13,10 +13,11 @@ seeds of each university.
 - **Fragment**: a partial unit as one data source describes it, such as the facts a seed lists, those extracted from a
 	page, a translation, a classification or a set of links; kept as JSON, never as linked data, and checked against the
 	unit shape only once composed
-- **Report**: the record linking a unit to one producer and to the fragment it states, with the authority its facts
-	carry; the producer names the report from a key of its own and is the only one to write and delete it
-- **Lead**: the report a discovery agent states for one unit, with its URL or record key, the facts its seed gives and
-	the parent it hints at; a unit exists only as long as some lead names it
+- **Pipe**: an ingestion pipeline harvesting one data source and stating what it finds as leads, whether it reads a
+	register, a sheet or, as a discovery agent, a site to navigate
+- **Lead**: the record linking a unit to one pipeline and to the fragment it states, with the authority its facts
+	carry; the pipeline names the lead from a key of its own and is the only one to write and delete it, and a unit
+	exists only as long as some primary or secondary lead names it
 
 The implementation is a second-generation attempt, to be factored out for other datasets once proven. It lives entirely
 under `units/` and reuses none of the shared loader machinery under `loader/src/_`.
@@ -34,8 +35,8 @@ The pipeline runs unattended: nobody edits or reviews units before they are publ
 	unit names stay stable for the institute sheets
 - **Submitted pages**: users might submit unit pages, each feeding a lead as one more seed
 - **Person identity**: a fragment links its heads as person identifiers derived from the university and the name, so the
-  name itself is lost and composition cannot state the person it links; homonyms within a university collapse into one
-  person, and a name spelled differently by two seeds splits one person in two
+	name itself is lost and composition cannot state the person it links; homonyms within a university collapse into one
+	person, and a name spelled differently by two seeds splits one person in two
 
 # Units
 
@@ -43,26 +44,25 @@ The pipeline runs unattended: nobody edits or reviews units before they are publ
 - **Mixed seed kinds**: web pages, APIs and national catalogues all yield leads for one unit model
 - **Pageless units**: a unit described only inside a shared page is a lead carrying the facts its seed states
 - **Cross-seed identity**: leads naming one unit attach to one unit, matched on a national identifier where there is one
-- **Patchwork of reports**: a unit is composed from partial reports, each fact taken from the report of highest
-	authority
+- **Patchwork of leads**: a unit is composed from partial leads, each fact taken from the lead of highest authority
 - **Hierarchy from structure**: parent units come from how seeds nest their leads, not from what unit pages say
 - **Access policy**: a seed reserving text and data mining stays out of scope until an agreement is in place
 - **Slow cadence**: units change rarely, so seeds are scanned as seldom as their changes call for
 
 # Agents
 
-Agents share one store of pages, reports and units and work on it independently, each on its own schedule. No agent
-waits for another or hands work on: each picks up what the store shows is due for it, so a change to one agent reruns it
+Agents share one store of pages, leads and units and work on it independently, each on its own schedule. No agent waits
+for another or hands work on: each picks up what the store shows is due for it, so a change to one agent reruns it
 alone.
 
-| Agent     | Responsibility                                                           | Runs when                    |
-|-----------|--------------------------------------------------------------------------|------------------------------|
-| Discover  | Scan a seed, state a lead for each unit it names, drop leads it lost     | the seed is due              |
-| Reconcile | Name the unit a new lead belongs to, an existing one or a new one        | a discovery agent asks       |
-| Retrieve  | Hand out a page, fetching it only when the kept copy is too old          | an agent asks for a page     |
-| Curate    | Complement the reports of a unit with reports of its own                 | its inputs or prompts move   |
-| Compose   | Build the published unit from its reports                                | any of its reports changes   |
-| Reap      | Remove a unit no lead backs any longer, with the reports still attached  | a lead is dropped            |
+| Agent     | Responsibility                                                        | Runs when                  |
+|-----------|-----------------------------------------------------------------------|----------------------------|
+| Discover  | Scan a seed, state a lead for each unit it names, drop leads it lost  | the seed is due            |
+| Reconcile | Name the unit a new lead belongs to, an existing one or a new one     | a discovery agent asks     |
+| Retrieve  | Hand out a page, fetching it only when the kept copy is too old       | an agent asks for a page   |
+| Curate    | Complement the leads of a unit with leads of its own                  | its inputs or prompts move |
+| Compose   | Build the published unit from its leads                               | any of its leads changes   |
+| Reap      | Remove a unit no lead backs any longer, with the leads still attached | a lead is dropped          |
 
 Discovery is a large collection of specialised agents, each reading the seeds it knows. They differ in how they read,
 never in how they match: every one of them asks the one shared reconciler which unit a new lead belongs to, so a unit is
@@ -91,10 +91,10 @@ A web seed is a site to navigate rather than a list to read, so its agent carrie
 
 ## Curation
 
-Curation adds reports to a unit, one subtask per kind of report, each rerun only when its own inputs change:
+Curation adds leads to a unit, one subtask per kind of lead, each rerun only when its own inputs change:
 
 - **Extract**: the facts of each page a lead points to, read with the model once per page version
-- **Enrich**: translations and classifications, made with the model once per version of the reports they read. Broad
+- **Enrich**: translations and classifications, made with the model once per version of the leads they read. Broad
 	classifications a seed states, such as the scientific domains of a national register, are kept and refined into
 	narrower concepts. Where the seed is authoritative, the model chooses only within the branches they name
 - **Link**: parents from the parent hints of the leads, matched by the reconciler like any lead, institutes from the
@@ -104,15 +104,15 @@ Curation adds reports to a unit, one subtask per kind of report, each rerun only
 
 Composition is the only process building published units, and it calls no model:
 
-- **Authority**: each fact is taken from the report of highest authority stating it, with its provenance kept
-- **Generated flag**: a unit is flagged as generated when any fact it publishes comes from a report the model produced
+- **Authority**: each fact is taken from the lead of highest authority stating it, with its provenance kept
+- **Generated flag**: a unit is flagged as generated when any fact it publishes comes from a lead the model produced
 - **Validation**: a unit the shape rejects is left as it was last published, and the rejection is logged
 
 ## Reaping
 
-The reaper removes a unit as soon as no primary or secondary report backs it, together with the reports still attached
-to it. Reports from curation and the leads of institute sheets are stated as derived: their facts are composed like any
-other, but they never keep a unit alive, so a unit lives as long as a seed proposing units names it.
+The reaper removes a unit as soon as no primary or secondary lead backs it, together with the leads still attached to
+it. The leads of curation and of institute sheets are stated as derived: their facts are composed like any other, but
+they never keep a unit alive, so a unit lives as long as a seed proposing units names it.
 
 # Pages
 
