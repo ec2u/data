@@ -49,7 +49,7 @@ stored with the university whose seed it reads, if any, and the datasets it feed
 |----------|-----------------------------------------------------------------------|----------------------------|
 | Discover | Scan a seed, state a lead for each unit it names, delete leads lost   | every call                 |
 | Curate   | Complement the leads of a unit with leads of its own                  | a lead of the unit changed |
-| Compose  | Build the published unit from its leads                               | a lead of the unit changed |
+| Compose  | Merge the published unit from its leads                               | a lead of the unit changed |
 | Reap     | Remove a unit no lead backs any longer, with the leads still attached | a lead of the unit changed |
 
 ## Scheduling
@@ -67,8 +67,8 @@ never completed. A long-running pipeline, such as a crawler, paces itself across
 The store keeps what one call hands on to the next in records of their own, never on leads or units, and each record has
 a single writer. A scan of a pipeline is recorded when it starts. As it runs, it links the units whose leads it created,
 updated or deleted, and when it ends it records its time and status. The scans of the last month show how each pipeline
-went. Each unit has a build, recording when downstream last started building it, and a unit needs attention while a scan
-started after its build links it.
+went. Each unit has a merge, recording when downstream last started merging it, and a unit needs attention while a scan
+started after its merge links it.
 
 ## Discovery
 
@@ -110,7 +110,7 @@ Curation adds leads to a unit, one subtask per kind of lead, each redone only wh
 
 ## Composition
 
-Composition is the only process building published units, and it calls no model:
+Composition is the only process merging published units, and it calls no model:
 
 - **Authority**: each fact is taken from the lead of highest authority stating it, so a refinement such as a cleaned
 	title prevails over the seeds it refines, and leads of equal authority prevail in the order their pipelines run
@@ -120,8 +120,8 @@ Composition is the only process building published units, and it calls no model:
 	university
 - **Generated flag**: a unit is flagged as generated when any fact it publishes comes from a lead the model produced
 - **Unpublished units**: a unit named in no English, or with no university to attach it to, is left unpublished and
-	logged until a later build completes it
-- **Validation**: a unit the shape rejects fails the call, as a rejection condemns every unit built the same way
+	logged until a later merge completes it
+- **Validation**: a unit the shape rejects fails the call, as a rejection condemns every unit merged the same way
 
 ## Reaping
 

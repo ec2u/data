@@ -30,7 +30,7 @@
  *
  * Each call runs every discovery pipeline; when calls are made is up to the scheduler. A call starts no pipeline once
  * its budget is spent and cuts off the one running, well within the request time limit. The pipelines not reached and
- * the units not built are left to the next call.
+ * the units not merged are left to the next call.
  *
  * Pipelines are expected to be incremental and quick once the store is primed, which may be done from a workstation. A
  * pipeline cut off at the deadline loses nothing it committed and retracts nothing, as its scan never completed. A
@@ -42,9 +42,9 @@
  *   flagged before failing still reach downstream, as each lead it committed stands on its own
  * - **Scan records**: a scan is recorded when it starts, links the units whose leads it changes as it
  *   runs, and records its time and status when it ends; a month of scans shows how each pipeline went
- * - **Durable attention**: a unit needs attention while a scan changed one of its leads after its last build,
+ * - **Durable attention**: a unit needs attention while a scan changed one of its leads after its last merge,
  *   so a call cut short leaves the units it flagged to the next call instead of losing them
- * - **Single writers**: leads are written by their pipeline alone, scans by discovery and builds by downstream,
+ * - **Single writers**: leads are written by their pipeline alone, scans by discovery and merges by downstream,
  *   so no record is ever written from two sides, and units carry no bookkeeping
  * - **Idempotent stages**: discovery skips unchanged leads and downstream recomputes each unit from the leads
  *   backing it, so a stage repeated after an interruption wastes effort and corrupts nothing
@@ -67,8 +67,8 @@ import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { cutoff } from "@kxta/flow/cutoff.js";
-import { Build, type Change, type Fragment, Lead, Scan } from "@kxta/sync/lead.js";
-import { getBuildId, getScanId, Pipe } from "../_2/index.js";
+import { type Change, type Fragment, Lead, Merge, Scan } from "@kxta/sync/lead.js";
+import { getMergeId, getScanId, Pipe } from "../_2/index.js";
 import { RNSR, RNSRPipe } from "./pipes/poitiers/rnrs.js";
 import { translation, TranslationPipe } from "./curation/translation.js";
 
@@ -125,7 +125,7 @@ type Status = NonNullable<Scan["status"]>
 type Authority = Lead["authority"]
 
 /**
- * A lead on a unit, as read for building it.
+ * A lead on a unit, as read for merging it.
  */
 type Statement = {
 
@@ -140,9 +140,9 @@ type Statement = {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Runs every discovery pipeline, then builds the units needing attention.
+ * Runs every discovery pipeline, then merges the units needing attention.
  *
- * @returns A promise settling once the units flagged by this call or left due by earlier ones are built, as far as
+ * @returns A promise settling once the units flagged by this call or left due by earlier ones are merged, as far as
  * the deadline allows
  */
 export async function Units(): Promise<void> {
@@ -241,7 +241,7 @@ async function drain(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSi
 //// Downstream ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Builds the units needing attention one after the other, starting none past the deadline.
+ * Merges the units needing attention one after the other, starting none past the deadline.
  */
 async function settle(units: ReadonlySet<Reference>, deadline: AbortSignal): Promise<void> {
 
@@ -249,23 +249,23 @@ async function settle(units: ReadonlySet<Reference>, deadline: AbortSignal): Pro
 
 	await Promise.all(Curators.map(pipeline => store.insert({ entry: pipeline.id, shape: Pipe, state: pipeline })));
 
-	// cut off ahead of the stages, so that a unit in progress is built whole
+	// cut off ahead of the stages, so that a unit in progress is merged whole
 
-	const built = await pipe(
+	const merged = await pipe(
 		(items([...units]))
 		(cutoff(deadline))
-		(map(build))
+		(map(refresh))
 		(toArray())
 	);
 
-	logger.info`built <${built.length}> of <${units.size}> units needing attention`;
+	logger.info`merged <${merged.length}> of <${units.size}> units needing attention`;
 
 }
 
 /**
- * Builds a unit from its leads, recording the build once curation, composition and reaping are done.
+ * Merges a unit from its leads, recording the merge once curation, composition and reaping are done.
  */
-async function build(unit: Reference): Promise<Reference> {
+async function refresh(unit: Reference): Promise<Reference> {
 
 	const start = new Date().toISOString();
 
@@ -578,10 +578,10 @@ async function ledger(scan: Reference) {
 }
 
 
-//// Builds ////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//// Merges ////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Lists the units left due by earlier calls, linked by a scan started after their last build.
+ * Lists the units left due by earlier calls, linked by a scan started after their last merge.
  */
 async function pending(): Promise<readonly Reference[]> {
 
@@ -603,9 +603,9 @@ async function pending(): Promise<readonly Reference[]> {
 
 	const due = await Promise.all([...latest].map(async ([unit, started]) => {
 
-		const build = await store.lookup({ entry: getBuildId(unit), shape: Build, model: { built: {} } });
+		const last = await store.lookup({ entry: getMergeId(unit), shape: Merge, model: { merged: {} } });
 
-		return build === undefined || Date.parse(build.built) < started ? [unit] : [];
+		return last === undefined || Date.parse(last.merged) < started ? [unit] : [];
 
 	}));
 
@@ -614,19 +614,19 @@ async function pending(): Promise<readonly Reference[]> {
 }
 
 /**
- * Records the build of a unit, stamped with its start, so that a lead changed while it ran leaves the unit due.
+ * Records the merge of a unit, stamped with its start, so that a lead changed while it ran leaves the unit due.
  */
 async function record(unit: Reference, start: string): Promise<void> {
 
 	await service(createStore).insert({
-		entry: getBuildId(unit),
-		shape: Build,
+		entry: getMergeId(unit),
+		shape: Merge,
 		state: {
-			built: start,
+			merged: start,
 			resource: unit
 		}
 	});
 
-	logger.debug`built <${unit}> as of <${start}>`;
+	logger.debug`merged <${unit}> as of <${start}>`;
 
 }

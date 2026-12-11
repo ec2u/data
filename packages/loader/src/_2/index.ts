@@ -136,15 +136,15 @@ export function getScanId(): Reference {
 }
 
 /**
- * Identifies the build of a resource.
+ * Identifies the merge of a resource.
  *
- * The same resource always names the same build, so that each build replaces the record of the one before.
+ * The same resource always names the same merge, so that each merge replaces the record of the one before.
  *
- * @param resource The identifier of the built resource
+ * @param resource The identifier of the merged resource
  *
- * @returns The identifier of the build of `resource`
+ * @returns The identifier of the merge of `resource`
  */
-export function getBuildId(resource: Reference): Reference {
+export function getMergeId(resource: Reference): Reference {
 
 	return `urn:uuid:${uuid(resource)}`;
 
