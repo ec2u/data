@@ -13,8 +13,8 @@ seeds of each university.
 - **Fragment**: a partial unit as one data source describes it, such as the facts a seed lists, those extracted from a
 	page, a translation, a classification or a set of links; kept as JSON, never as linked data, and checked against the
 	unit shape only once composed
-- **Report**: the record linking a unit to one producer with an authority of its own and to the fragment it states;
-	reports referencing the same unit are what it is composed from, and what the reconciler matches new reports against
+- **Report**: the record linking a unit to one producer and to the fragment it states, with the authority its facts
+	carry; the producer names the report from a key of its own and is the only one to write and delete it
 - **Lead**: the report a discovery agent states for one unit, with its URL or record key, the facts its seed gives and
 	the parent it hints at; a unit exists only as long as some lead names it
 
@@ -32,7 +32,6 @@ The pipeline runs unattended: nobody edits or reviews units before they are publ
 
 - **Wrong matches**: how a lead attached to the wrong unit, or two units that turn out to be one, are set right while
 	unit names stay stable for the institute sheets
-- **Retraction delay**: whether a unit that loses its last lead goes at once, or only after a grace period
 - **Submitted pages**: users might submit unit pages, each feeding a lead as one more seed
 - **Person identity**: a fragment links its heads as person identifiers derived from the university and the name, so the
   name itself is lost and composition cannot state the person it links; homonyms within a university collapse into one
@@ -56,18 +55,22 @@ Agents share one store of pages, reports and units and work on it independently,
 waits for another or hands work on: each picks up what the store shows is due for it, so a change to one agent reruns it
 alone.
 
-| Agent     | Responsibility                                                        | Runs when                  |
-|-----------|-----------------------------------------------------------------------|----------------------------|
-| Discover  | Scan a seed and state a report, called a lead, for each unit it names | the seed is due            |
-| Reconcile | Match a lead to the reports of the unit it names, or name a new unit  | a lead is stated           |
-| Retrieve  | Hand out a page, fetching it only when the kept copy is too old       | an agent asks for a page   |
-| Curate    | Complement the reports of a unit with reports of its own              | its inputs or prompts move |
-| Compose   | Build the published unit from its reports, or remove it with no lead  | any of its reports changes |
+| Agent     | Responsibility                                                           | Runs when                    |
+|-----------|--------------------------------------------------------------------------|------------------------------|
+| Discover  | Scan a seed, state a lead for each unit it names, drop leads it lost     | the seed is due              |
+| Reconcile | Name the unit a new lead belongs to, an existing one or a new one        | a discovery agent asks       |
+| Retrieve  | Hand out a page, fetching it only when the kept copy is too old          | an agent asks for a page     |
+| Curate    | Complement the reports of a unit with reports of its own                 | its inputs or prompts move   |
+| Compose   | Build the published unit from its reports                                | any of its reports changes   |
+| Reap      | Remove a unit no lead backs any longer, with the reports still attached  | a lead is dropped            |
 
 Discovery is a large collection of specialised agents, each reading the seeds it knows. They differ in how they read,
-never in how they match: every one of them hands what it finds to the one shared reconciler, so a unit is named once,
-when its first lead proposes it, and every later lead from any seed attaches to it. A complete scan replaces the leads
-of its seed, so retraction never depends on a single seed.
+never in how they match: every one of them asks the one shared reconciler which unit a new lead belongs to, so a unit is
+named once, when its first lead proposes it, and every later lead from any seed attaches to it.
+
+Each agent owns the lifecycle of its leads. It names each lead from a key of its own, such as a national number or a
+page address, rewrites the lead when what the seed states changes, and deletes it once the seed no longer names the
+unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone.
 
 ## Web Discovery
 
@@ -78,7 +81,7 @@ A web seed is a site to navigate rather than a list to read, so its agent carrie
 - **Page roles**: a page may list units, describe one, or hold nothing of interest; only the first two yield leads, and
 	the agent remembers the role it gave each page version, so an unchanged page is not judged again
 - **Complete crawl**: a crawl is complete only once every page in scope has been visited or was found unchanged, and
-	only a complete crawl replaces the leads of its seed
+	only a complete crawl lets the agent drop the leads it no longer finds on any of the pages in scope
 
 ## Curation
 
@@ -93,12 +96,17 @@ Curation adds reports to a unit, one subtask per kind of report, each rerun only
 
 ## Composition
 
-Composition is the only process writing published units, and it calls no model:
+Composition is the only process building published units, and it calls no model:
 
 - **Authority**: each fact is taken from the report of highest authority stating it, with its provenance kept
 - **Generated flag**: a unit is flagged as generated when any fact it publishes comes from a report the model produced
-- **Removal**: a unit with no live lead left is removed, whatever reports curation added to it
 - **Validation**: a unit the shape rejects is left as it was last published, and the rejection is logged
+
+## Reaping
+
+The reaper removes a unit as soon as no primary or secondary report backs it, together with the reports still attached
+to it. Reports from curation and the leads of institute sheets are stated as derived: their facts are composed like any
+other, but they never keep a unit alive, so a unit lives as long as a seed proposing units names it.
 
 # Pages
 
@@ -124,9 +132,9 @@ unchanged page.
 - **Code changes are free**: changing how pages are cleaned or keyed re-keys stored pages without re-extracting
 - **Restartable**: each lead commits on its own, so an interrupted run loses nothing and the next one carries on
 - **Overlap-safe**: two runs drawing the same work waste effort and corrupt nothing
-- **Failures are not absence**: a seed that fails to answer changes nothing and retracts nothing
-- **Evidenced removal**: a seed drops the leads its complete scan no longer lists, and a unit goes once no lead is left
-- **Broken-scan guard**: a scan listing too few of the leads its seed stated retracts nothing
+- **Failures are not absence**: a seed that fails to answer changes nothing and drops nothing
+- **Evidenced removal**: an agent drops a lead only on evidence of its own, and a unit goes once no lead backs it
+- **Broken-scan guard**: a scan listing too few of the leads its seed stated drops nothing
 - **Bounded cost**: a held seed has only a small daily share of its leads extracted, unless an operator lifts it
 - **Capped model calls**: every call bounds its output, so a looping answer never runs to the model limit
 - **Observable**: every run accounts for what it read, skipped, extracted and dropped

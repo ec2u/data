@@ -32,6 +32,13 @@ register adds later shows up in the logs as a warning until the table is extende
 The people in charge (`prenom_du_responsable` and `nom_du_responsable`) are not stated yet. A fragment can only link a
 person identifier derived from the name, so the name itself would be lost and no person could be published for it.
 
+Every scan rebuilds the fragment of each structure and writes only those differing from the lead the agent stored for
+the same unit. A structure unchanged in the register thus costs nothing downstream, while a change to the mapping
+reaches every unit it affects on the next scan, with no version number to bump by hand.
+
+Once a scan completes, the agent deletes its leads for the structures the export no longer lists, unless the export
+lists far fewer structures than before. It never removes a unit, which the reaper does once no lead backs it.
+
 - **2026-12-11** – scientific domains mapped to EuroSciVoc fields
 - **2026-12-11** – initial integration
 

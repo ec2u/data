@@ -21,6 +21,7 @@ import { id, required, resource } from "@grafctory/blue/resource";
 import { string } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import { createNamespace, resolve } from "@grafctory/core/resource";
+import { dedent } from "@grafctory/core/strings";
 
 
 /**
@@ -33,6 +34,7 @@ export const terms = createNamespace(resolve(base, "terms#"), [
 
 	"unit",
 	"agent",
+	"authority",
 	"fragment"
 
 ]);
@@ -77,7 +79,20 @@ export function UnitReport() {
 		agent: required(reference(Agent), {
 
 			name: "Discovery Agent",
-			description: "Identifier of the discovery agent stating the description."
+			description: "Discovery agent stating the description."
+
+		}),
+
+		authority: required(string("primary", "secondary", "derived"), {
+
+			name: "Source Authority",
+			description: dedent`
+				Standing of the facts stated in the description.
+
+				- \`primary\`: taken from an official record of the unit, kept by its university or by a public body
+				- \`secondary\`: taken from a source describing the unit without being an official record of it
+				- \`derived\`: produced from other descriptions of the unit
+			`
 
 		}),
 
@@ -94,7 +109,7 @@ export function UnitReport() {
 /**
  * Discovery agent stating partial descriptions of resources.
  */
-export function Agent() { // !!!
+export function Agent() { // !!! name
 	return resource(Entity, {
 
 		space: terms,
