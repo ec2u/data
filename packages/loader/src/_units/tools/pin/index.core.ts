@@ -46,9 +46,9 @@ const ParentsWeight = 0.15;
 export type Entry = readonly [unit: Reference, keys: Keys]
 
 /**
- * A unit a fragment may stand for, with the score of how closely its keys resemble those of the fragment.
+ * A unit a fragment may stand for, with its match keys, scored by how closely they resemble those of the fragment.
  */
-export type Match = readonly [unit: Reference, score: number]
+export type Match = readonly [unit: Reference, score: number, keys: Keys]
 
 /**
  * The facts a unit is recognised by when matching fragments.
@@ -101,7 +101,8 @@ export function rank(keys: Keys, entries: readonly Entry[]): readonly Match[] {
 		.map(([unit, known]): Match => [unit,
 			WordsWeight*similarity(known.words, keys.words)
 			+HostsWeight*(intersects([known.hosts, keys.hosts]) ? 1 : 0)
-			+ParentsWeight*(intersects([known.parents, keys.parents]) ? 1 : 0)
+			+ParentsWeight*(intersects([known.parents, keys.parents]) ? 1 : 0),
+			known
 		])
 		.sort(([, x], [, y]) => y-x);
 

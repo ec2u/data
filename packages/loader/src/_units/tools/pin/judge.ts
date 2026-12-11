@@ -14,9 +14,18 @@
  * limitations under the License.
  */
 
+import { schema } from "@grafctory/blue";
+import { optional, resource } from "@grafctory/blue/resource";
+import { iri } from "@grafctory/blue/string";
+import type { State } from "@grafctory/blue/value";
 import type { Optional } from "@grafctory/core";
+import { service } from "@grafctory/gear";
+import { getResource } from "@grafctory/gear/space";
+import { createGoogleAI, json } from "@grafctory/llms-google";
 import type { Reference } from "@grafctory/qest/state";
-import { type Entry, type Keys, rank } from "./index.core.js";
+import { log, report } from "@grafctory/tape";
+import { type Entry, type Keys, type Match, rank } from "./index.core.js";
+
 
 
 /**
@@ -32,8 +41,37 @@ const ShortlistSize = 5;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+const logger = log(import.meta.url);
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+function Verdict() {
+	return resource({
+
+		name: "Unit Verdict",
+		description: "The known unit a fragment stands for, if any"
+
+	}, {
+
+		unit: optional(iri, {
+			name: "Unit",
+			description: `
+				The identifier of the candidate unit the fragment stands for, copied exactly from the candidates;
+				absent where it stands for none of them.
+			`
+		})
+
+	});
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 /**
  * Asks the model which of the units closest to a fragment it stands for, if any.
+ *
+ * A unit the model names outside the shortlist, or a call that fails, matches nothing.
  */
 export async function judge(keys: Keys, entries: readonly Entry[]): Promise<Optional<Reference>> {
 
@@ -41,10 +79,57 @@ export async function judge(keys: Keys, entries: readonly Entry[]): Promise<Opti
 		.filter(([, score]) => score >= CandidateThreshold)
 		.slice(0, ShortlistSize);
 
-	// !!! ask the model which of the shortlisted units the fragment stands for, if any, with an explicit output cap
-	//  and against the extraction allowance; keep each answer against a digest of the fragment and of the shortlist,
-	//  so that an unchanged question is never asked twice
+	if ( shortlist.length === 0 ) {
 
-	return shortlist.length > 0 ? undefined : undefined; // !!! model answer
+		return undefined;
+
+	} else {
+
+		const unit = await ask(shortlist);
+
+		return shortlist.some(([id]) => id === unit) ? unit : undefined;
+
+	}
+
+
+	async function ask(shortlist: readonly Match[]): Promise<Optional<Reference>> {
+		try {
+
+			const response = await service(createGoogleAI).models.generateContent({
+
+				model: "gemini-3.8-flash",
+
+				contents: JSON.stringify({
+					fragment: keys,
+					candidates: shortlist.map(([unit, , known]) => ({ unit, ...known }))
+				}),
+
+				config: {
+
+					labels: { pipe: "units-pin" },
+
+					seed: 0,
+					temperature: 0,
+					maxOutputTokens: 8192,
+
+					systemInstruction: await getResource(".sys.md", import.meta.url),
+
+					responseMimeType: "application/json",
+					responseJsonSchema: schema(Verdict)
+
+				}
+
+			});
+
+			return json<State<typeof Verdict>>(response).unit;
+
+		} catch ( error ) {
+
+			logger.error`failed to judge <${shortlist.length}> candidates: ${report(error)}`;
+
+			return undefined;
+
+		}
+	}
 
 }
