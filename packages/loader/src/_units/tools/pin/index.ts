@@ -20,8 +20,8 @@
  * A discovery agent meeting a unit none of its own keys names yet pins it to an identifier, either of a unit already
  * known or of a new one. It pins each unit once: every later scan finds the unit again through the agent's own key.
  *
- * A fragment that matches no known unit beyond doubt names a new unit. A unit may thus be named twice, as it may also
- * be when two agents meet it at the same time; a later merge settles such duplicates.
+ * A fragment that matches no known unit beyond doubt names a new unit, so a unit may be named twice. Pins are expected
+ * to run one at a time for each university, so that two agents never name the same new unit at once.
  *
  * @module
  */
@@ -33,9 +33,6 @@ import { identify } from "./identify.js";
 import { judge } from "./judge.js";
 import { score } from "./score.js";
 
-
-// !!! record how each binding was made, so that bindings by score or judgement can be reviewed apart
-// !!! pin one fragment at a time per university if duplicates from concurrent agents prove frequent
 
 /**
  * Identifies a unit described by a fragment.

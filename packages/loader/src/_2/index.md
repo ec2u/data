@@ -70,6 +70,10 @@ named once, when its first lead proposes it, and every later lead from any seed 
 [module](../_units/tools/pin/index.ts) states what discovery agents can expect of it, and how it matches leads within
 its implementation.
 
+The discovery agents of one university never run at the same time. Reconciliation reads the units the university holds
+and names a new one where none matches, so two agents meeting the same new unit at once would each name it. A task queue
+for each university, dispatching one run at a time, serialises them, and the reconciler takes no lock of its own.
+
 Each agent owns the lifecycle of its leads. It names each lead from a key of its own, such as a national number or a
 page address, rewrites the lead when what the seed states changes, and deletes it once the seed no longer names the
 unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone.
