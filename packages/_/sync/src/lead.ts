@@ -102,6 +102,8 @@ export type Change = {
 export function Lead() {
 	return resource({
 
+		class: base.Lead,
+
 		name: "Resource Lead",
 		description: "Partial description of a resource, taken from a single data source."
 
@@ -164,6 +166,8 @@ export function Lead() {
 export function Scanner() {
 	return resource({
 
+		class: base.Scanner,
+
 		name: "Lead Scanner",
 		description: "Automated process scanning a data source into leads."
 
@@ -179,23 +183,14 @@ export function Scanner() {
 export function Scan() {
 	return resource({
 
+		class: base.Scan,
+
 		name: "Lead Scan",
 		description: "Single scan of a data source by a scanner, with the leads it changed and its outcome."
 
 	}, {
 
 		id: id(),
-
-
-		scanner: required(reference(Scanner), {
-
-			forward: base,
-			reverse: base.scan,
-
-			name: "Lead Scanner",
-			description: "Scanner running the scan."
-
-		}),
 
 
 		started: required(timestamp(), {
@@ -246,6 +241,17 @@ export function Scan() {
 			name: "Deleted Leads",
 			description: "Resources described by the leads the scan deleted."
 
+		}),
+
+
+		scanner: required(reference(Scanner), {
+
+			forward: base,
+			reverse: base.scan,
+
+			name: "Lead Scanner",
+			description: "Scanner running the scan."
+
 		})
 
 	});
@@ -259,6 +265,8 @@ export function Scan() {
  */
 export function Build() {
 	return resource({
+
+		class: base.Build,
 
 		name: "Resource Build",
 		description: "Build of a resource from its leads, as last made."
