@@ -209,41 +209,6 @@ export function Execution() {
 }
 
 /**
- * Build of a resource from its reports, as last made.
- *
- * A resource is due for a new build while an execution changed one of its reports after its last build; the build is
- * recorded apart from the resource and its reports, so that pipelines and builds never write the same record.
- */
-export function Build() {
-	return resource({
-
-		name: "Resource Build",
-		description: "Build of a resource from its reports, as last made."
-
-	}, {
-
-		id: id(),
-
-
-		built: required(timestamp(), {
-
-			name: "Build Time",
-			description: "UTC timestamp of the start of the last build of the resource."
-
-		}),
-
-
-		resource: required(iri, {
-
-			name: "Built Resource",
-			description: "Resource built from its reports."
-
-		})
-
-	});
-}
-
-/**
  * Partial description of a resource, as stated by a single data source.
  *
  * Reports referencing the same resource are what the resource is composed from; the pipeline stating a report knows
@@ -294,6 +259,41 @@ export function Report() {
 
 			name: "Partial Resource",
 			description: "Resource members stated by the data source, serialised as JSON."
+
+		})
+
+	});
+}
+
+/**
+ * Build of a resource from its reports, as last made.
+ *
+ * A resource is due for a new build while an execution changed one of its reports after its last build; the build is
+ * recorded apart from the resource and its reports, so that pipelines and builds never write the same record.
+ */
+export function Build() {
+	return resource({
+
+		name: "Resource Build",
+		description: "Build of a resource from its reports, as last made."
+
+	}, {
+
+		id: id(),
+
+
+		built: required(timestamp(), {
+
+			name: "Build Time",
+			description: "UTC timestamp of the start of the last build of the resource."
+
+		}),
+
+
+		resource: required(iri, {
+
+			name: "Built Resource",
+			description: "Resource built from its reports."
 
 		})
 

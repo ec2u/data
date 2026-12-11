@@ -16,8 +16,8 @@ seeds of each university.
 - **Pipe**: an ingestion pipeline harvesting one data source and stating what it finds as reports, whether it reads a
 	register, a sheet or, as a discovery agent, a site to navigate
 - **Report**: the record linking a unit to one pipeline and to the fragment it states, with the authority its facts
-  carry, as an intelligence report carries the grading of its source; the pipeline names the report from a key of its
-  own and is the only one to write and delete it; a unit exists only while a primary or secondary report names it
+	carry, as an intelligence report carries the grading of its source; the pipeline names the report from a key of its
+	own and is the only one to write and delete it; a unit exists only while a primary or secondary report names it
 
 The implementation is a second-generation attempt, to be factored out for other datasets once proven. Pipelines, reports
 and pages are incubated in the `@kxta/sync` package, units live under `loader/src/_units`, and neither reuses the shared
@@ -39,7 +39,7 @@ The pipeline runs unattended: nobody edits or reviews units before they are publ
 - **Patchwork of reports**: a unit is composed from partial reports, each fact taken from the most authoritative one
 - **Hierarchy from structure**: parent units come from how seeds nest their reports, not from what unit pages say
 - **Access policy**: a seed reserving text and data mining stays out of scope until an agreement is in place
-- **Slow cadence**: units change rarely, so seeds are scanned as seldom as their changes call for
+- **Slow change**: units change rarely, so scanning an unchanged seed must cost next to nothing
 
 # Processing
 
@@ -49,7 +49,7 @@ store to find them.
 
 | Stage    | Responsibility                                                            | Runs when                    |
 |----------|---------------------------------------------------------------------------|------------------------------|
-| Discover | Scan a seed, state a report for each unit it names, delete reports lost   | the pipeline is due          |
+| Discover | Scan a seed, state a report for each unit it names, delete reports lost   | every call                   |
 | Curate   | Complement the reports of a unit with reports of its own                  | a report of the unit changed |
 | Compose  | Build the published unit from its reports                                 | a report of the unit changed |
 | Reap     | Remove a unit no report backs any longer, with the reports still attached | a report of the unit changed |
@@ -61,17 +61,16 @@ none matches, so two pipelines meeting the same new unit at once would each name
 shared by every pipeline, and several executions at once would overload them. The handler therefore runs all pipelines,
 of every university, in a single sequence, so pinning needs no lock.
 
-The handler staggers the work itself: the scheduler calls it often, each call starts only the pipelines due by their own
-cadence and cuts work off at its deadline, and what is left waits for the next call. Pipelines are expected to be
-incremental and quick once the store is primed, priming included from a workstation, so a pipeline cut off loses nothing
-it committed and retracts nothing, its scan never having completed; a long-running pipeline, such as a crawler, paces
-itself across calls from its own progress.
+Each call runs every pipeline, leaving to the scheduler when calls are made, and cuts work off at its deadline, so what
+is left waits for the next call. Pipelines are expected to be incremental and quick once the store is primed, priming
+included from a workstation, so a pipeline cut off loses nothing it committed and retracts nothing, its scan never
+having completed; a long-running pipeline, such as a crawler, paces itself across calls from its own progress.
 
 The store keeps what a call must hand on to the next one in records of their own, each with a single writer, and never
 on reports or units. Each execution of a pipeline is recorded as it starts, links the units whose reports it created,
-updated or deleted as it goes, and is completed with its time and status as it ends; the latest settles when the
-pipeline is next due, and the executions of the last month show how it went. Each unit has a build, recording when
-downstream last started building it, so a unit needs attention while an execution started after its build links it.
+updated or deleted as it goes, and is completed with its time and status as it ends, so the executions of the last month
+show how it went. Each unit has a build, recording when downstream last started building it, so a unit needs attention
+while an execution started after its build links it.
 
 ## Discovery
 
@@ -93,9 +92,9 @@ A web seed is a site to navigate rather than a list to read, so its pipeline is 
 its own:
 
 - **Navigation**: from the seed page, the agent follows the links pointing towards units, within the scope the seed sets
-  on hosts, paths and depth
+	on hosts, paths and depth
 - **Page roles**: a page may list units, describe one, or hold nothing of interest; only the first two yield reports,
-  and the agent remembers the role it gave each page version, so an unchanged page is not judged again
+	and the agent remembers the role it gave each page version, so an unchanged page is not judged again
 - **Complete crawl**: a crawl is complete only once every page in scope has been visited or was found unchanged, and
 	only a complete crawl lets the agent delete the reports it no longer finds on any of the pages in scope
 
@@ -108,8 +107,8 @@ Curation adds reports to a unit, one subtask per kind of report, each redone onl
 	classifications a seed states, such as the scientific domains of a national register, are kept and refined into
 	narrower concepts. Where the seed is authoritative, the model chooses only within the branches they name
 - **Link**: parents from the parent hints of the reports, pinned like any report, institutes from the institute sheets
-  and heads from the facts; a parent not stored yet is left out until it appears. A seed naming parents by its own keys,
-  as a national register does, links them itself through the reports of those parents
+	and heads from the facts; a parent not stored yet is left out until it appears. A seed naming parents by its own keys,
+	as a national register does, links them itself through the reports of those parents
 
 ## Composition
 

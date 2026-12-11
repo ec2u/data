@@ -28,14 +28,9 @@
  * - **Downstream**: curation, composition and reaping run on that set alone, with no scan of the store to find what
  *   changed
  *
- * The handler staggers the work itself, rather than leaving it to a schedule slot for each pipeline:
- *
- * - **Frequent calls**: the scheduler calls the handler at short, regular intervals, each call taking up whatever the
- *   previous ones left, so the work of a day is spread over it rather than packed into a few long calls
- * - **Own cadence**: each pipeline states how often it runs, and a call starts only the pipelines due by their cadence
- *   since their last attempt; a failing pipeline waits its cadence like any other, and its failure is alerted
- * - **Deadline**: a call starts no pipeline once its budget is spent and cuts off the one running, well within the
- *   request time limit, leaving the pipelines not reached and the units not settled to the next call
+ * Each call runs every discovery pipeline, leaving to the scheduler when calls are made. A call starts no pipeline once
+ * its budget is spent and cuts off the one running, well within the request time limit, leaving the pipelines not
+ * reached and the units not built to the next call.
  *
  * Pipelines are expected to be incremental and quick once the store is primed, priming included from a workstation:
  * cut off at the deadline, a pipeline loses nothing it committed and retracts nothing, as its scan never completed. A
@@ -46,8 +41,7 @@
  * - **Isolated pipelines**: a pipeline that fails is logged and skipped, and the others run as planned; the units it
  *   flagged before failing still reach downstream, as each report it committed stands on its own
  * - **Execution records**: each execution of a pipeline is recorded as it starts, links the units it changed reports of
- *   as it goes, and is completed with its time and status as it ends; the latest settles when the pipeline is next
- *   due, and a month of them shows how it went
+ *   as it goes, and is completed with its time and status as it ends, so a month of them shows how it went
  * - **Durable attention**: a unit needs attention while an execution changed one of its reports after its last build,
  *   so a call cut short leaves what it flagged to the next one rather than losing it with its memory
  * - **Single writers**: reports are written by their pipeline alone, executions by discovery and builds by downstream,
@@ -80,23 +74,22 @@ const Budget = 45*60*1000; // ms
 const Retention = 30*24*60*60*1000; // ms
 
 /**
- * The discovery pipelines, in the order they run, each with the days between two of its executions.
+ * The discovery pipelines, in the order they run.
  */
-const Schedule: readonly Slot[] = [
+const Pipelines: readonly Pipeline[] = [
 
-	{ pipe: RNSRPipe, feed: RNSR, cadence: 7 }
+	{ pipe: RNSRPipe, feed: RNSR }
 
 ];
 
 
 /**
- * A discovery pipeline, as scheduled.
+ * A discovery pipeline, with the identifier its executions are recorded under.
  */
-type Slot = {
+type Pipeline = {
 
 	readonly pipe: Reference
 	readonly feed: () => Feed<Change>
-	readonly cadence: number
 
 }
 
@@ -110,7 +103,7 @@ const logger = log(import.meta.url);
 
 
 /**
- * Runs the due discovery pipelines, then builds the units needing attention.
+ * Runs every discovery pipeline, then builds the units needing attention.
  *
  * @returns A promise settling once the units flagged by this call or left due by earlier ones are built, as far as
  * the deadline allows
@@ -130,37 +123,33 @@ export async function Units(): Promise<void> {
 //// Discovery /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Runs the due discovery pipelines one after the other, starting none past the deadline.
+ * Runs the discovery pipelines one after the other, starting none past the deadline.
  *
  * @returns A promise resolving to the units whose reports the pipelines changed
  */
 async function discover(deadline: AbortSignal): Promise<readonly Reference[]> {
 
-	return Schedule.reduce(
-		async (flagged, slot) => [...await flagged, ...await attempt(slot, deadline)],
+	return Pipelines.reduce(
+		async (flagged, pipeline) => [...await flagged, ...await attempt(pipeline, deadline)],
 		Promise.resolve<readonly Reference[]>([])
 	);
 
 }
 
 /**
- * Runs a discovery pipeline if the deadline is not past and its cadence has elapsed.
+ * Runs a discovery pipeline unless the deadline is past.
  */
-async function attempt(slot: Slot, deadline: AbortSignal): Promise<readonly Reference[]> {
+async function attempt(pipeline: Pipeline, deadline: AbortSignal): Promise<readonly Reference[]> {
 
 	if ( deadline.aborted ) {
 
-		logger.info`deferred pipeline <${slot.pipe}> to the next call`;
+		logger.info`deferred pipeline <${pipeline.pipe}> to the next call`;
 
 		return [];
-
-	} else if ( await due(slot) ) {
-
-		return drain(slot, deadline);
 
 	} else {
 
-		return [];
+		return drain(pipeline, deadline);
 
 	}
 
@@ -172,7 +161,7 @@ async function attempt(slot: Slot, deadline: AbortSignal): Promise<readonly Refe
  * A pipeline that fails yields nothing here: the changes it made before failing are already recorded on its execution,
  * and reach downstream through {@link pending}.
  */
-async function drain({ pipe: id, feed }: Slot, deadline: AbortSignal): Promise<readonly Reference[]> {
+async function drain({ pipe: id, feed }: Pipeline, deadline: AbortSignal): Promise<readonly Reference[]> {
 
 	const execution = await started(id);
 
@@ -287,18 +276,7 @@ async function reap(unit: Reference): Promise<void> {
 //// Executions ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Checks whether a pipeline is due, its cadence elapsed since its latest execution started.
- */
-async function due({ pipe, cadence }: Slot): Promise<boolean> {
-
-	// !!! compare the start of the latest execution of the pipeline with its cadence
-
-	return true;
-
-}
-
-/**
- * Records the start of a pipeline execution before it runs, so a failing pipeline waits its cadence like any other.
+ * Records the start of a pipeline execution, before it runs.
  *
  * @returns A promise resolving to the identifier of the execution
  */
