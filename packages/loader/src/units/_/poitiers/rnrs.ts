@@ -16,7 +16,7 @@
 
 import { poitiers } from "@ec2u/data-shared/index.core.js";
 import { getUnitId } from "@ec2u/data-shared/units/index.js";
-import { type Nullable, opt, safe } from "@grafctory/core";
+import { type Nullable, opt } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
 import { fetch } from "@grafctory/data-url";
@@ -125,12 +125,12 @@ export function RNSR(): Feed<UnitFragment> {
 		return immutable({
 
 			identifier: numero_national_de_structure,
-			isDefinedBy: safe(() => link(fiche_rnsr ?? null, "browsable")),
+			isDefinedBy: opt(fiche_rnsr ?? undefined, fiche => link(fiche, "browsable")),
 
 			prefLabel: { [locale]: libelle },
 			altLabel: sigle ?? undefined,
 
-			homepage: multiple(safe(() => link(site_web ?? null, "browsable"))),
+			homepage: multiple(opt(site_web ?? undefined, site => link(site, "browsable"))),
 
 			type: opt(type_de_structure ?? undefined, type => ({ [locale]: type })),
 
