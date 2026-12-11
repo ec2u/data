@@ -85,7 +85,9 @@ A web seed is a site to navigate rather than a list to read, so its agent carrie
 Curation adds reports to a unit, one subtask per kind of report, each rerun only when its own inputs change:
 
 - **Extract**: the facts of each page a lead points to, read with the model once per page version
-- **Enrich**: translations and classifications, made with the model once per version of the reports they read
+- **Enrich**: translations and classifications, made with the model once per version of the reports they read. Broad
+	classifications a seed states, such as the scientific domains of a national register, are kept and refined into
+	narrower concepts. Where the seed is authoritative, the model chooses only within the branches they name
 - **Link**: parents from the parent hints of the leads, matched by the reconciler like any lead, institutes from the
 	institute sheets and heads from the facts; a parent not stored yet is left out until it appears
 
