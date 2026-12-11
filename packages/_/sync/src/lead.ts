@@ -19,8 +19,8 @@
  *
  * Describes what data sources state about resources as leads: partial descriptions, each taken from a single source,
  * rather than resources themselves. A separate build composes every resource from the leads describing it, so several
- * sources describe the same resource without coordinating. Each lead names the pipeline stating it, and each execution
- * of a pipeline records the leads it changed, so a resource is rebuilt only once one of its leads changed.
+ * sources describe the same resource without coordinating. Each lead names the scanner stating it, and each scan of a
+ * scanner records the leads it changed, so a resource is rebuilt only once one of its leads changed.
  *
  * @module
  */
@@ -42,14 +42,14 @@ import type { Reference } from "@grafctory/qest/state";
 export type Lead = State<typeof Lead>
 
 /**
- * Automated process stating the leads taken from a data source.
+ * Automated process scanning a data source into leads.
  */
-export type Pipeline = State<typeof Pipeline>
+export type Scanner = State<typeof Scanner>
 
 /**
- * Single execution of an ingestion pipeline, with the leads it changed and its outcome.
+ * Single scan of a data source by a scanner, with the leads it changed and its outcome.
  */
-export type Execution = State<typeof Execution>
+export type Scan = State<typeof Scan>
 
 /**
  * Resource as a single lead describes it.
@@ -63,14 +63,14 @@ export type Fragment<S extends Lazy<ResourceShape>> = Partial<State<S>>
 
 
 /**
- * Composition of a resource from its leads, as last made.
+ * Build of a resource from its leads, as last made.
  */
 export type Build = State<typeof Build>
 
 /**
- * Change made to a lead by the pipeline stating it.
+ * Change made to a lead by the scanner stating it.
  *
- * Pipelines yield one change for each lead they create, update or delete. The running {@link Execution} records it,
+ * Scanners yield one change for each lead they create, update or delete. The running {@link Scan} records it,
  * and the resource the lead describes becomes due for a new {@link Build}. A lead stated again with the same
  * content yields no change, so the resources it describes are not built again on its account.
  */
@@ -95,7 +95,7 @@ export type Change = {
  * Partial description of a resource, taken from a single data source.
  *
  * A resource is composed from all the leads describing it. The lead keeps its {@link Fragment} as opaque JSON, so
- * one lead shape serves every kind of resource, and only the pipeline stating a lead can read its fragment.
+ * one lead shape serves every kind of resource, and only the scanner stating a lead can read its fragment.
  */
 export function Lead() {
 	return resource({
@@ -114,19 +114,19 @@ export function Lead() {
 
 		}),
 
-		pipeline: required(reference(Pipeline), {
+		scanner: required(reference(Scanner), {
 
 			forward: base,
 			reverse: base.lead,
 
-			name: "Ingestion Pipeline",
-			description: "Pipeline stating the lead."
+			name: "Lead Scanner",
+			description: "Scanner stating the lead."
 
 		}),
 
 		authority: required(string("refined", "primary", "secondary", "derived"), {
 
-			name: "Source Authority",
+			name: "Lead Authority",
 			description: dedent`
 				Standing of the facts the lead states.
 
@@ -151,45 +151,47 @@ export function Lead() {
 }
 
 /**
- * Automated process stating the leads taken from a data source.
+ * Automated process scanning a data source into leads.
  *
- * Names the resource every {@link Lead} and {@link Execution} links to, and states nothing of its own. Shapes
- * extending it state the identifier and description of the pipeline and, to navigate from it, read-only backlinks to
- * its leads (`foreign`, `forward: base.lead`) and executions (`foreign`, `captive`, `forward: base.execution`).
+ * Names the resource every {@link Lead} and {@link Scan} links to. It declares no members, not even an identifier,
+ * and never will, so shapes extending it keep the identifier their own base declares, whatever its name.
+ *
+ * To navigate from the scanner, extending shapes declare read-only backlinks of their own to its leads
+ * (`foreign`, `forward: base.lead`) and scans (`foreign`, `captive`, `forward: base.scan`).
  */
-export function Pipeline() {
+export function Scanner() {
 	return resource({
 
-		name: "Ingestion Pipeline",
-		description: "Automated process stating the leads taken from a data source."
+		name: "Lead Scanner",
+		description: "Automated process scanning a data source into leads."
 
 	}, {});
 }
 
 /**
- * Single execution of an ingestion pipeline, with the leads it changed and its outcome.
+ * Single scan of a data source by a scanner, with the leads it changed and its outcome.
  *
- * An execution is recorded as soon as it starts. An execution with no status was either still running when read, or
+ * A scan is recorded as soon as it starts. A scan with no status was either still running when read, or
  * was stopped before it could record its outcome, as when the process running it was shut down.
  */
-export function Execution() {
+export function Scan() {
 	return resource({
 
-		name: "Pipeline Execution",
-		description: "Single execution of an ingestion pipeline, with the leads it changed and its outcome."
+		name: "Lead Scan",
+		description: "Single scan of a data source by a scanner, with the leads it changed and its outcome."
 
 	}, {
 
 		id: id(),
 
 
-		pipeline: required(reference(Pipeline), {
+		scanner: required(reference(Scanner), {
 
 			forward: base,
-			reverse: base.execution,
+			reverse: base.scan,
 
-			name: "Ingestion Pipeline",
-			description: "Pipeline the execution runs."
+			name: "Lead Scanner",
+			description: "Scanner running the scan."
 
 		}),
 
@@ -197,27 +199,27 @@ export function Execution() {
 		started: required(timestamp(), {
 
 			name: "Start Time",
-			description: "UTC timestamp of the start of the execution."
+			description: "UTC timestamp of the start of the scan."
 
 		}),
 
 		elapsed: optional(duration(), {
 
 			name: "Elapsed Time",
-			description: "Time taken by the execution."
+			description: "Time taken by the scan."
 
 		}),
 
 
 		status: optional(string("success", "timeout", "failure"), {
 
-			name: "Execution Status",
+			name: "Scan Status",
 			description: dedent`
-				Outcome of the execution, absent while it runs.
+				Outcome of the scan, absent while it runs.
 
-				- \`success\`: the execution ran to the end of its data source
-				- \`timeout\`: the execution was stopped at its deadline
-				- \`failure\`: the execution was stopped by an error
+				- \`success\`: the scan ran to the end of its data source
+				- \`timeout\`: the scan was stopped at its deadline
+				- \`failure\`: the scan was stopped by an error
 			`
 
 		}),
@@ -226,21 +228,21 @@ export function Execution() {
 		created: multiple(iri, {
 
 			name: "Created Leads",
-			description: "Resources described by the leads the execution stated for the first time."
+			description: "Resources described by the leads the scan stated for the first time."
 
 		}),
 
 		updated: multiple(iri, {
 
 			name: "Updated Leads",
-			description: "Resources described by the leads the execution stated again with changed content."
+			description: "Resources described by the leads the scan stated again with changed content."
 
 		}),
 
 		deleted: multiple(iri, {
 
 			name: "Deleted Leads",
-			description: "Resources described by the leads the execution deleted."
+			description: "Resources described by the leads the scan deleted."
 
 		})
 
@@ -248,16 +250,16 @@ export function Execution() {
 }
 
 /**
- * Composition of a resource from its leads, as last made.
+ * Build of a resource from its leads, as last made.
  *
- * A resource is due for a new build when an execution changed one of its leads after its last build. Builds are
- * recorded apart from the resource and its leads, so pipelines and builds never write the same record.
+ * A resource is due for a new build when a scan changed one of its leads after its last build. Builds are
+ * recorded apart from the resource and its leads, so scanners and builds never write the same record.
  */
 export function Build() {
 	return resource({
 
 		name: "Resource Build",
-		description: "Composition of a resource from its leads, as last made."
+		description: "Build of a resource from its leads, as last made."
 
 	}, {
 
@@ -275,7 +277,7 @@ export function Build() {
 		resource: required(iri, {
 
 			name: "Built Resource",
-			description: "Resource composed from its leads."
+			description: "Resource built from its leads."
 
 		})
 
@@ -288,7 +290,7 @@ export function Build() {
 /**
  * Checks whether a value changed since it was last stated.
  *
- * Tells a pipeline whether a lead it is about to state again is a {@link Change}. Values are compared by content
+ * Tells a scanner whether a lead it is about to state again is a {@link Change}. Values are compared by content
  * rather than serialisation: object members in another order match, while array items in another order differ.
  *
  * @param pending The value waiting to replace the current one

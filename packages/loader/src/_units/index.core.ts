@@ -22,7 +22,7 @@
  * downstream work is spent only on the units that moved.
  *
  * - **Discovery**: the discovery pipelines run one after the other, so pins never race, and the shared store and model
- *   are never loaded by several executions at once
+ *   are never loaded by several scans at once
  * - **Attention**: each pipeline hands on the changes it makes to its leads, and the handler gathers the units they
  *   describe as the units needing attention
  * - **Downstream**: curation, composition and reaping run on those units alone, with no scan of the store to find
@@ -40,11 +40,11 @@
  *
  * - **Isolated pipelines**: a pipeline that fails is logged and skipped, and the others run as planned; the units it
  *   flagged before failing still reach downstream, as each lead it committed stands on its own
- * - **Execution records**: an execution is recorded when it starts, links the units whose leads it changes as it
- *   runs, and records its time and status when it ends; a month of executions shows how each pipeline went
- * - **Durable attention**: a unit needs attention while an execution changed one of its leads after its last build,
+ * - **Scan records**: a scan is recorded when it starts, links the units whose leads it changes as it
+ *   runs, and records its time and status when it ends; a month of scans shows how each pipeline went
+ * - **Durable attention**: a unit needs attention while a scan changed one of its leads after its last build,
  *   so a call cut short leaves the units it flagged to the next call instead of losing them
- * - **Single writers**: leads are written by their pipeline alone, executions by discovery and builds by downstream,
+ * - **Single writers**: leads are written by their pipeline alone, scans by discovery and builds by downstream,
  *   so no record is ever written from two sides, and units carry no bookkeeping
  * - **Idempotent stages**: discovery skips unchanged leads and downstream recomputes each unit from the leads
  *   backing it, so a stage repeated after an interruption wastes effort and corrupts nothing
@@ -67,8 +67,8 @@ import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { cutoff } from "@kxta/flow/cutoff.js";
-import { Build, type Change, Execution, type Fragment, Lead } from "@kxta/sync/lead.js";
-import { getBuildId, getExecutionId, Pipe } from "../_2/index.js";
+import { Build, type Change, type Fragment, Lead, Scan } from "@kxta/sync/lead.js";
+import { getBuildId, getScanId, Pipe } from "../_2/index.js";
 import { RNSR, RNSRPipe } from "./pipes/poitiers/rnrs.js";
 import { translation, TranslationPipe } from "./curation/translation.js";
 
@@ -79,7 +79,7 @@ import { translation, TranslationPipe } from "./curation/translation.js";
 const Budget = 45*60*1000; // ms
 
 /**
- * The time executions are kept for, so that a month of daily executions shows how a pipeline went.
+ * The time scans are kept for, so that a month of daily scans shows how a pipeline went.
  */
 const Retention = 30*24*60*60*1000; // ms
 
@@ -115,9 +115,9 @@ const logger = log(import.meta.url);
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * The outcome of a pipeline execution.
+ * The outcome of a pipeline scan.
  */
-type Status = NonNullable<Execution["status"]>
+type Status = NonNullable<Scan["status"]>
 
 /**
  * The standing of the source a lead is taken from.
@@ -193,21 +193,21 @@ async function attempt(pipeline: Pipe, feed: () => Feed<Change>, deadline: Abort
 }
 
 /**
- * Runs a discovery pipeline, recording its execution and the changes it makes as it goes.
+ * Runs a discovery pipeline, recording its scan and the changes it makes as it goes.
  *
- * A pipeline that fails yields nothing here: the changes it made before failing are already recorded on its execution,
+ * A pipeline that fails yields nothing here: the changes it made before failing are already recorded on its scan,
  * and reach downstream through {@link pending}.
  */
 async function drain(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSignal): Promise<readonly Reference[]> {
 
-	const execution = await started(pipeline);
+	const scan = await started(pipeline);
 
 	try {
 
 		const flagged = await pipe(
 			(items(feed()))
 			(cutoff(deadline))
-			(map(change => recorded(execution, change)))
+			(map(change => recorded(scan, change)))
 			(toArray())
 		);
 
@@ -215,11 +215,11 @@ async function drain(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSi
 
 			logger.warning`cut off pipeline <${pipeline.id}> at the deadline`;
 
-			await ended(execution, "timeout");
+			await ended(scan, "timeout");
 
 		} else {
 
-			await ended(execution, "success");
+			await ended(scan, "success");
 
 		}
 
@@ -229,7 +229,7 @@ async function drain(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSi
 
 		logger.error`failed pipeline <${pipeline.id}>: ${report(error)}`;
 
-		await ended(execution, "failure");
+		await ended(scan, "failure");
 
 		return [];
 
@@ -459,62 +459,62 @@ function isLocalised(value: unknown): value is Readonly<Record<string, unknown>>
 }
 
 
-//// Executions ////////////////////////////////////////////////////////////////////////////////////////////////////////
+//// Scans /////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Records the start of a pipeline execution, before it runs.
+ * Records the start of a pipeline scan, before it runs.
  *
- * Restates the pipeline, so that its record follows the code, and deletes its executions past the retention period.
+ * Restates the pipeline, so that its record follows the code, and deletes its scans past the retention period.
  *
- * @returns A promise resolving to the identifier of the execution
+ * @returns A promise resolving to the identifier of the scan
  */
 async function started(pipeline: Pipe): Promise<Reference> {
 
 	const store = service(createStore);
 
 	const now = Date.now();
-	const execution = getExecutionId();
+	const scan = getScanId();
 
 	await store.insert({ entry: pipeline.id, shape: Pipe, state: pipeline });
 
 	const held = await store.lookup({
 		entry: pipeline.id,
 		shape: Pipe,
-		model: { executions: { id: {}, started: {} } }
+		model: { scans: { id: {}, started: {} } }
 	});
 
-	await Promise.all((held?.executions ?? [])
+	await Promise.all((held?.scans ?? [])
 		.filter(({ started }) => Date.parse(started) < now-Retention)
-		.map(({ id }) => store.delete({ entry: id, shape: Execution }))
+		.map(({ id }) => store.delete({ entry: id, shape: Scan }))
 	);
 
 	await store.insert({
-		entry: execution,
-		shape: Execution,
+		entry: scan,
+		shape: Scan,
 		state: {
-			pipeline: pipeline.id,
+			scanner: pipeline.id,
 			started: new Date(now).toISOString()
 		}
 	});
 
-	logger.debug`started pipeline <${pipeline.id}> as <${execution}>`;
+	logger.debug`started pipeline <${pipeline.id}> as <${scan}>`;
 
-	return execution;
+	return scan;
 
 }
 
 /**
- * Records a change a pipeline execution made to its leads, linking the unit the lead describes.
+ * Records a change a pipeline scan made to its leads, linking the unit the lead describes.
  *
  * @returns A promise resolving to the unit
  */
-async function recorded(execution: Reference, { resource, change }: Change): Promise<Reference> {
+async function recorded(scan: Reference, { resource, change }: Change): Promise<Reference> {
 
-	const stated = await ledger(execution);
+	const stated = await ledger(scan);
 
 	await service(createStore).insert({
-		entry: execution,
-		shape: Execution,
+		entry: scan,
+		shape: Scan,
 		state: {
 			...stated,
 			[change]: unique([...stated[change] ?? [], resource])
@@ -526,15 +526,15 @@ async function recorded(execution: Reference, { resource, change }: Change): Pro
 }
 
 /**
- * Records the time a pipeline execution took, with its outcome.
+ * Records the time a pipeline scan took, with its outcome.
  */
-async function ended(execution: Reference, status: Status): Promise<void> {
+async function ended(scan: Reference, status: Status): Promise<void> {
 
-	const stated = await ledger(execution);
+	const stated = await ledger(scan);
 
 	await service(createStore).insert({
-		entry: execution,
-		shape: Execution,
+		entry: scan,
+		shape: Scan,
 		state: {
 			...stated,
 			elapsed: `PT${((Date.now()-Date.parse(stated.started))/1000).toFixed(3)}S`,
@@ -542,22 +542,22 @@ async function ended(execution: Reference, status: Status): Promise<void> {
 		}
 	});
 
-	logger.debug`ended <${execution}> as <${status}>`;
+	logger.debug`ended <${scan}> as <${status}>`;
 
 }
 
 /**
- * Reads the record of a pipeline execution, as stated so far.
+ * Reads the record of a pipeline scan, as stated so far.
  *
- * @throws Error If the execution is not recorded
+ * @throws Error If the scan is not recorded
  */
-async function ledger(execution: Reference) {
+async function ledger(scan: Reference) {
 
 	const stated = await service(createStore).lookup({
-		entry: execution,
-		shape: Execution,
+		entry: scan,
+		shape: Scan,
 		model: {
-			pipeline: {},
+			scanner: {},
 			started: {},
 			created: {},
 			updated: {},
@@ -567,7 +567,7 @@ async function ledger(execution: Reference) {
 
 	if ( stated === undefined ) {
 
-		throw new Error(`missing execution <${execution}>`);
+		throw new Error(`missing scan <${scan}>`);
 
 	} else {
 
@@ -581,7 +581,7 @@ async function ledger(execution: Reference) {
 //// Builds ////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Lists the units left due by earlier calls, linked by an execution started after their last build.
+ * Lists the units left due by earlier calls, linked by a scan started after their last build.
  */
 async function pending(): Promise<readonly Reference[]> {
 
@@ -590,15 +590,15 @@ async function pending(): Promise<readonly Reference[]> {
 	const held = await Promise.all(Pipelines.map(([pipeline]) => store.lookup({
 		entry: pipeline.id,
 		shape: Pipe,
-		model: { executions: { started: {}, created: {}, updated: {}, deleted: {} } }
+		model: { scans: { started: {}, created: {}, updated: {}, deleted: {} } }
 	})));
 
 	const latest = new Map(held
-		.flatMap(stated => stated?.executions ?? [])
+		.flatMap(stated => stated?.scans ?? [])
 		.flatMap(({ started, created = [], updated = [], deleted = [] }) => [...created, ...updated, ...deleted]
 			.map((unit): readonly [Reference, number] => [unit, Date.parse(started)])
 		)
-		.sort(([, x], [, y]) => x-y) // later executions override earlier ones
+		.sort(([, x], [, y]) => x-y) // later scans override earlier ones
 	);
 
 	const due = await Promise.all([...latest].map(async ([unit, started]) => {

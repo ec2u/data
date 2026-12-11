@@ -124,7 +124,7 @@ export async function translation(
 				shape: Lead,
 				state: {
 					resource: unit,
-					pipeline: TranslationPipe.id,
+					scanner: TranslationPipe.id,
 					authority: "derived",
 					fragment: JSON.stringify(fragment)
 				}

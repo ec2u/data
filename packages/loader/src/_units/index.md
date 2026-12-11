@@ -56,8 +56,8 @@ stored with the university whose seed it reads, if any, and the datasets it feed
 
 Discovery pipelines never run at the same time. Pinning reads the units a university holds and names a new one where
 none matches, so two pipelines meeting the same new unit at once would each name it. The store and the model are also
-shared by every pipeline, and several executions at once would overload them. The handler therefore runs all pipelines,
-of every university, in a single sequence, so pinning needs no lock.
+shared by every pipeline, and several scans at once would overload them. The handler therefore runs all pipelines, of
+every university, in a single sequence, so pinning needs no lock.
 
 Each call runs every pipeline and cuts work off at its deadline, leaving what is left to the next call; when calls are
 made is up to the scheduler. Pipelines are expected to be incremental and quick once the store is primed, which may be
@@ -65,10 +65,10 @@ done from a workstation. A pipeline cut off at the deadline loses nothing it com
 never completed. A long-running pipeline, such as a crawler, paces itself across calls from its own progress.
 
 The store keeps what one call hands on to the next in records of their own, never on leads or units, and each record has
-a single writer. An execution of a pipeline is recorded when it starts. As it runs, it links the units whose leads it
-created, updated or deleted, and when it ends it records its time and status. The executions of the last month show how
-each pipeline went. Each unit has a build, recording when downstream last started building it, and a unit needs
-attention while an execution started after its build links it.
+a single writer. A scan of a pipeline is recorded when it starts. As it runs, it links the units whose leads it created,
+updated or deleted, and when it ends it records its time and status. The scans of the last month show how each pipeline
+went. Each unit has a build, recording when downstream last started building it, and a unit needs attention while a scan
+started after its build links it.
 
 ## Discovery
 
@@ -81,7 +81,7 @@ state; names, websites and parents only weigh in a score, as one site may descri
 Each pipeline owns the lifecycle of its leads. It names each lead from a key of its own, such as a national number or a
 page address, rewrites the lead when what the seed states changes, and deletes it once the seed no longer names the
 unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone. The handler
-records the unit of every change on the execution, so a deleted lead still leaves its unit due for attention.
+records the unit of every change on the scan, so a deleted lead still leaves its unit due for attention.
 
 ### Web Discovery
 
@@ -135,11 +135,11 @@ No pipeline can tell it matched wrongly, so only an operator sets a wrong match 
 leads, recorded as data the pipelines respect, after which the handler settles the units involved:
 
 - **Detach**: a lead pinned to the wrong unit is detached with an exclusion naming that unit, which only an operator
-	writes and the pin respects, so the next execution pins the lead elsewhere rather than repeating the mistake
+	writes and the pin respects, so the next scan pins the lead elsewhere rather than repeating the mistake
 - **Merge**: two units that turn out to be one are merged by moving the leads of one onto the other; the name of the
 	absorbed unit stays as an alias of the surviving one, so institute sheets and outside links keep resolving
 - **Split**: a unit that turns out to be two is split by detaching the leads of the second unit, each with an exclusion
-	naming the first, so that the next execution of their pipelines pins them apart and names the second anew
+	naming the first, so that the next scan of their pipelines pins them apart and names the second anew
 
 # Pages
 
@@ -160,14 +160,14 @@ change in cleaning re-keys those records from the kept snapshot without fetching
 
 - **Stable identity**: a lead is named from what its seed lists, never from what a page says about itself
 - **Stable reading**: an unchanged page reads the same on every fetch, with whatever varies per request cleaned away
-- **Change-only extraction**: an unchanged lead costs no model call, so a second execution extracts nothing
-- **Once per execution**: a lead the seeds list several times is fetched and extracted once
+- **Change-only extraction**: an unchanged lead costs no model call, so a second scan extracts nothing
+- **Once per scan**: a lead the seeds list several times is fetched and extracted once
 - **Code changes are free**: changing how pages are cleaned or keyed re-keys reader records without re-extracting
-- **Restartable**: each lead commits on its own, so an interrupted execution loses nothing and the next one carries on
-- **Overlap-safe**: two executions drawing the same work waste effort and corrupt nothing
+- **Restartable**: each lead commits on its own, so an interrupted scan loses nothing and the next one carries on
+- **Overlap-safe**: two scans drawing the same work waste effort and corrupt nothing
 - **Failures are not absence**: a seed that fails to answer changes nothing and drops nothing
 - **Evidenced removal**: a pipeline drops a lead only on evidence of its own, and a unit goes once no lead backs it
 - **Broken-scan guard**: a scan listing too few of the leads its seed stated drops nothing
 - **Bounded cost**: only a small daily share of a stored seed's leads is extracted, unless an operator lifts the cap
 - **Capped model calls**: every call bounds its output, so a looping answer never runs to the model limit
-- **Observable**: every execution accounts for what it read, skipped, extracted and dropped
+- **Observable**: every scan accounts for what it read, skipped, extracted and dropped

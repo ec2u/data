@@ -275,7 +275,7 @@ export function RNSR(): Feed<Change> {
 				shape: Lead,
 				state: {
 					resource: unit,
-					pipeline: RNSRPipeline,
+					scanner: RNSRPipeline,
 					authority: "primary",
 					fragment: JSON.stringify(stated)
 				}

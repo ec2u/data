@@ -21,7 +21,7 @@ import { multiple, nonempty, optional, resource } from "@grafctory/blue/resource
 import type { State } from "@grafctory/blue/value";
 import { base as core, resolve } from "@grafctory/core/resource";
 import { Reference } from "@grafctory/qest/state";
-import { Execution, Lead, Pipeline } from "@kxta/sync/lead.js";
+import { Lead, Scan, Scanner } from "@kxta/sync/lead.js";
 import { createHash, randomUUID } from "node:crypto";
 
 
@@ -37,7 +37,7 @@ export type Pipe = State<typeof Pipe>
  * Ingestion pipeline feeding the datasets of the EC2U Knowledge Hub.
  */
 export function Pipe() {
-	return resource(Entity, Pipeline, {
+	return resource(Entity, Scanner, {
 
 		space: ec2u,
 
@@ -73,15 +73,15 @@ export function Pipe() {
 
 		}),
 
-		executions: multiple(reference(Execution), {
+		scans: multiple(reference(Scan), {
 
 			foreign: true,
 			captive: true,
 
-			forward: core.execution,
+			forward: core.scan,
 
-			name: "Pipeline Executions",
-			description: "Executions of the pipeline over the retention period, each with its outcome."
+			name: "Lead Scans",
+			description: "Scans run by the pipeline over the retention period, each with its outcome."
 
 		})
 
@@ -122,13 +122,13 @@ export function getLeadId(pipeline: Reference, key: string): Reference {
 }
 
 /**
- * Identifies a new execution of a pipeline.
+ * Identifies a new scan of a pipeline.
  *
- * @returns A fresh identifier, never naming an execution stated before
+ * @returns A fresh identifier, never naming a scan stated before
  */
-export function getExecutionId(): Reference {
+export function getScanId(): Reference {
 
-	return resolve(base, `/executions/${randomUUID()}`);
+	return resolve(base, `/scans/${randomUUID()}`);
 
 }
 
