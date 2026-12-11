@@ -34,6 +34,7 @@
     "@grafctory/wire-sparql-rdf4j": "^0.16.0",
     "@kxta/core": "*",
     "@kxta/flow": "*",
+    "@kxta/mime-json": "*",
     "@kxta/mime-xml": "*",
     "@kxta/open": "*",
     "@kxta/sync": "*",

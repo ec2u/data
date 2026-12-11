@@ -1,0 +1,20 @@
+{
+  "private": true,
+  "name": "@kxta/mime-json",
+  "description": "Incubated JSON processing tools",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./*.js": {
+      "@ec2u/source": "./src/*.ts",
+      "default": "./lib/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json"
+  },
+  "dependencies": {
+    "@grafctory/core": "^0.15.0",
+    "@grafctory/mime-json": "^0.10.0"
+  }
+}

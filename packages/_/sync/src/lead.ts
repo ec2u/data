@@ -29,10 +29,9 @@ import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource, type ResourceShape } from "@grafctory/blue/resource";
 import { duration, iri, string, timestamp } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
-import type { Lazy, Optional, Value } from "@grafctory/core";
+import type { Lazy } from "@grafctory/core";
 import { base } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
-import { digest } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 
 
@@ -282,24 +281,4 @@ export function Build() {
 		})
 
 	});
-}
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * Checks whether a value changed since it was last stated.
- *
- * Tells a scanner whether a lead it is about to state again is a {@link Change}. Values are compared by content
- * rather than serialisation: object members in another order match, while array items in another order differ.
- *
- * @param pending The value waiting to replace the current one
- * @param current The value as held so far, if any
- *
- * @returns true if `current` is missing or differs in content from `pending`; false otherwise
- */
-export function isChanged(pending: Value, current: Optional<Value>): boolean {
-
-	return current === undefined || digest(current) !== digest(pending);
-
 }

@@ -34,8 +34,9 @@ import { log } from "@grafctory/tape";
 import { getPipeId, getLeadId, Pipe } from "../../../_2/index.js";
 import { execute } from "../../../index.core.js";
 import {
-	type Change, type Fragment, isChanged, Lead
+	type Change, type Fragment, Lead
 } from "@kxta/sync/lead.js";
+import { isSame } from "@kxta/mime-json/index.js";
 import { pinUnitId } from "../../tools/pin/index.js";
 
 
@@ -266,7 +267,11 @@ export function RNSR(): Feed<Change> {
 
 		const unit = stored?.resource ?? await pinUnitId(poitiers.id, stated);
 
-		if ( isChanged(stated, opt(stored?.fragment, JSON.parse)) ) {
+		if ( isSame(stated, opt(stored?.fragment, JSON.parse)) ) {
+
+			return undefined;
+
+		} else {
 
 			logger.info`stated <${structure.numero_national_de_structure}> ${structure.libelle} as <${unit}>`;
 
@@ -282,10 +287,6 @@ export function RNSR(): Feed<Change> {
 			});
 
 			return { resource: unit, change: stored === undefined ? "created" : "updated" };
-
-		} else {
-
-			return undefined;
 
 		}
 

@@ -20,7 +20,6 @@
     "@grafctory/flow": "^0.14.0",
     "@grafctory/gear": "^0.7.0",
     "@grafctory/http": "^0.9.0",
-    "@grafctory/mime-json": "^0.10.0",
     "@grafctory/qest": "^0.16.0",
     "@kxta/core": "*"
   }
