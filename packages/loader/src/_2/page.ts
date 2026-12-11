@@ -15,89 +15,65 @@
  */
 
 import { opt, type Optional, type URLLike } from "@grafctory/core";
-import { base, resolve } from "@grafctory/core/resource";
 import { immutable } from "@grafctory/core/values";
 import { createStore } from "@grafctory/data-store";
 import { service } from "@grafctory/gear";
-import { createFetch, type Fetch } from "@grafctory/http";
-import type { Store } from "@grafctory/keep";
-import { createHash } from "node:crypto";
+import { createFetch } from "@grafctory/http";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { Page } from "./index.js";
+import { uuid } from "@kxta/core/uuid.js";
 
 
 /**
- * Page retriever.
+ * Retrieves a web page.
  *
  * Returns the kept copy of a page while it is current, and checks the page again otherwise. A failed check keeps the
- * snapshot of the last successful fetch.
+ * snapshot of the last successful fetch. Pages are kept in the bound store and fetched with the bound client, so every
+ * caller shares the same pages.
  *
  * @param url The URL of the page
  * @param options Retrieval options
  * @param options.age The oldest check, in milliseconds, accepted as current; any kept copy is accepted if omitted
  *
- * @returns The page as last checked
+ * @returns A promise resolving to the page as last checked
  */
-export type Retriever = (url: URLLike, options?: {
+export async function retrieve(url: URLLike, {
 
-	readonly age?: number
-
-}) => Promise<Page>
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * Creates a page retriever.
- *
- * Also identifies the retriever service. The execution binds it once, so every caller shares the same pages.
- *
- * @param options Retriever options
- * @param options.store The page store; defaults to the bound store service
- * @param options.fetch The HTTP client; defaults to the bound fetch service
- *
- * @returns A page retriever
- */
-export function createRetriever({
-
-	store = service(createStore),
-	fetch = service(createFetch)
+	age = Infinity
 
 }: {
 
-	readonly store?: Store
-	readonly fetch?: Fetch
+	readonly age?: number
 
-} = {}): Retriever {
+} = {}): Promise<Page> {
 
-	return async (address, { age = Infinity } = {}) => {
+	const store = service(createStore);
+	const fetch = service(createFetch);
 
-		// normalised as the location a response reports, so every spelling of an address names the same page
+	// normalised as the location a response reports, so every spelling of an address names the same page
 
-		const url = new URL(address).href;
+	const href = new URL(url).href;
 
-		// identified by a digest of the URL, as the store rejects IRIs with a query or fragment
+	// derived from the URL alone, so every retrieval of a page finds the same record
 
-		const entry = resolve(base[""], `/pages/${createHash("sha256").update(url).digest("hex")}`);
+	const entry = `urn:uuid:${uuid(href)}`;
 
-		const kept = await store.lookup({
-			entry,
-			shape: Page,
-			model: {
-				id: {}, url: {}, location: {},
-				checked: {}, fetched: {}, changed: {},
-				status: {}, error: {},
-				snapshot: {}
-			}
-		});
+	const stored = await store.lookup({
+		entry,
+		shape: Page,
+		model: {
+			id: {}, url: {}, location: {},
+			checked: {}, fetched: {}, changed: {},
+			status: {}, error: {},
+			snapshot: {}
+		}
+	});
 
-		const page = kept === undefined ? undefined : unpack(kept);
+	const page = stored === undefined ? undefined : unpack(stored);
 
-		return page?.checked !== undefined && Date.now()-Date.parse(page.checked) <= age
-			? page
-			: check(entry, url, page);
-
-	};
+	return page?.checked !== undefined && Date.now()-Date.parse(page.checked) <= age
+		? page
+		: check(entry, href, page);
 
 
 	/**
