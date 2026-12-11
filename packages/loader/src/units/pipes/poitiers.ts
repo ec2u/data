@@ -75,13 +75,8 @@ if ( import.meta.main ) {
 
 export async function Poitiers() {
 
-	return pipe(
-		(items(DataURL))
-		(structures())
-		(sync(poitiers, {
-			pipeline: Pipeline
-		}))
-	);
+	// !!! idle while the RNSR discovery agent (_units/pipes/poitiers/rnrs.ts) replaces this pipe: running nothing
+	//  leaves the stored units as they are, where an empty scan would offer them all for retraction
 
 }
 
