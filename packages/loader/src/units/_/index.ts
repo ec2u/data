@@ -87,7 +87,7 @@ export function UnitReport() {
 
 			name: "Source Authority",
 			description: dedent`
-				Standing of the facts stated in the description.
+				Standing of the source the reported facts are taken from.
 
 				- \`primary\`: taken from an official record of the unit, kept by its university or by a public body
 				- \`secondary\`: taken from a source describing the unit without being an official record of it
