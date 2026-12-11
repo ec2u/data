@@ -19,6 +19,10 @@ identifier. Its register record (`fiche_rnsr`) is the page defining it. Only web
 from the website (`site_web`), and missing facts come as `null` rather than being left out. An export that fails to be
 retrieved yields no fragments at all, so the leads of the previous scan stay as they were.
 
+The website is also offered on each lead as its follow-up page, where a later extraction step may look for the facts the
+register leaves out. A structure listing no website offers none, and a lead whose follow-up page no longer matches the
+website of its structure is written again on the next scan, even where the facts the lead states are unchanged.
+
 The name (`libelle`) and the structure type (`type_de_structure`) are stated in French, as the register writes them. The
 acronym (`sigle`) is carried over unchanged, and translations into other languages are left to curation.
 
@@ -40,6 +44,7 @@ reaches every unit it affects on the next scan, with no version number to bump b
 Once a scan completes, the pipeline deletes its leads for the structures the export no longer lists, unless the export
 lists far fewer structures than before. It never removes a unit, which the reaper does once no lead backs it.
 
+- **2026-12-11** – websites offered on leads as follow-up pages
 - **2026-12-11** – units published by composition, with English names translated by curation
 - **2026-12-11** – scientific domains mapped to EuroSciVoc fields
 - **2026-12-11** – initial integration

@@ -61,7 +61,7 @@ export function Page() {
 
 		class: base.Page,
 
-		name: "Page",
+		name: "Web Page",
 		description: "Web page retrieved from a remote source.",
 
 		validators: [
@@ -77,7 +77,7 @@ export function Page() {
 
 		url: required(iri, {
 
-			name: "Address",
+			name: "Requested Address",
 			description: "Web address the page is requested at."
 
 		}),

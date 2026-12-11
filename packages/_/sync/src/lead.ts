@@ -111,6 +111,7 @@ export function Lead() {
 
 		id: id(),
 
+
 		authority: required(string("refined", "primary", "secondary", "derived"), {
 
 			name: "Lead Authority",
@@ -127,6 +128,7 @@ export function Lead() {
 
 		}),
 
+
 		resource: required(iri, {
 
 			name: "Lead Subject",
@@ -140,6 +142,14 @@ export function Lead() {
 			description: "Partial description of the lead subject, serialised as JSON."
 
 		}),
+
+		url: optional(iri, {
+
+			name: "Lead Follow-up Page",
+			description: "Web page suggested for extracting further facts about the lead subject."
+
+		}),
+
 
 		scanner: required(reference(Scanner), {
 

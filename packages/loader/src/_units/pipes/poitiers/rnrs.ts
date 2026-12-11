@@ -31,12 +31,10 @@ import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { getPipeId, getLeadId, Pipe } from "../../../_2/index.js";
-import { execute } from "../../../index.core.js";
-import {
-	type Change, type Fragment, Lead
-} from "@kxta/sync/lead.js";
 import { isSame } from "@kxta/mime-json/index.js";
+import { type Change, type Fragment, Lead } from "@kxta/sync/lead.js";
+import { getLeadId, getPipeId, Pipe } from "../../../_2/index.js";
+import { execute } from "../../../index.core.js";
 import { pinUnitId } from "../../tools/pin/index.js";
 
 
@@ -192,10 +190,10 @@ export function RNSR(): Feed<Change> {
 		(items(DataURL))
 		(fetch())
 		(flat((json<readonly Structure[]>()))) // trusted source
-		(tee(
-			insert(),
-			remove()
-		))
+			(tee(
+				insert(),
+				remove()
+			))
 	);
 
 
@@ -255,19 +253,21 @@ export function RNSR(): Feed<Change> {
 
 		const entry = getLeadId(RNSRPipeline, structure.numero_national_de_structure);
 		const stated = fragment(structure, await parents(structure));
+		const url = stated.homepage?.[0];
 
 		const stored = await store.lookup({
 			entry,
 			shape: Lead,
 			model: {
 				resource: {},
-				content: {}
+				content: {},
+				url: {}
 			}
 		});
 
 		const unit = stored?.resource ?? await pinUnitId(poitiers.id, stated);
 
-		if ( isSame(stated, opt(stored?.content, JSON.parse)) ) {
+		if ( isSame(stated, opt(stored?.content, JSON.parse)) && stored?.url === url ) {
 
 			return undefined;
 
@@ -282,7 +282,8 @@ export function RNSR(): Feed<Change> {
 					resource: unit,
 					scanner: RNSRPipeline,
 					authority: "primary",
-					content: JSON.stringify(stated)
+					content: JSON.stringify(stated),
+					url
 				}
 			});
 
