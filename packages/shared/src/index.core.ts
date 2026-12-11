@@ -258,22 +258,32 @@ export function Entity() {
 				hasLanguage: ["en"]
 			})
 		), {
+
 			description: "Human-readable name identifying the entity."
+
 		}),
 
 		comment: optional(dictionary(markdown({ maxLength: CommentLength }), {
+
 			uniqueLang: true,
 			hasLanguage: ["en"]
+
 		}), {
+
 			description: "Human-readable account of the entity."
+
 		}),
 
 		isDefinedBy: optional(iri, {
+
 			description: "Specification formally defining the entity or its data model."
+
 		}),
 
 		seeAlso: multiple(iri, {
+
 			description: "Further resources describing the same entity."
+
 		})
 
 	});
