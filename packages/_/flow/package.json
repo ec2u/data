@@ -1,0 +1,19 @@
+{
+  "private": true,
+  "name": "@kxta/flow",
+  "description": "Incubated feed processing tasks",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./*.js": {
+      "@ec2u/source": "./src/*.ts",
+      "default": "./lib/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json"
+  },
+  "dependencies": {
+    "@grafctory/flow": "^0.14.0"
+  }
+}
