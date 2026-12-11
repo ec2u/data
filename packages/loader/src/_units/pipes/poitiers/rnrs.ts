@@ -25,7 +25,7 @@ import { createStore } from "@grafctory/data-store";
 import { fetch } from "@grafctory/data-url";
 import { type Feed, pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { toArray, toSet } from "@grafctory/flow/sinks";
+import { toSet } from "@grafctory/flow/sinks";
 import { chain, flat, fork, map, peek, tee } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
@@ -170,7 +170,7 @@ export function RNSR(): Feed<Reference> {
 	return pipe(
 		(items(DataURL))
 		(fetch())
-		(flat((json<readonly Structure[]>()))) // trusted source: the export is taken as the register documents it
+		(flat((json<readonly Structure[]>()))) // trusted source
 		(tee(
 			insert(),
 			remove()
@@ -179,96 +179,13 @@ export function RNSR(): Feed<Reference> {
 
 
 	function insert(): Task<Structure, Reference> {
-		return chain(async (feed: Feed<Structure>): Promise<Feed<Reference>> => {
+		return fork(Concurrency, flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
 
-			// the units pinned so far, keyed by structure number: structures are drawn parents first, so a structure
-			// finds the promises of the units its parents are pinned to, and links them once they settle
+			const [unit, changed] = await state(structure);
 
-			const pinned = new Map<string, Promise<Reference>>();
+			return changed ? [unit] : [];
 
-			return pipe(
-				(items(order(await pipe((items(feed))(toArray())))))
-				(fork(Concurrency, flat(map((structure: Structure): Promise<readonly Reference[]> => {
-
-					const statement = state(structure, Promise.all((structure.numero_de_structure_parent ?? [])
-						.flatMap(parent => pinned.get(parent) ?? [])
-					));
-
-					pinned.set(structure.numero_national_de_structure, statement.then(([unit]) => unit));
-
-					return statement.then(([unit, changed]) => changed ? [unit] : []);
-
-				}))))
-			);
-
-		});
-	}
-
-	/**
-	 * Orders structures parents first, so that every structure follows the structures it is part of.
-	 */
-	function order(structures: readonly Structure[]): readonly Structure[] {
-
-		const parents = new Map(structures.map(structure => [
-			structure.numero_national_de_structure,
-			structure.numero_de_structure_parent ?? []
-		]));
-
-		const depth = (code: string, path: ReadonlySet<string>): number => path.has(code) ? 0 : Math.max(0,
-			...(parents.get(code) ?? []).map(parent => parents.has(parent) ? 1+depth(parent, new Set([...path, code])) : 0)
-		);
-
-		return structures
-			.map((structure): readonly [Structure, number] => [structure, depth(structure.numero_national_de_structure, new Set())])
-			.sort(([, x], [, y]) => x-y)
-			.map(([structure]) => structure);
-
-	}
-
-	/**
-	 * States the lead of a structure, pinning its unit on first sight.
-	 *
-	 * @returns A promise resolving to the unit the structure is pinned to, and whether its lead was stated or changed
-	 */
-	async function state(structure: Structure, parents: Promise<readonly Reference[]>): Promise<readonly [Reference, boolean]> {
-
-		const entry = getLeadId(PipeId, structure.numero_national_de_structure);
-		const stated = fragment(structure, await parents);
-
-		const stored = await store.lookup({
-			entry,
-			shape: Lead,
-			model: {
-				resource: {},
-				fragment: {}
-			}
-		});
-
-		const unit = stored?.resource ?? await pinUnitId(poitiers.id, stated);
-
-		if ( isChanged(stated, opt(stored?.fragment, JSON.parse)) ) {
-
-			logger.info`stated <${structure.numero_national_de_structure}> ${structure.libelle} as <${unit}>`;
-
-			await store.insert({
-				entry,
-				shape: Lead,
-				state: {
-					resource: unit,
-					pipe: PipeId,
-					authority: "primary",
-					fragment: JSON.stringify(stated)
-				}
-			});
-
-			return [unit, true];
-
-		} else {
-
-			return [unit, false];
-
-		}
-
+		})));
 	}
 
 	function remove(): Task<Structure, Reference> {
@@ -312,6 +229,59 @@ export function RNSR(): Feed<Reference> {
 		});
 	}
 
+
+	async function state(structure: Structure): Promise<readonly [Reference, boolean]> {
+
+		const entry = getLeadId(PipeId, structure.numero_national_de_structure);
+		const stated = fragment(structure, await parents(structure));
+
+		const stored = await store.lookup({
+			entry,
+			shape: Lead,
+			model: {
+				resource: {},
+				fragment: {}
+			}
+		});
+
+		const unit = stored?.resource ?? await pinUnitId(poitiers.id, stated);
+
+		if ( isChanged(stated, opt(stored?.fragment, JSON.parse)) ) {
+
+			logger.info`stated <${structure.numero_national_de_structure}> ${structure.libelle} as <${unit}>`;
+
+			await store.insert({
+				entry,
+				shape: Lead,
+				state: {
+					resource: unit,
+					pipe: PipeId,
+					authority: "primary",
+					fragment: JSON.stringify(stated)
+				}
+			});
+
+			return [unit, true];
+
+		} else {
+
+			return [unit, false];
+
+		}
+
+	}
+
+	async function parents(structure: Structure): Promise<readonly Reference[]> {
+
+		const units = await Promise.all((structure.numero_de_structure_parent ?? []).map(parent => store.lookup({
+			entry: getLeadId(PipeId, parent),
+			shape: Lead,
+			model: { resource: {} }
+		})));
+
+		return units.flatMap(lead => lead === undefined ? [] : [lead.resource]);
+
+	}
 
 	function fragment({
 

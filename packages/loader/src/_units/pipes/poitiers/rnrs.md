@@ -22,9 +22,9 @@ retrieved yields no fragments at all, so the leads of the previous scan stay as 
 The name (`libelle`) and the structure type (`type_de_structure`) are stated in French, as the register writes them. The
 acronym (`sigle`) is carried over unchanged, and translations into other languages are left to curation.
 
-Parents come from the parent numbers the register states (`numero_de_structure_parent`). Structures are stated parents
-first, and each links the units its listed parents are pinned to. A parent the export does not list, such as one
-belonging to another institution, is left out.
+Parents come from the parent numbers the register states (`numero_de_structure_parent`): each structure links the
+units its parents' leads are pinned to. A parent with no lead yet is linked by a later run once its own lead is stated,
+and one the export does not list, such as a structure of another institution, is left out.
 
 Each scientific domain (`domaine_scientifique`) is mapped by a fixed table to the broad EuroSciVoc fields it spans,
 which curation refines rather than replaces. A domain missing from the table is logged and left out, so a domain the
