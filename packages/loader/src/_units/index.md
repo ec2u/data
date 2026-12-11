@@ -16,7 +16,7 @@ seeds of each university.
 - **Pipe**: an ingestion pipeline harvesting one data source and stating what it finds as leads, whether it reads a
 	register, a sheet or, as a discovery agent, a site to navigate
 - **Lead**: the record linking a unit to one pipeline and to the fragment it states, with the authority its facts carry;
-	the pipeline names the lead from a key of its own and is the only one to write and delete it, and a unit exists only
+	the pipeline names the lead from a key of its own and is the only one to write and withdraw it, and a unit exists only
 	as long as some primary or secondary lead names it
 
 The implementation is a second-generation attempt, to be factored out for other datasets once proven. Pipelines, leads
@@ -30,21 +30,6 @@ The pipeline runs unattended: nobody edits or reviews units before they are publ
 	being, as no other seed states these links; their leads attach to existing units, never propose new ones and never
 	keep a unit alive on their own
 
-# Open Points
-
-- **Ordering**: whether pipelines run per university, as pinning requires, or across universities as one sequence
-- **Durable attention**: where the mark of a unit needing attention is kept, as a flag on the unit, on the lead that
-	moved, or as a record of its own in a queue, and how a mark set while downstream is settling the unit survives the
-	clearing of the previous one
-- **Time limit**: a request is cut off after an hour at most, so a long run may have to resume from its marks over
-	several invocations rather than complete in one
-- **Cost bound**: how the daily allowance of each source is shared once its pipelines no longer run apart
-- **Wrong matches**: how a lead attached to the wrong unit, or two units that turn out to be one, are set right while
-	unit names stay stable for the institute sheets
-- **Person identity**: a fragment links its heads as person identifiers derived from the university and the name, so the
-	name itself is lost and composition cannot state the person it links; homonyms within a university collapse into one
-	person, and a name spelled differently by two seeds splits one person in two
-
 # Units
 
 - **Patchwork of seeds**: a university's units come from several partial seeds, each scanned on its own
@@ -56,55 +41,74 @@ The pipeline runs unattended: nobody edits or reviews units before they are publ
 - **Access policy**: a seed reserving text and data mining stays out of scope until an agreement is in place
 - **Slow cadence**: units change rarely, so seeds are scanned as seldom as their changes call for
 
-# Agents
+# Processing
 
-Agents share one store of pages, leads and units and work on it independently, each on its own schedule. No agent waits
-for another or hands work on: each picks up what the store shows is due for it, so a change to one agent reruns it
-alone.
+One handler runs the whole dataset, in two stages over one store of pages, leads and units. Discovery states what the
+seeds say as leads; downstream turns the leads of the units that moved into published units, with no scan of the store
+to find them.
 
-| Agent    | Responsibility                                                        | Runs when                  |
-|----------|-----------------------------------------------------------------------|----------------------------|
-| Discover | Scan a seed, state a lead for each unit it names, drop leads it lost  | the seed is due            |
-| Curate   | Complement the leads of a unit with leads of its own                  | its inputs or prompts move |
-| Compose  | Build the published unit from its leads                               | any of its leads changes   |
-| Reap     | Remove a unit no lead backs any longer, with the leads still attached | a lead is dropped          |
+| Stage    | Responsibility                                                         | Runs when                  |
+|----------|------------------------------------------------------------------------|----------------------------|
+| Discover | Scan a seed, state a lead for each unit it names, withdraw leads lost  | the pipeline is due        |
+| Curate   | Complement the leads of a unit with leads of its own                   | a lead of the unit changed |
+| Compose  | Build the published unit from its leads                                | a lead of the unit changed |
+| Reap     | Remove a unit no lead backs any longer, and delete its withdrawn leads | a lead of the unit changed |
+
+## Scheduling
+
+Discovery pipelines never run at the same time. Pinning reads the units a university holds and names a new one where
+none matches, so two pipelines meeting the same new unit at once would each name it. The store and the model are also
+shared by every pipeline, and several runs at once would overload them. The handler therefore runs all pipelines, of
+every university, in a single sequence, so pinning needs no lock.
+
+The handler staggers the work itself: the scheduler calls it often, each call starts only the pipelines due by their own
+cadence and cuts work off at its deadline, and what is left waits for the next call. Pipelines are expected to be
+incremental and quick once the store is primed, priming included from a workstation, so a pipeline cut off loses nothing
+it committed and retracts nothing, its scan never having completed; a long-running pipeline, such as a crawler, paces
+itself across calls from its own progress.
+
+The store keeps what a call must hand on to the next one, and never on units. Each lead records when its pipeline last
+changed it and when downstream last settled its unit, so a unit needs attention while any of its leads changed since.
+Each pipeline records the start, outcome and tally of its last execution, which settles when it is next due and shows
+how it last went.
+
+## Discovery
 
 Discovery is a large collection of specialised pipelines, each reading the seeds it knows. They differ in how they read,
 never in how they match: every one of them pins a new lead to its unit through one shared utility, so a unit is named
 once, when its first lead proposes it, and every later lead from any seed attaches to it. The pin
-[module](tools/pin/index.ts) states what pipelines can expect of it. Units are matched on the identifiers
-their seeds state; names, websites and parents only weigh in a score, as one site may describe several units.
-
-The discovery pipelines of one university never run at the same time. Pinning reads the units the university holds and
-names a new one where none matches, so two pipelines meeting the same new unit at once would each name it. A task queue
-for each university, dispatching one run at a time, serialises them, so pinning needs no lock.
+[module](tools/pin/index.ts) states what pipelines can expect of it. Units are matched on the identifiers their seeds
+state; names, websites and parents only weigh in a score, as one site may describe several units.
 
 Each pipeline owns the lifecycle of its leads. It names each lead from a key of its own, such as a national number or a
-page address, rewrites the lead when what the seed states changes, and deletes it once the seed no longer names the
-unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone.
+page address, rewrites the lead when what the seed states changes, and marks it as withdrawn once the seed no longer
+names the unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone. A
+withdrawn lead stays until downstream has settled its unit and then deletes it, so a run cut short still leaves the unit
+due for attention; a lead the seed names again before then is simply stated anew.
 
-## Web Discovery
+### Web Discovery
 
-A web seed is a site to navigate rather than a list to read, so its agent carries machinery of its own:
+A web seed is a site to navigate rather than a list to read, so its pipeline is a discovery agent carrying machinery of
+its own:
 
 - **Navigation**: from the seed page, the agent follows the links that lead towards units, within the scope the seed
 	sets on hosts, paths and depth
 - **Page roles**: a page may list units, describe one, or hold nothing of interest; only the first two yield leads, and
 	the agent remembers the role it gave each page version, so an unchanged page is not judged again
 - **Complete crawl**: a crawl is complete only once every page in scope has been visited or was found unchanged, and
-	only a complete crawl lets the agent drop the leads it no longer finds on any of the pages in scope
+	only a complete crawl lets the agent withdraw the leads it no longer finds on any of the pages in scope
 
 ## Curation
 
-Curation adds leads to a unit, one subtask per kind of lead, each rerun only when its own inputs change:
+Curation adds leads to a unit, one subtask per kind of lead, each redone only when its own inputs change:
 
 - **Extract**: the facts of each page a lead points to, read with the model once per page version
 - **Enrich**: translations and classifications, made with the model once per version of the leads they read. Broad
 	classifications a seed states, such as the scientific domains of a national register, are kept and refined into
 	narrower concepts. Where the seed is authoritative, the model chooses only within the branches they name
 - **Link**: parents from the parent hints of the leads, pinned like any lead, institutes from the institute sheets and
-  heads from the facts; a parent not stored yet is left out until it appears. A seed naming parents by its own keys, as
-  a national register does, links them itself through the leads of those parents
+	heads from the facts; a parent not stored yet is left out until it appears. A seed naming parents by its own keys, as
+	a national register does, links them itself through the leads of those parents
 
 ## Composition
 
@@ -117,8 +121,22 @@ Composition is the only process building published units, and it calls no model:
 ## Reaping
 
 The reaper removes a unit as soon as no primary or secondary lead backs it, together with the leads still attached to
-it. The leads of curation and of institute sheets are stated as derived: their facts are composed like any other, but
-they never keep a unit alive, so a unit lives as long as a seed proposing units names it.
+it, and deletes the withdrawn leads of the units that live on; a withdrawn lead backs no unit and states no facts. The
+leads of curation and of institute sheets are stated as derived: their facts are composed like any other, but they never
+keep a unit alive, so a unit lives as long as a seed proposing units names it.
+
+## Maintenance
+
+No pipeline can tell it matched wrongly, so a wrong match is set right by an operator, never by the pipeline itself.
+Every correction is a change to leads, recorded as data the pipelines respect, and the handler then settles the units
+involved like any others:
+
+- **Detach**: a lead pinned to the wrong unit is detached with an exclusion naming that unit, which only an operator
+	writes and the pin respects, so the next run pins the lead elsewhere rather than repeating the mistake
+- **Merge**: two units that turn out to be one are merged by moving the leads of one onto the other; the name of the
+	absorbed unit stays as an alias of the surviving one, so institute sheets and outside links keep resolving
+- **Split**: a unit that turns out to be two is split by detaching the leads of the second one with an exclusion
+	naming the first, so the next run pins them apart and names the second unit anew
 
 # Pages
 

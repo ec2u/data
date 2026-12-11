@@ -33,6 +33,7 @@
     "@grafctory/wire-sparql-http": "^0.16.0",
     "@grafctory/wire-sparql-rdf4j": "^0.16.0",
     "@kxta/core": "*",
+    "@kxta/flow": "*",
     "@kxta/mime-xml": "*",
     "@kxta/open": "*",
     "domhandler": "^6.0.1",
