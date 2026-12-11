@@ -263,7 +263,7 @@ async function settle(units: ReadonlySet<Reference>, deadline: AbortSignal): Pro
 }
 
 /**
- * Merges a unit from its leads, recording the merge once curation, composition and reaping are done.
+ * Merges a unit from its leads, recording the merge once curation and composition are done, unless reaping removed it.
  */
 async function refresh(unit: Reference): Promise<Reference> {
 
@@ -274,9 +274,10 @@ async function refresh(unit: Reference): Promise<Reference> {
 	const stated = await statements(unit);
 
 	await compose(unit, stated);
-	await reap(unit, stated);
 
-	await record(unit, start);
+	if ( !await reap(unit, stated) ) {
+		await record(unit, start);
+	}
 
 	return unit;
 
@@ -360,19 +361,27 @@ async function compose(unit: Reference, stated: readonly Statement[]): Promise<v
 }
 
 /**
- * Removes a unit no primary or secondary lead backs any longer, together with the derived leads still attached
- * to it.
+ * Removes a unit no primary or secondary lead backs any longer, with its remaining leads and its merge record.
+ *
+ * @returns `true` if `unit` was removed
  */
-async function reap(unit: Reference, stated: readonly Statement[]): Promise<void> {
+async function reap(unit: Reference, stated: readonly Statement[]): Promise<boolean> {
 
-	if ( !stated.some(isBacking) ) {
+	if ( stated.some(isBacking) ) {
+
+		return false;
+
+	} else {
 
 		const store = service(createStore);
 
 		await Promise.all(stated.map(({ id }) => store.delete({ entry: id, shape: Lead })));
 		await store.delete({ entry: unit, shape: Unit });
+		await store.delete({ entry: getMergeId(unit), shape: Merge });
 
 		logger.info`reaped <${unit}>`;
+
+		return true;
 
 	}
 
@@ -581,7 +590,7 @@ async function ledger(scan: Reference) {
 //// Merges ////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Lists the units left due by earlier calls, linked by a scan started after their last merge.
+ * Lists the units left due by earlier calls, linked by a scan started after their last merge and not reaped since.
  */
 async function pending(): Promise<readonly Reference[]> {
 
@@ -605,11 +614,22 @@ async function pending(): Promise<readonly Reference[]> {
 
 		const last = await store.lookup({ entry: getMergeId(unit), shape: Merge, model: { merged: {} } });
 
-		return last === undefined || Date.parse(last.merged) < started ? [unit] : [];
+		return (last === undefined || Date.parse(last.merged) < started) && await exists(unit) ? [unit] : [];
 
 	}));
 
 	return due.flat();
+
+}
+
+/**
+ * Checks whether a unit is still published or backed by any lead, as a reaped unit is neither.
+ */
+async function exists(unit: Reference): Promise<boolean> {
+
+	const published = await service(createStore).lookup({ entry: unit, shape: Unit, model: { id: {} } });
+
+	return published !== undefined || (await statements(unit)).length > 0;
 
 }
 

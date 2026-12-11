@@ -125,9 +125,9 @@ Composition is the only process merging published units, and it calls no model:
 
 ## Reaping
 
-The reaper removes a unit as soon as no primary or secondary lead backs it, together with the leads still attached to
-it. The leads of curation and of institute sheets are stated as refined or derived: their facts are composed like any
-other, but they never keep a unit alive, so a unit lives as long as a seed proposing units names it.
+The reaper removes a unit, the leads still attached to it and the record of its last merge as soon as no primary or
+secondary lead backs it. The leads of curation and of institute sheets are stated as refined or derived: their facts are
+composed like any other, but they never keep a unit alive, so a unit lives as long as a seed proposing units names it.
 
 ## Maintenance
 
