@@ -34,7 +34,7 @@ import { link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { execute } from "../../../index.core.js";
-import { type Fragment, isRestated, Report } from "../index.js";
+import { type Fragment, isChanged, Report } from "../index.js";
 import { pinUnitId } from "../units.js";
 
 
@@ -185,11 +185,7 @@ export function RNSR(): Feed<Reference> {
 
 			const unit = stored?.resource ?? await pinUnitId(poitiers.id, state);
 
-			if ( isRestated(opt(stored?.fragment, JSON.parse), state) ) {
-
-				return [];
-
-			} else {
+			if ( isChanged(state, opt(stored?.fragment, JSON.parse)) ) {
 
 				await store.insert({
 					entry,
@@ -203,6 +199,10 @@ export function RNSR(): Feed<Reference> {
 				});
 
 				return [unit];
+
+			} else {
+
+				return [];
 
 			}
 

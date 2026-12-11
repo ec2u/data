@@ -132,18 +132,18 @@ export function Reporter() {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Checks whether a fragment restates a stored one.
+ * Checks whether a value changed since it was last stated.
  *
  * Compares content rather than serialisation, so that object members stated in another order make no difference;
  * array items are compared in order.
  *
- * @param stored The fragment a report holds, if any
- * @param fragment The fragment to be compared
+ * @param pending The value waiting to replace the current one
+ * @param current The value as held so far, if any
  *
- * @returns true if `stored` holds a fragment with the same content as `fragment`; false otherwise
+ * @returns true if `current` is missing or differs in content from `pending`; false otherwise
  */
-export function isRestated(stored: Optional<Value>, fragment: Value): boolean {
+export function isChanged(pending: Value, current: Optional<Value>): boolean {
 
-	return stored !== undefined && digest(stored) === digest(fragment);
+	return current === undefined || digest(current) !== digest(pending);
 
 }
