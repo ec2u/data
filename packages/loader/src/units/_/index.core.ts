@@ -22,31 +22,15 @@
  * it, and every later scan finds its report through the agent's own key. Curation never calls it, as the reports it
  * works on are already bound to their units by the discovery agents stating them.
  *
- * Matching runs as a cascade, from the cheapest test to the costliest, and stops at the first that settles the lead:
- *
- * - **Shared identifiers**: a key naming a unit beyond a single source, such as a national number, a HAL or ROR
- *   identifier, the address of a register record or a unit homepage, settles the lead with one index lookup
- * - **Scoring**: the lead is compared with the units of its university only, and of its parent where it hints at one,
- *   on names in every language stated, acronym, homepage host and parent; a high score is a match, a low score a new
- *   unit, and only the band between them goes further
- * - **Judgement**: the model picks one of the few candidates left, or none, and its answer is kept against a digest of
- *   the lead, so that an unchanged lead never asks the model the same question twice
- *
- * Robustness comes before recall. A lead in doubt names a new unit, as a wrong match merges two real units beyond clean
- * repair, while a missed one leaves a visible duplicate a later merge can settle. Each binding records how it was made,
- * so that bindings by score or by judgement can be reviewed and made again without touching those by identifier.
- *
- * Cost stays low because the match keys of each unit are kept in an index of the reconciler's own, updated from its
- * reports, so that matching never scans reports, and because a scan of an unchanged source reconciles nothing at all.
- *
- * Two agents meeting the same new unit at once may still name it twice: reconciling one lead at a time per university
- * would prevent it, at the cost of throughput, and the merge pass settles it otherwise.
+ * A lead in doubt names a new unit rather than joining one it may not belong to, so a unit may be named twice, as it
+ * may when two agents meet the same new unit at once; such duplicates are left for a later merge to settle.
  *
  * @module
  */
 
+import type { Unit } from "@ec2u/data-shared/units/index.js";
 import type { Reference } from "@grafctory/qest/state";
-import type { UnitFragment } from "./index.js";
+import type { Fragment } from "./index.js";
 
 
 /**
@@ -59,7 +43,7 @@ import type { UnitFragment } from "./index.js";
  *
  * @returns A promise resolving to the identifier of the matching unit, or of a new unit where none matches
  */
-export type Reconciler = (university: Reference, fragment: UnitFragment) => Promise<Reference>
+export type Reconciler = (university: Reference, fragment: Fragment<typeof Unit>) => Promise<Reference>
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -71,6 +55,26 @@ export type Reconciler = (university: Reference, fragment: UnitFragment) => Prom
  */
 export function createReconciler(): Reconciler {
 	return async () => {
+
+		// !!! match as a cascade, from the cheapest test to the costliest, stopping at the first that settles the lead:
+		//
+		// - shared identifiers: a key naming a unit beyond a single source (national number, HAL or ROR identifier,
+		//   register record, unit homepage) settles the lead with one index lookup
+		// - scoring: compare the lead with the units of its university only, and of its parent where it hints at one,
+		//   on names in every language stated, acronym, homepage host and parent; a high score is a match, a low score
+		//   a new unit, and only the band between them goes further
+		// - judgement: the model picks one of the few candidates left, or none, its answer kept against a digest of
+		//   the lead so that an unchanged lead never asks the same question twice
+
+		// !!! keep the match keys of each unit in an index of the reconciler's own, updated from its reports, so that
+		//  matching never scans reports
+
+		// !!! record how each binding was made, so that bindings by score or by judgement can be reviewed and made
+		//  again without touching those by identifier
+
+		// !!! reconcile one lead at a time per university if duplicates from concurrent agents prove frequent
+
 		throw new Error("unimplemented unit reconciliation");
+
 	};
 }

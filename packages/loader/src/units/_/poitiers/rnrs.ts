@@ -17,7 +17,7 @@
 import { poitiers } from "@ec2u/data-shared/index.core.js";
 import { euroscivoc } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
 import { getConceptId } from "@ec2u/data-shared/taxonomies/index.js";
-import { getUnitId } from "@ec2u/data-shared/units/index.js";
+import { getUnitId, type Unit } from "@ec2u/data-shared/units/index.js";
 import { type Nullable, opt } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
@@ -30,7 +30,7 @@ import { reject } from "@grafctory/http/reject";
 import { link } from "@grafctory/mime-json";
 import { log } from "@grafctory/tape";
 import { execute } from "../../../index.core.js";
-import type { UnitFragment } from "../index.js";
+import type { Fragment } from "../index.js";
 
 
 const DataURL = "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets"
@@ -143,7 +143,7 @@ type Structure = {
  *
  * @returns A feed of unit fragments, one per structure
  */
-export function RNSR(): Feed<UnitFragment> {
+export function RNSR(): Feed<Fragment<typeof Unit>> {
 
 	const { locale } = poitiers;
 
@@ -177,7 +177,7 @@ export function RNSR(): Feed<UnitFragment> {
 		prenom_du_responsable,
 		nom_du_responsable
 
-	}: Structure): UnitFragment {
+	}: Structure): Fragment<typeof Unit> {
 
 		return immutable({
 

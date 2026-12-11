@@ -15,71 +15,77 @@
  */
 
 import { base, Entity } from "@ec2u/data-shared";
-import { Unit } from "@ec2u/data-shared/units/index.js";
 import { reference } from "@grafctory/blue/reference";
-import { id, required, resource } from "@grafctory/blue/resource";
-import { string } from "@grafctory/blue/string";
+import { id, required, resource, type ResourceShape } from "@grafctory/blue/resource";
+import { iri, string } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
+import type { Lazy } from "@grafctory/core";
 import { createNamespace, resolve } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
 
 
 /**
- * The terms unit reports are stated with, private to the units pipeline as only composed units are published.
+ * The terms resource reports are stated with, private to the loader as only composed resources are published.
  */
 export const terms = createNamespace(resolve(base, "terms#"), [
 
-	"UnitReport",
-	"Agent",
+	"Report",
+	"Reporter",
 
-	"unit",
-	"agent",
+	"resource",
+	"reporter",
 	"authority",
 	"fragment"
 
 ]);
 
 
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 /**
- * A unit as one data source describes it.
+ * A resource as one data source describes it.
  *
- * Holds whatever members of the published unit the source states, none of them required; the composed unit alone is
- * checked against the unit shape.
+ * Holds whatever members of the published resource the source states, none of them required; the composed resource
+ * alone is checked against its shape.
+ *
+ * @typeParam S The shape of the published resource
  */
-export type UnitFragment = Partial<Omit<State<typeof Unit>, "id">>
+export type Fragment<S extends Lazy<ResourceShape>> = Partial<State<S>>
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+
 /**
- * Partial description of a research unit, as stated by a single data source.
+ * Partial description of a resource, as stated by a single data source.
  *
- * Reports referencing the same unit are what the unit is composed from.
+ * Reports referencing the same resource are what the resource is composed from; the agent stating a report knows what
+ * its fragment holds, so the report itself stays the same for every kind of resource.
  */
-export function UnitReport() {
+export function Report() {
 	return resource({
 
 		space: terms,
-		class: terms.UnitReport,
+		class: terms.Report,
 
-		name: "Unit Report",
-		description: "Partial description of a research unit, as stated by a single data source."
+		name: "Report",
+		description: "Partial description of a resource, as stated by a single data source."
 
 	}, {
 
 		id: id(),
 
-		unit: required(reference(Unit), {
+		resource: required(iri, {
 
-			name: "Research Unit",
-			description: "Research unit the description applies to."
+			name: "Described Resource",
+			description: "Resource the description applies to."
 
 		}),
 
-		agent: required(reference(Agent), {
+		reporter: required(reference(Reporter), {
 
-			name: "Discovery Agent",
-			description: "Discovery agent stating the description."
+			name: "Reporting Agent",
+			description: "Agent stating the description."
 
 		}),
 
@@ -89,17 +95,17 @@ export function UnitReport() {
 			description: dedent`
 				Standing of the source the reported facts are taken from.
 
-				- \`primary\`: taken from an official record of the unit, kept by its university or by a public body
-				- \`secondary\`: taken from a source describing the unit without being an official record of it
-				- \`derived\`: produced from other descriptions of the unit
+				- \`primary\`: taken from an official record of the resource, as kept by its owner or by a public body
+				- \`secondary\`: taken from a source describing the resource without being an official record of it
+				- \`derived\`: produced from other descriptions of the resource
 			`
 
 		}),
 
 		fragment: required(string, {
 
-			name: "Partial Unit",
-			description: "Unit members stated by the data source, serialised as JSON."
+			name: "Partial Resource",
+			description: "Resource members stated by the data source, serialised as JSON."
 
 		})
 
@@ -107,16 +113,16 @@ export function UnitReport() {
 }
 
 /**
- * Discovery agent stating partial descriptions of resources.
+ * Agent stating partial descriptions of resources.
  */
-export function Agent() { // !!! name
+export function Reporter() {
 	return resource(Entity, {
 
 		space: terms,
-		class: terms.Agent,
+		class: terms.Reporter,
 
-		name: "Discovery Agent",
-		description: "Discovery agent stating partial descriptions of resources."
+		name: "Reporter",
+		description: "Agent stating partial descriptions of resources."
 
 	});
 }
