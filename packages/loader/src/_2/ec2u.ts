@@ -1,0 +1,50 @@
+/*
+ * Copyright © 2020-2026 EC2U Alliance
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { base } from "@ec2u/data-shared";
+import { resolve } from "@grafctory/core/resource";
+import { Reference } from "@grafctory/qest/state";
+
+
+/**
+ * Identifies a pipeline.
+ *
+ * @param code The code naming the pipeline, unique among all pipelines whatever the dataset they state leads on
+ *
+ * @returns The identifier of the pipeline named `code`
+ */
+export function getPipeId(code: string): Reference {
+
+	return resolve(base, `/pipes/${encodeURIComponent(code)}`);
+
+}
+
+/**
+ * Identifies a lead stated by a pipeline.
+ *
+ * The same key always names the same lead of a pipeline, so that a source re-read on a later run finds the leads it
+ * already stated, while equal keys used by different pipelines never name the same lead.
+ *
+ * @param pipe The identifier of the pipeline stating the lead
+ * @param key The key the pipeline names the described resource with
+ *
+ * @returns The identifier of the lead stated by `pipe` under `key`
+ */
+export function getLeadId(pipe: Reference, key: string): Reference {
+
+	return `${pipe}/${encodeURIComponent(key)}`;
+
+}

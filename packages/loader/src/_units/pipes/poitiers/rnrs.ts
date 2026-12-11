@@ -31,9 +31,10 @@ import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
+import { getLeadId, getPipeId } from "../../../_2/ec2u.js";
 import { execute } from "../../../index.core.js";
 import {
-	type Fragment, getLeadId, getPipeId, isChanged, Lead, Pipe
+	type Fragment, isChanged, Lead, Pipe
 } from "../../../_2/index.js";
 import { pinUnitId } from "../../tools/pin/index.js";
 

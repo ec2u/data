@@ -14,16 +14,14 @@
  * limitations under the License.
  */
 
-import { base, Entity } from "@ec2u/data-shared";
 import { reference } from "@grafctory/blue/reference";
-import { id, multiple, required, resource, type ResourceShape } from "@grafctory/blue/resource";
-import { iri, string } from "@grafctory/blue/string";
+import { id, multiple, optional, required, resource, type ResourceShape } from "@grafctory/blue/resource";
+import { iri, markdown, string, text } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import type { Lazy, Optional, Value } from "@grafctory/core";
-import { base as space, resolve } from "@grafctory/core/resource";
+import { base } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
 import { digest } from "@grafctory/mime-json";
-import type { Reference } from "@grafctory/qest/state";
 
 
 /**
@@ -43,17 +41,39 @@ export type Fragment<S extends Lazy<ResourceShape>> = Partial<State<S>>
  * Pipeline ingesting a data source into partial descriptions of resources.
  */
 export function Pipe() {
-	return resource(Entity, {
+	return resource({
 
 		name: "Ingestion Pipeline",
 		description: "Pipeline ingesting a data source into partial descriptions of resources."
 
 	}, {
 
+		id: id(),
+
+
+		name: optional(text, {
+
+			name: "Pipeline Name",
+			description: dedent`
+				Name of the pipeline.
+			`
+
+		}),
+
+		description: optional(markdown, {
+
+			name: "Pipeline Description",
+			description: dedent`
+				Integration notes of the pipeline, detailing the sources it reads and its change log.
+			`
+
+		}),
+
+
 		leads: multiple(reference(Lead), {
 
 			foreign: true,
-			forward: space.lead,
+			forward: base.lead,
 
 			name: "Source Leads",
 			description: "Partial descriptions of resources taken from the ingested data source."
@@ -88,8 +108,8 @@ export function Lead() {
 
 		pipe: required(reference(Pipe), {
 
-			forward: space,
-			reverse: space.lead,
+			forward: base,
+			reverse: base.lead,
 
 			name: "Ingestion Pipeline",
 			description: "Pipeline ingesting the data source the description is taken from."
@@ -136,36 +156,5 @@ export function Lead() {
 export function isChanged(pending: Value, current: Optional<Value>): boolean {
 
 	return current === undefined || digest(current) !== digest(pending);
-
-}
-
-
-/**
- * Identifies a pipeline.
- *
- * @param code The code naming the pipeline, unique among all pipelines whatever the dataset they state leads on
- *
- * @returns The identifier of the pipeline named `code`
- */
-export function getPipeId(code: string): Reference {
-
-	return resolve(base, `/pipes/${encodeURIComponent(code)}`);
-
-}
-
-/**
- * Identifies a lead stated by a pipeline.
- *
- * The same key always names the same lead of a pipeline, so that a source re-read on a later run finds the leads it
- * already stated, while equal keys used by different pipelines never name the same lead.
- *
- * @param pipe The identifier of the pipeline stating the lead
- * @param key The key the pipeline names the described resource with
- *
- * @returns The identifier of the lead stated by `pipe` under `key`
- */
-export function getLeadId(pipe: Reference, key: string): Reference {
-
-	return `${pipe}/${encodeURIComponent(key)}`;
 
 }
