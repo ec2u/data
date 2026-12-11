@@ -89,7 +89,6 @@ const Domains: Readonly<Record<string, readonly string[]>> = immutable({
 });
 
 
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 const logger = log(import.meta.url);
@@ -139,8 +138,8 @@ type Structure = {
  * Retrieves the export of the research structures Poitiers University supervises and states one unit fragment per
  * structure, identified by its national structure number. Names and types are stated in French, as the register states
  * them; the acronym, the website and the register record are carried over. Scientific domains are stated as the
- * EuroSciVoc fields they span; a domain missing from the mapping is logged and left out. An export that fails to be retrieved yields
- * no fragments at all.
+ * EuroSciVoc fields they span; a domain missing from the mapping is logged and left out. An export that fails to be
+ * retrieved yields no fragments at all.
  *
  * @returns A feed of unit fragments, one per structure
  */
