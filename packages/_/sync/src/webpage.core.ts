@@ -14,6 +14,15 @@
  * limitations under the License.
  */
 
+/**
+ * Consistency rules of web page records.
+ *
+ * Holds the cross-member validators of the web page shape, so that a page record that contradicts itself is refused
+ * by the store on insertion, rather than stored and later read back by a pipeline as a plausible page.
+ *
+ * @module
+ */
+
 import { isNumber, isString, type Optional } from "@grafctory/core";
 import { all, fail, type Trace } from "@grafctory/core/trace";
 import { NetworkError } from "@grafctory/http";
@@ -21,7 +30,14 @@ import type { Resource } from "@grafctory/qest/state";
 
 
 /**
- * Checks that the times of a page follow one another: a fetch is a check, and a change is found by a fetch.
+ * Checks that the times of a page follow one another.
+ *
+ * A fetch is a successful check, so it falls no later than the last check. A change is found by a fetch,
+ * so it falls no later than the last fetch. Times falling at the same moment are accepted, as on a first fetch.
+ *
+ * @param page The page record to check
+ *
+ * @returns A trace naming the times out of order, or `undefined` if they follow one another
  */
 export function timeline(page: Resource): Optional<Trace> {
 
@@ -39,7 +55,14 @@ export function timeline(page: Resource): Optional<Trace> {
 }
 
 /**
- * Checks that the last request agrees with its status: a success is the last fetch, a network error states its cause.
+ * Checks that the last request agrees with its status.
+ *
+ * A status is stated only once the page was checked. A successful status marks the last check as the last fetch and
+ * states no error, while any other status leaves the last fetch behind. A network error always states its cause.
+ *
+ * @param page The page record to check
+ *
+ * @returns A trace naming the disagreements, or `undefined` if the status agrees with the last request
  */
 export function outcome(page: Resource): Optional<Trace> {
 
@@ -60,6 +83,10 @@ export function outcome(page: Resource): Optional<Trace> {
 
 /**
  * Checks that the snapshot of a page is kept once it was fetched, and only then.
+ *
+ * @param page The page record to check
+ *
+ * @returns A trace naming the disagreement, or `undefined` if the snapshot agrees with the last fetch
  */
 export function content(page: Resource): Optional<Trace> {
 

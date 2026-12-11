@@ -14,6 +14,17 @@
  * limitations under the License.
  */
 
+/**
+ * Ingestion pipeline model.
+ *
+ * Describes data sources as pipelines that state partial descriptions of resources, rather than resources themselves.
+ * Each pipeline owns its reports and the record of its executions. A separate build step then composes every resource
+ * from the reports referencing it. Pipelines and builds write disjoint records, so several pipelines can feed the same
+ * resource without coordinating, and a resource is rebuilt only once one of its reports changed.
+ *
+ * @module
+ */
+
 import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource, type ResourceShape } from "@grafctory/blue/resource";
 import { duration, iri, string, timestamp } from "@grafctory/blue/string";
@@ -41,10 +52,10 @@ export type Execution = State<typeof Execution>
 export type Report = State<typeof Report>
 
 /**
- * A resource as one data source describes it.
+ * Resource as a single data source describes it.
  *
- * Holds whatever members of the published resource the source states, none of them required; the composed resource
- * alone is checked against its shape.
+ * Holds whatever members of the published resource the source states, none of them required. Only the resource
+ * composed from all the fragments describing it is checked against the shape of the published resource.
  *
  * @typeParam S The shape of the published resource
  */
@@ -57,11 +68,22 @@ export type Fragment<S extends Lazy<ResourceShape>> = Partial<State<S>>
 export type Build = State<typeof Build>
 
 /**
- * A change a pipeline made to its reports, naming the resource the report describes.
+ * Change a pipeline made to one of its reports.
+ *
+ * Pipelines yield one change for each report they create, update or delete. The running {@link Execution} records it,
+ * and the resource the report describes becomes due for a new {@link Build}. A report stated again with the same
+ * content yields no change, so the resources it describes are not built again on its account.
  */
 export type Change = {
 
+	/**
+	 * The resource described by the changed report.
+	 */
 	readonly resource: Reference
+
+	/**
+	 * The kind of change made to the report.
+	 */
 	readonly change: "created" | "updated" | "deleted"
 
 }
@@ -111,8 +133,8 @@ export function Pipeline() {
 /**
  * Single execution of an ingestion pipeline, with its outcome.
  *
- * An execution is recorded as it starts, so one with no status was still running or was stopped before it could
- * record its outcome.
+ * An execution is recorded as soon as it starts. An execution with no status was either still running when read, or
+ * was stopped before it could record its outcome, as when the process running it was shut down.
  */
 export function Execution() {
 	return resource({
@@ -192,8 +214,8 @@ export function Execution() {
 /**
  * Partial description of a resource, as stated by a single data source.
  *
- * Reports referencing the same resource are what the resource is composed from; the pipeline stating a report knows
- * what its fragment holds, so the report itself stays the same for every kind of resource.
+ * A resource is composed from all the reports referencing it. The report keeps its {@link Fragment} as opaque JSON, so
+ * one report shape serves every kind of resource, and only the pipeline stating a report can read its fragment.
  */
 export function Report() {
 	return resource({
@@ -249,8 +271,8 @@ export function Report() {
 /**
  * Build of a resource from its reports, as last made.
  *
- * A resource is due for a new build while an execution changed one of its reports after its last build; the build is
- * recorded apart from the resource and its reports, so that pipelines and builds never write the same record.
+ * A resource is due for a new build when an execution changed one of its reports after its last build. Builds are
+ * recorded apart from the resource and its reports, so pipelines and builds never write the same record.
  */
 export function Build() {
 	return resource({
@@ -287,8 +309,8 @@ export function Build() {
 /**
  * Checks whether a value changed since it was last stated.
  *
- * Compares content rather than serialisation, so that object members stated in another order make no difference;
- * array items are compared in order.
+ * Tells a pipeline whether a report it is about to state again is a {@link Change}. Values are compared by content
+ * rather than serialisation: object members in another order match, while array items in another order differ.
  *
  * @param pending The value waiting to replace the current one
  * @param current The value as held so far, if any
