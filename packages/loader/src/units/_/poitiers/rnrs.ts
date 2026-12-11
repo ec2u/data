@@ -30,7 +30,7 @@ import { items } from "@grafctory/flow/feeds";
 import { each, toSet } from "@grafctory/flow/sinks";
 import { chain, flat, map, tee } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
-import { link } from "@grafctory/mime-json";
+import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { execute } from "../../../index.core.js";
@@ -151,7 +151,7 @@ type Structure = {
  * identified by its national structure number. Names and types are stated in French, as the register states
  * them; the acronym, the website and the register record are carried over. Scientific domains are stated as the
  * EuroSciVoc fields they span; a domain missing from the mapping is logged and left out. An export that fails to be
- * retrieved fails the run, changing no report at all.
+ * retrieved or parsed fails the run, changing no report at all.
  *
  * @returns A feed of the units needing attention: those whose report was stated or changed, and those whose report
  * was withdrawn as the register no longer lists their structure
@@ -163,7 +163,8 @@ export function RNSR(): Feed<Reference> {
 	return pipe(
 		(items(DataURL))
 		(fetch())
-		(flat(map(structures)))
+		(json<readonly Structure[]>()) // trusted source: the export is taken as the register documents it
+		(flat())
 		(tee(
 			insert(),
 			remove()
@@ -252,19 +253,6 @@ export function RNSR(): Feed<Reference> {
 		return `${Reporter}/${encodeURIComponent(key)}`;
 	}
 
-	async function structures(response: Response): Promise<readonly Structure[]> {
-
-		if ( response.ok ) {
-
-			return response.json(); // trusted source: the export is taken as the register documents it
-
-		} else { // a failed export must never read as an empty register
-
-			throw new Error(`failed RNSR export <${response.status}>`);
-
-		}
-
-	}
 
 	function fragment({
 
