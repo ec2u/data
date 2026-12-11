@@ -4,16 +4,15 @@ summary: Critical features of the research units pipeline
 description: What the units pipeline must guarantee, and where units part from crawled datasets such as events.
 ---
 
-Units are not events. No university publishes one complete catalogue of its units: each unit has to be pieced together
-from several partial sources, including listings, unit pages, catalogues, APIs and sheets. A unit may have no page of
-its own or several, and it changes rarely. The [directory survey](https://ec2u.atlassian.net/wiki/x/AQA1PQ) records the
-seeds of each university.
+No university publishes one complete catalogue of its units: each unit is pieced together from partial sources,
+including listings, unit pages, catalogues, APIs and sheets. A unit may have no page of its own or several, and it
+changes rarely. The [directory survey](https://ec2u.atlassian.net/wiki/x/AQA1PQ) records the seeds of each university.
 
 - **Seed**: a well-known entry point a scan starts from, such as a directory page, an API, a catalogue or a sheet
 - **Fragment**: a partial unit as one data source describes it, such as the facts a seed lists, those extracted from a
 	page, a translation, a classification or a set of links; kept as JSON, never as linked data, and checked against the
 	unit shape only once composed
-- **Pipe**: an ingestion pipeline harvesting one data source and stating what it finds as reports, whether it reads a
+- **Pipeline**: an ingestion process harvesting one data source and stating what it finds as reports, whether it reads a
 	register, a sheet or, as a discovery agent, a site to navigate
 - **Report**: the record linking a unit to one pipeline and to the fragment it states, with the authority its facts
 	carry, as an intelligence report carries the grading of its source; the pipeline names the report from a key of its
@@ -23,7 +22,7 @@ The implementation is a second-generation attempt, to be factored out for other 
 and pages are incubated in the `@kxta/sync` package, units live under `loader/src/_units`, and neither reuses the shared
 loader machinery under `loader/src/_`.
 
-The pipeline runs unattended: nobody edits or reviews units before they are published. Curated sheets play two roles:
+The dataset is maintained unattended, and no one reviews units before publication. Curated sheets play two roles:
 
 - **Unit sheets**: seeds listing the units of some universities today, each retired once other seeds cover those units
 - **Institute sheets**: seeds stating which units take part in each EC2U virtual institute, curated by hand for the time
@@ -43,9 +42,8 @@ The pipeline runs unattended: nobody edits or reviews units before they are publ
 
 # Processing
 
-One handler runs the whole dataset, in two stages over one store of pages, reports and units. Discovery states what the
-seeds say as reports; downstream turns the reports of the units that moved into published units, with no scan of the
-store to find them.
+One handler runs the whole dataset in two stages over one store of pages, reports and units. Discovery states what the
+seeds say as reports; downstream then turns the reports of the units that moved into published units.
 
 | Stage    | Responsibility                                                            | Runs when                    |
 |----------|---------------------------------------------------------------------------|------------------------------|
@@ -61,16 +59,16 @@ none matches, so two pipelines meeting the same new unit at once would each name
 shared by every pipeline, and several executions at once would overload them. The handler therefore runs all pipelines,
 of every university, in a single sequence, so pinning needs no lock.
 
-Each call runs every pipeline, leaving to the scheduler when calls are made, and cuts work off at its deadline, so what
-is left waits for the next call. Pipelines are expected to be incremental and quick once the store is primed, priming
-included from a workstation, so a pipeline cut off loses nothing it committed and retracts nothing, its scan never
-having completed; a long-running pipeline, such as a crawler, paces itself across calls from its own progress.
+Each call runs every pipeline and cuts work off at its deadline, leaving what is left to the next call; when calls are
+made is up to the scheduler. Pipelines are expected to be incremental and quick once the store is primed, which may be
+done from a workstation. A pipeline cut off at the deadline loses nothing it committed and retracts nothing, as its scan
+never completed. A long-running pipeline, such as a crawler, paces itself across calls from its own progress.
 
-The store keeps what a call must hand on to the next one in records of their own, each with a single writer, and never
-on reports or units. Each execution of a pipeline is recorded as it starts, links the units whose reports it created,
-updated or deleted as it goes, and is completed with its time and status as it ends, so the executions of the last month
-show how it went. Each unit has a build, recording when downstream last started building it, so a unit needs attention
-while an execution started after its build links it.
+The store keeps what one call hands on to the next in records of their own, never on reports or units, and each record
+has a single writer. An execution of a pipeline is recorded when it starts. As it runs, it links the units whose reports
+it created, updated or deleted, and when it ends it records its time and status. The executions of the last month show
+how each pipeline went. Each unit has a build, recording when downstream last started building it, and a unit needs
+attention while an execution started after its build links it.
 
 ## Discovery
 
@@ -82,17 +80,14 @@ state; names, websites and parents only weigh in a score, as one site may descri
 
 Each pipeline owns the lifecycle of its reports. It names each report from a key of its own, such as a national number
 or a page address, rewrites the report when what the seed states changes, and deletes it once the seed no longer names
-the unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone. Every change
-it makes is handed on to the handler, which links its unit on the execution, so a deleted report still leaves its unit
-due for attention.
+the unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone. The handler
+records the unit of every change on the execution, so a deleted report still leaves its unit due for attention.
 
 ### Web Discovery
 
-A web seed is a site to navigate rather than a list to read, so its pipeline is a discovery agent carrying machinery of
-its own:
+A web seed is a site to navigate, not a list to read, so its pipeline is a discovery agent with its own machinery:
 
-- **Navigation**: from the seed page, the agent follows the links pointing towards units, within the scope the seed sets
-	on hosts, paths and depth
+- **Navigation**: from the seed page, the agent follows links to units within the hosts, paths and depth the seed sets
 - **Page roles**: a page may list units, describe one, or hold nothing of interest; only the first two yield reports,
 	and the agent remembers the role it gave each page version, so an unchanged page is not judged again
 - **Complete crawl**: a crawl is complete only once every page in scope has been visited or was found unchanged, and
@@ -126,9 +121,8 @@ but they never keep a unit alive, so a unit lives as long as a seed proposing un
 
 ## Maintenance
 
-No pipeline can tell it matched wrongly, so a wrong match is set right by an operator, never by the pipeline itself.
-Every correction is a change to reports, recorded as data the pipelines respect, and the handler then settles the units
-involved like any others:
+No pipeline can tell it matched wrongly, so only an operator sets a wrong match right. Every correction is a change to
+reports, recorded as data the pipelines respect, after which the handler settles the units involved:
 
 - **Detach**: a report pinned to the wrong unit is detached with an exclusion naming that unit, which only an operator
 	writes and the pin respects, so the next execution pins the report elsewhere rather than repeating the mistake
@@ -140,7 +134,7 @@ involved like any others:
 # Pages
 
 Pages are shared by every pipeline that reads the web, so they live in the shared store, apart from any of them. A page
-is known by its URL and takes care of itself:
+is identified by its URL and records its own state:
 
 - **Snapshot**: the HTML as last served, kept while the page fails
 - **State**: when it was last checked and with what outcome, when it was last fetched, and when its snapshot last
@@ -149,8 +143,8 @@ is known by its URL and takes care of itself:
 Pipelines read pages through one shared retrieval utility, stating how fresh a copy they need, and get its current
 version: a page is fetched only when the kept copy is older than that. Two pipelines reading the same page share one
 fetch and one snapshot. What counts as content and as noise depends on the reader, so each pipeline cleans the snapshot
-itself and records what it concludes against a digest of its own reading: an unchanged page costs no work twice, and a
-change in cleaning re-keys those records from the kept snapshot rather than fetching the page again.
+itself and records its conclusions against a digest of its own reading. An unchanged page costs no work twice, and a
+change in cleaning re-keys those records from the kept snapshot without fetching the page again.
 
 # Features
 
@@ -164,6 +158,6 @@ change in cleaning re-keys those records from the kept snapshot rather than fetc
 - **Failures are not absence**: a seed that fails to answer changes nothing and drops nothing
 - **Evidenced removal**: a pipeline drops a report only on evidence of its own, and a unit goes once no report backs it
 - **Broken-scan guard**: a scan listing too few of the reports its seed stated drops nothing
-- **Bounded cost**: a held seed has only a small daily share of its reports extracted, unless an operator lifts it
+- **Bounded cost**: only a small daily share of a stored seed's reports is extracted, unless an operator lifts the cap
 - **Capped model calls**: every call bounds its output, so a looping answer never runs to the model limit
 - **Observable**: every execution accounts for what it read, skipped, extracted and dropped

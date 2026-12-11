@@ -1,7 +1,7 @@
 ---
 title: Units › Poitiers › auréHal
 summary: Ingestion pipeline reading auréHal for the research units of Poitiers University
-description: How an auréHal pipeline would state the research structures listed under Poitiers University as reports on units.
+description: How an auréHal pipeline would state the research structures under Poitiers University as reports on units.
 status: planned
 ---
 

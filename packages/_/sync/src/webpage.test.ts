@@ -15,7 +15,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { content, outcome, timeline } from "./page.core.js";
+import { content, outcome, timeline } from "./webpage.core.js";
 
 
 const earlier = "2026-12-01T10:00:00.000Z";

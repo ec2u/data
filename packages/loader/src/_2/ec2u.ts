@@ -26,9 +26,9 @@ import { Reference } from "@grafctory/qest/state";
  *
  * @returns The identifier of the pipeline named `code`
  */
-export function getPipeId(code: string): Reference {
+export function getPipelineId(code: string): Reference {
 
-	return resolve(base, `/pipes/${encodeURIComponent(code)}`);
+	return resolve(base, `/pipelines/${encodeURIComponent(code)}`);
 
 }
 
@@ -38,13 +38,13 @@ export function getPipeId(code: string): Reference {
  * The same key always names the same report of a pipeline, so that a source re-read on a later run finds the reports it
  * already stated, while equal keys used by different pipelines never name the same report.
  *
- * @param pipe The identifier of the pipeline stating the report
+ * @param pipeline The identifier of the pipeline stating the report
  * @param key The key the pipeline names the described resource with
  *
- * @returns The identifier of the report stated by `pipe` under `key`
+ * @returns The identifier of the report stated by `pipeline` under `key`
  */
-export function getReportId(pipe: Reference, key: string): Reference {
+export function getReportId(pipeline: Reference, key: string): Reference {
 
-	return `${pipe}/${encodeURIComponent(key)}`;
+	return `${pipeline}/${encodeURIComponent(key)}`;
 
 }

@@ -19,7 +19,7 @@ import { isString } from "@grafctory/core";
 import { intersection, intersects, union } from "@grafctory/core/arrays";
 import { split } from "@grafctory/core/strings";
 import type { Reference } from "@grafctory/qest/state";
-import type { Fragment } from "@kxta/sync/index.js";
+import type { Fragment } from "@kxta/sync/pipeline.js";
 
 
 /**

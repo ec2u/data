@@ -17,35 +17,35 @@
 /**
  * Scheduled processing of research units.
  *
- * One handler runs the whole units dataset in place of an endpoint and a schedule slot for each pipeline. A call works
- * through two stages, so that no two pipelines ever touch the units of a university at the same time and downstream
- * work is spent only on the units that moved.
+ * One handler maintains the whole units dataset, in place of an endpoint and a schedule slot for each pipeline. Each
+ * call works through two stages. No two pipelines ever touch the units of a university at the same time, and
+ * downstream work is spent only on the units that moved.
  *
- * - **Discovery**: the discovery pipelines run one after the other, so pins never race and the store and the model,
- *   shared by every pipeline, are never loaded by several executions at once
+ * - **Discovery**: the discovery pipelines run one after the other, so pins never race, and the shared store and model
+ *   are never loaded by several executions at once
  * - **Attention**: each pipeline hands on the changes it makes to its reports, and the handler gathers the units they
- *   describe as the set of units needing attention
- * - **Downstream**: curation, composition and reaping run on that set alone, with no scan of the store to find what
- *   changed
+ *   describe as the units needing attention
+ * - **Downstream**: curation, composition and reaping run on those units alone, with no scan of the store to find
+ *   what changed
  *
- * Each call runs every discovery pipeline, leaving to the scheduler when calls are made. A call starts no pipeline once
- * its budget is spent and cuts off the one running, well within the request time limit, leaving the pipelines not
- * reached and the units not built to the next call.
+ * Each call runs every discovery pipeline; when calls are made is up to the scheduler. A call starts no pipeline once
+ * its budget is spent and cuts off the one running, well within the request time limit. The pipelines not reached and
+ * the units not built are left to the next call.
  *
- * Pipelines are expected to be incremental and quick once the store is primed, priming included from a workstation:
- * cut off at the deadline, a pipeline loses nothing it committed and retracts nothing, as its scan never completed. A
+ * Pipelines are expected to be incremental and quick once the store is primed, which may be done from a workstation. A
+ * pipeline cut off at the deadline loses nothing it committed and retracts nothing, as its scan never completed. A
  * long-running pipeline, such as a crawler, paces itself across calls from its own progress.
  *
  * The handler stays sound under failure and interruption:
  *
  * - **Isolated pipelines**: a pipeline that fails is logged and skipped, and the others run as planned; the units it
  *   flagged before failing still reach downstream, as each report it committed stands on its own
- * - **Execution records**: each execution of a pipeline is recorded as it starts, links the units it changed reports of
- *   as it goes, and is completed with its time and status as it ends, so a month of them shows how it went
+ * - **Execution records**: an execution is recorded when it starts, links the units whose reports it changes as it
+ *   runs, and records its time and status when it ends; a month of executions shows how each pipeline went
  * - **Durable attention**: a unit needs attention while an execution changed one of its reports after its last build,
- *   so a call cut short leaves what it flagged to the next one rather than losing it with its memory
+ *   so a call cut short leaves the units it flagged to the next call instead of losing them
  * - **Single writers**: reports are written by their pipeline alone, executions by discovery and builds by downstream,
- *   so no record is ever written from two sides and units themselves carry no bookkeeping
+ *   so no record is ever written from two sides, and units carry no bookkeeping
  * - **Idempotent stages**: discovery skips unchanged reports and downstream recomputes each unit from the reports
  *   backing it, so a stage repeated after an interruption wastes effort and corrupts nothing
  *
@@ -59,8 +59,8 @@ import { map } from "@grafctory/flow/tasks";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { cutoff } from "@kxta/flow/cutoff.js";
-import type { Change, Execution } from "@kxta/sync/index.js";
-import { RNSR, RNSRPipe } from "./pipes/poitiers/rnrs.js";
+import type { Change, Execution } from "@kxta/sync/pipeline.js";
+import { RNSR, RNSRPipeline } from "./pipes/poitiers/rnrs.js";
 
 
 /**
@@ -74,24 +74,21 @@ const Budget = 45*60*1000; // ms
 const Retention = 30*24*60*60*1000; // ms
 
 /**
- * The discovery pipelines, in the order they run.
+ * The discovery pipelines, in the order they run, each keyed by the identifier its executions are recorded under.
  */
-const Pipelines: readonly Pipeline[] = [
+const Pipelines: ReadonlyMap<Reference, () => Feed<Change>> = new Map([
 
-	{ pipe: RNSRPipe, feed: RNSR }
+	[RNSRPipeline, RNSR]
 
-];
+]);
 
 
-/**
- * A discovery pipeline, with the identifier its executions are recorded under.
- */
-type Pipeline = {
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-	readonly pipe: Reference
-	readonly feed: () => Feed<Change>
+const logger = log(import.meta.url);
 
-}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * The outcome of a pipeline execution.
@@ -99,8 +96,7 @@ type Pipeline = {
 type Status = NonNullable<Execution["status"]>
 
 
-const logger = log(import.meta.url);
-
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * Runs every discovery pipeline, then builds the units needing attention.
@@ -129,8 +125,8 @@ export async function Units(): Promise<void> {
  */
 async function discover(deadline: AbortSignal): Promise<readonly Reference[]> {
 
-	return Pipelines.reduce(
-		async (flagged, pipeline) => [...await flagged, ...await attempt(pipeline, deadline)],
+	return [...Pipelines].reduce(
+		async (flagged, [pipeline, feed]) => [...await flagged, ...await attempt(pipeline, feed, deadline)],
 		Promise.resolve<readonly Reference[]>([])
 	);
 
@@ -139,17 +135,19 @@ async function discover(deadline: AbortSignal): Promise<readonly Reference[]> {
 /**
  * Runs a discovery pipeline unless the deadline is past.
  */
-async function attempt(pipeline: Pipeline, deadline: AbortSignal): Promise<readonly Reference[]> {
+async function attempt(
+	pipeline: Reference, feed: () => Feed<Change>, deadline: AbortSignal
+): Promise<readonly Reference[]> {
 
 	if ( deadline.aborted ) {
 
-		logger.info`deferred pipeline <${pipeline.pipe}> to the next call`;
+		logger.info`deferred pipeline <${pipeline}> to the next call`;
 
 		return [];
 
 	} else {
 
-		return drain(pipeline, deadline);
+		return drain(pipeline, feed, deadline);
 
 	}
 
@@ -161,9 +159,11 @@ async function attempt(pipeline: Pipeline, deadline: AbortSignal): Promise<reado
  * A pipeline that fails yields nothing here: the changes it made before failing are already recorded on its execution,
  * and reach downstream through {@link pending}.
  */
-async function drain({ pipe: id, feed }: Pipeline, deadline: AbortSignal): Promise<readonly Reference[]> {
+async function drain(
+	pipeline: Reference, feed: () => Feed<Change>, deadline: AbortSignal
+): Promise<readonly Reference[]> {
 
-	const execution = await started(id);
+	const execution = await started(pipeline);
 
 	try {
 
@@ -176,7 +176,7 @@ async function drain({ pipe: id, feed }: Pipeline, deadline: AbortSignal): Promi
 
 		if ( deadline.aborted ) {
 
-			logger.warning`cut off pipeline <${id}> at the deadline`;
+			logger.warning`cut off pipeline <${pipeline}> at the deadline`;
 
 			await ended(execution, "timeout");
 
@@ -190,7 +190,7 @@ async function drain({ pipe: id, feed }: Pipeline, deadline: AbortSignal): Promi
 
 	} catch ( error ) {
 
-		logger.error`failed pipeline <${id}>: ${report(error)}`;
+		logger.error`failed pipeline <${pipeline}>: ${report(error)}`;
 
 		await ended(execution, "failure");
 
@@ -280,13 +280,13 @@ async function reap(unit: Reference): Promise<void> {
  *
  * @returns A promise resolving to the identifier of the execution
  */
-async function started(pipe: Reference): Promise<Reference> {
+async function started(pipeline: Reference): Promise<Reference> {
 
 	// !!! create an execution of the pipeline with its start time, and delete the executions older than Retention
 
-	logger.debug`started pipeline <${pipe}>`;
+	logger.debug`started pipeline <${pipeline}>`;
 
-	return pipe;
+	return pipeline;
 
 }
 

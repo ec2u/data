@@ -30,7 +30,7 @@ import { getUnitId, type Unit, units, Units } from "@ec2u/data-shared/units/inde
 import { createStore } from "@grafctory/data-store";
 import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
-import type { Fragment } from "@kxta/sync/index.js";
+import type { Fragment } from "@kxta/sync/pipeline.js";
 import { identify } from "./identify.js";
 import { type Entry, getUnitKeys } from "./index.core.js";
 import { judge } from "./judge.js";

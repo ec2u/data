@@ -31,18 +31,18 @@ import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { getReportId, getPipeId } from "../../../_2/ec2u.js";
+import { getPipelineId, getReportId } from "../../../_2/ec2u.js";
 import { execute } from "../../../index.core.js";
 import {
-	type Change, type Fragment, isChanged, Report, Pipe
-} from "@kxta/sync/index.js";
+	type Change, type Fragment, isChanged, Pipeline, Report
+} from "@kxta/sync/pipeline.js";
 import { pinUnitId } from "../../tools/pin/index.js";
 
 
 /**
  * The identifier of the RNSR pipeline.
  */
-export const RNSRPipe = getPipeId("units-poitiers-rnsr");
+export const RNSRPipeline = getPipelineId("units-poitiers-rnsr");
 
 const DataURL = "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets"
 	+"/fr-esr-structures-recherche-publiques-actives/exports/json"
@@ -196,13 +196,13 @@ export function RNSR(): Feed<Change> {
 
 			const listed = await pipe(
 				(items(structures))
-				(map(structure => getReportId(RNSRPipe, structure.numero_national_de_structure)))
+				(map(structure => getReportId(RNSRPipeline, structure.numero_national_de_structure)))
 				(toSet())
 			);
 
 			const stated = await store.lookup({
-				entry: RNSRPipe,
-				shape: Pipe,
+				entry: RNSRPipeline,
+				shape: Pipeline,
 				model: { reports: { id: {}, resource: {} } }
 			});
 
@@ -235,7 +235,7 @@ export function RNSR(): Feed<Change> {
 
 	async function state(structure: Structure): Promise<Optional<Change>> {
 
-		const entry = getReportId(RNSRPipe, structure.numero_national_de_structure);
+		const entry = getReportId(RNSRPipeline, structure.numero_national_de_structure);
 		const stated = fragment(structure, await parents(structure));
 
 		const stored = await store.lookup({
@@ -258,7 +258,7 @@ export function RNSR(): Feed<Change> {
 				shape: Report,
 				state: {
 					resource: unit,
-					pipe: RNSRPipe,
+					pipeline: RNSRPipeline,
 					authority: "primary",
 					fragment: JSON.stringify(stated)
 				}
@@ -277,7 +277,7 @@ export function RNSR(): Feed<Change> {
 	async function parents(structure: Structure): Promise<readonly Reference[]> {
 
 		const units = await Promise.all((structure.numero_de_structure_parent ?? []).map(parent => store.lookup({
-			entry: getReportId(RNSRPipe, parent),
+			entry: getReportId(RNSRPipeline, parent),
 			shape: Report,
 			model: { resource: {} }
 		})));

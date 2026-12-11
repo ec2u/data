@@ -26,9 +26,9 @@ import type { Reference } from "@grafctory/qest/state";
 
 
 /**
- * Pipeline ingesting a data source, with the reports it states and its recent executions.
+ * Automated process ingesting a data source, with the reports it states and its recent executions.
  */
-export type Pipe = State<typeof Pipe>
+export type Pipeline = State<typeof Pipeline>
 
 /**
  * Single execution of an ingestion pipeline, with its outcome.
@@ -70,13 +70,13 @@ export type Change = {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Pipeline ingesting a data source into partial descriptions of resources.
+ * Automated process ingesting a data source into reports on resources.
  */
-export function Pipe() {
+export function Pipeline() {
 	return resource({
 
 		name: "Ingestion Pipeline",
-		description: "Pipeline ingesting a data source into partial descriptions of resources."
+		description: "Automated process ingesting a data source into reports on resources."
 
 	}, {
 
@@ -86,9 +86,7 @@ export function Pipe() {
 		name: optional(text, {
 
 			name: "Pipeline Name",
-			description: dedent`
-				Name of the pipeline.
-			`
+			description: "Human-readable name identifying the pipeline."
 
 		}),
 
@@ -144,7 +142,7 @@ export function Execution() {
 		id: id(),
 
 
-		pipe: required(reference(Pipe), {
+		pipeline: required(reference(Pipeline), {
 
 			forward: base,
 			reverse: base.execution,
@@ -232,7 +230,7 @@ export function Report() {
 
 		}),
 
-		pipe: required(reference(Pipe), {
+		pipeline: required(reference(Pipeline), {
 
 			forward: base,
 			reverse: base.report,
