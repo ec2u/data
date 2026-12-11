@@ -32,9 +32,15 @@ The pipeline runs unattended: nobody edits or reviews units before they are publ
 
 # Open Points
 
+- **Ordering**: whether pipelines run per university, as pinning requires, or across universities as one sequence
+- **Durable attention**: where the mark of a unit needing attention is kept, as a flag on the unit, on the lead that
+	moved, or as a record of its own in a queue, and how a mark set while downstream is settling the unit survives the
+	clearing of the previous one
+- **Time limit**: a request is cut off after an hour at most, so a long run may have to resume from its marks over
+	several invocations rather than complete in one
+- **Cost bound**: how the daily allowance of each source is shared once its pipelines no longer run apart
 - **Wrong matches**: how a lead attached to the wrong unit, or two units that turn out to be one, are set right while
 	unit names stay stable for the institute sheets
-- **Submitted pages**: users might submit unit pages, each feeding a lead as one more seed
 - **Person identity**: a fragment links its heads as person identifiers derived from the university and the name, so the
 	name itself is lost and composition cannot state the person it links; homonyms within a university collapse into one
 	person, and a name spelled differently by two seeds splits one person in two
@@ -66,7 +72,7 @@ alone.
 Discovery is a large collection of specialised pipelines, each reading the seeds it knows. They differ in how they read,
 never in how they match: every one of them pins a new lead to its unit through one shared utility, so a unit is named
 once, when its first lead proposes it, and every later lead from any seed attaches to it. The pin
-[module](../_units/tools/pin/index.ts) states what pipelines can expect of it. Units are matched on the identifiers
+[module](tools/pin/index.ts) states what pipelines can expect of it. Units are matched on the identifiers
 their seeds state; names, websites and parents only weigh in a score, as one site may describe several units.
 
 The discovery pipelines of one university never run at the same time. Pinning reads the units the university holds and
