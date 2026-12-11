@@ -19,7 +19,7 @@ import type { Optional } from "@grafctory/core";
 import { intersects } from "@grafctory/core/arrays";
 import type { Reference } from "@grafctory/qest/state";
 import type { Fragment } from "../../../_2/index.js";
-import { type Candidates, keysOf } from "./index.core.js";
+import { type Candidates, getUnitKeys } from "./index.core.js";
 
 
 /**
@@ -27,7 +27,7 @@ import { type Candidates, keysOf } from "./index.core.js";
  */
 export function identify(fragment: Fragment<typeof Unit>, candidates: Candidates): Optional<Reference> {
 
-	const keys = keysOf(fragment);
+	const keys = getUnitKeys(fragment);
 
 	return [...candidates].find(([, candidate]) => intersects([candidate.ids, keys.ids])
 		|| intersects([candidate.hosts, keys.hosts])

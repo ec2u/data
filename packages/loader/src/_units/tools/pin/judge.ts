@@ -18,7 +18,7 @@ import type { Unit } from "@ec2u/data-shared/units/index.js";
 import type { Optional } from "@grafctory/core";
 import type { Reference } from "@grafctory/qest/state";
 import type { Fragment } from "../../../_2/index.js";
-import { type Candidates, keysOf, rank } from "./index.core.js";
+import { type Candidates, getUnitKeys, rank } from "./index.core.js";
 
 
 /**
@@ -42,7 +42,7 @@ export async function judge(
 	candidates: Candidates
 ): Promise<Optional<Reference>> {
 
-	const shortlist = rank(keysOf(fragment), candidates)
+	const shortlist = rank(getUnitKeys(fragment), candidates)
 		.filter(([, score]) => score >= CandidateThreshold)
 		.slice(0, ShortlistSize);
 

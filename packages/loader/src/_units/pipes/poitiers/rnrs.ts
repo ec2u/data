@@ -174,7 +174,7 @@ export function RNSR(): Feed<Reference> {
 	function insert(): Task<Structure, Reference> {
 		return flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
 
-			const entry = entryOf(structure.numero_national_de_structure);
+			const entry = getReportId(structure.numero_national_de_structure);
 			const state = fragment(structure);
 
 			const stored = await store.lookup({
@@ -217,7 +217,7 @@ export function RNSR(): Feed<Reference> {
 
 			const listed = await pipe(
 				(items(structures))
-				(map(structure => entryOf(structure.numero_national_de_structure)))
+				(map(structure => getReportId(structure.numero_national_de_structure)))
 				(toSet())
 			);
 
@@ -232,7 +232,7 @@ export function RNSR(): Feed<Reference> {
 
 			if ( listed.size < reports.length*WithdrawalQuorum ) {
 
-				logger.warning`withdrawal refused: <${listed.size}> structures listed against <${reports.length}> reported`;
+				logger.warning`refused withdrawal with <${listed.size}> listed structures for <${reports.length}> reports`;
 
 				return [];
 
@@ -248,7 +248,7 @@ export function RNSR(): Feed<Reference> {
 	}
 
 
-	function entryOf(key: string): string {
+	function getReportId(key: string): string {
 		return `${Reporter}/${encodeURIComponent(key)}`;
 	}
 

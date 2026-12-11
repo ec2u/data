@@ -18,7 +18,7 @@ import type { Unit } from "@ec2u/data-shared/units/index.js";
 import type { Optional } from "@grafctory/core";
 import type { Reference } from "@grafctory/qest/state";
 import type { Fragment } from "../../../_2/index.js";
-import { type Candidates, keysOf, rank } from "./index.core.js";
+import { type Candidates, getUnitKeys, rank } from "./index.core.js";
 
 
 /**
@@ -34,7 +34,7 @@ const MatchThreshold = 0.85;
  */
 export function score(fragment: Fragment<typeof Unit>, candidates: Candidates): Optional<Reference> {
 
-	const [[unit, score] = [undefined, 0]] = rank(keysOf(fragment), candidates);
+	const [[unit, score] = [undefined, 0]] = rank(getUnitKeys(fragment), candidates);
 
 	return score >= MatchThreshold ? unit : undefined;
 

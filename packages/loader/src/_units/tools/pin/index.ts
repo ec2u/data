@@ -26,11 +26,13 @@
  * @module
  */
 
-import { getUnitId, type Unit } from "@ec2u/data-shared/units/index.js";
+import { getUnitId, type Unit, units, Units } from "@ec2u/data-shared/units/index.js";
+import { createStore } from "@grafctory/data-store";
+import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import type { Fragment } from "../../../_2/index.js";
 import { identify } from "./identify.js";
-import { candidatesOf } from "./index.core.js";
+import { getUnitKeys } from "./index.core.js";
 import { judge } from "./judge.js";
 import { score } from "./score.js";
 
@@ -47,7 +49,26 @@ import { score } from "./score.js";
  */
 export async function pinUnitId(university: Reference, fragment: Fragment<typeof Unit>): Promise<Reference> {
 
-	const candidates = await candidatesOf(university);
+	const stated = await service(createStore).lookup({
+
+		entry: units.id,
+		shape: Units,
+
+		model: {
+			resources: {
+				id: {},
+				identifier: {},
+				homepage: {},
+				prefLabel: {},
+				altLabel: {},
+				unitOf: {},
+				"?university": [university] // !!! DSL
+			}
+		}
+
+	});
+
+	const candidates = new Map((stated?.resources ?? []).map(unit => [unit.id, getUnitKeys(unit)]));
 
 	return identify(fragment, candidates)
 		?? score(fragment, candidates)

@@ -66,20 +66,9 @@ export type Keys = Readonly<{
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Retrieves the units of a university a fragment may stand for.
- */
-export async function candidatesOf(university: Reference): Promise<Candidates> {
-
-	// !!! read from an index of match keys of their own, kept updated from reports, so that matching never scans them
-
-	return new Map();
-
-}
-
-/**
  * Extracts the match keys a fragment states.
  */
-export function keysOf(fragment: Fragment<typeof Unit>): Keys {
+export function getUnitKeys(fragment: Fragment<typeof Unit>): Keys {
 
 	return {
 
