@@ -62,7 +62,7 @@ export async function CoimbraUniversity() {
 			fork(10, urls => pipe(
 				items(urls)
 				(fetch(reject()))
-				(json())
+				(json({ lenient: true }))
 				(jpath())
 			)),
 			path => pipe(
