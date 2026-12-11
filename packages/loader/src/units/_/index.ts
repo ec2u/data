@@ -19,9 +19,10 @@ import { reference } from "@grafctory/blue/reference";
 import { id, required, resource, type ResourceShape } from "@grafctory/blue/resource";
 import { iri, string } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
-import type { Lazy } from "@grafctory/core";
+import type { Lazy, Optional, Value } from "@grafctory/core";
 import { createNamespace, resolve } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
+import { digest } from "@grafctory/mime-json";
 
 
 /**
@@ -125,4 +126,24 @@ export function Reporter() {
 		description: "Agent stating partial descriptions of resources."
 
 	});
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * Checks whether a fragment restates a stored one.
+ *
+ * Compares content rather than serialisation, so that object members stated in another order make no difference;
+ * array items are compared in order.
+ *
+ * @param stored The fragment a report holds, if any
+ * @param fragment The fragment to be compared
+ *
+ * @returns true if `stored` holds a fragment with the same content as `fragment`; false otherwise
+ */
+export function isRestated(stored: Optional<Value>, fragment: Value): boolean {
+
+	return stored !== undefined && digest(stored) === digest(fragment);
+
 }

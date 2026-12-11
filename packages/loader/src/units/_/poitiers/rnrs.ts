@@ -14,24 +14,31 @@
  * limitations under the License.
  */
 
+import { base } from "@ec2u/data-shared";
 import { poitiers } from "@ec2u/data-shared/index.core.js";
 import { euroscivoc } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
 import { getConceptId } from "@ec2u/data-shared/taxonomies/index.js";
 import { getUnitId, type Unit } from "@ec2u/data-shared/units/index.js";
 import { type Nullable, opt } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
+import { resolve } from "@grafctory/core/resource";
 import { immutable } from "@grafctory/core/values";
+import { createStore } from "@grafctory/data-store";
 import { fetch } from "@grafctory/data-url";
-import { type Feed, pipe } from "@grafctory/flow";
+import { type Feed, pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { each } from "@grafctory/flow/sinks";
-import { flat, map } from "@grafctory/flow/tasks";
-import { reject } from "@grafctory/http/reject";
+import { each, toSet } from "@grafctory/flow/sinks";
+import { chain, flat, map, tee } from "@grafctory/flow/tasks";
+import { service } from "@grafctory/gear";
 import { link } from "@grafctory/mime-json";
+import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { execute } from "../../../index.core.js";
-import type { Fragment } from "../index.js";
+import { type Fragment, isRestated, Report } from "../index.js";
+import { pinUnitId } from "../units.js";
 
+
+const Reporter = resolve(base, "/reporters/units/poitiers-rnsr");
 
 const DataURL = "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets"
 	+"/fr-esr-structures-recherche-publiques-actives/exports/json"
@@ -75,7 +82,7 @@ const Domains: Readonly<Record<string, readonly string[]>> = immutable({
 
 	"Sciences et technologies de l'information et de la communication": [
 		"e437ed99-4a4e-4fb3-af7e-fae6a2c2a800", // computer and information sciences
-		"325a846e-9c47-4aca-9358-5c8facd2e812" // electrical engineering, electronic engineering, information engineering
+		"325a846e-9c47-4aca-9358-5c8facd2e812" // electrical, electronic and information engineering
 	],
 
 	"Sciences humaines et humanités": [
@@ -97,7 +104,7 @@ const logger = log(import.meta.url);
 if ( import.meta.main ) {
 	await execute(() => pipe(
 		(items(RNSR()))
-		(each(console.log))
+		(each(console.info))
 	));
 }
 
@@ -135,28 +142,103 @@ type Structure = {
 /**
  * Creates a discovery agent for the French national register of research structures (RNSR).
  *
- * Retrieves the export of the research structures Poitiers University supervises and states one unit fragment per
- * structure, identified by its national structure number. Names and types are stated in French, as the register states
+ * Retrieves the export of the research structures Poitiers University supervises and keeps one report per structure,
+ * identified by its national structure number. Names and types are stated in French, as the register states
  * them; the acronym, the website and the register record are carried over. Scientific domains are stated as the
  * EuroSciVoc fields they span; a domain missing from the mapping is logged and left out. An export that fails to be
- * retrieved yields no fragments at all.
+ * retrieved fails the run, changing no report at all.
  *
- * @returns A feed of unit fragments, one per structure
+ * @returns A feed of the units needing attention: those whose report was stated or changed, and those whose report
+ * was withdrawn as the register no longer lists their structure
  */
-export function RNSR(): Feed<Fragment<typeof Unit>> {
+export function RNSR(): Feed<Reference> {
 
-	const { locale } = poitiers;
+	const store = service(createStore);
 
 	return pipe(
 		(items(DataURL))
-		(fetch(reject()))
+		(fetch())
 		(flat(map(structures)))
-		(map(fragment))
+		(tee(
+			insert(),
+			remove()
+		))
 	);
 
 
+	function insert(): Task<Structure, Reference> {
+		return flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
+
+			const key = structure.numero_national_de_structure;
+
+			const entry = `${Reporter}/${encodeURIComponent(key)}`;
+			const state = fragment(structure);
+
+			const stored = await store.lookup({
+				entry,
+				shape: Report,
+				model: {
+					resource: {},
+					fragment: {}
+				}
+			});
+
+			const unit = stored?.resource ?? await pinUnitId(poitiers.id, state);
+
+			if ( isRestated(opt(stored?.fragment, JSON.parse), state) ) {
+
+				return [];
+
+			} else {
+
+				await store.insert({
+					entry,
+					shape: Report,
+					state: {
+						resource: unit,
+						reporter: Reporter,
+						authority: "primary",
+						fragment: JSON.stringify(state)
+					}
+				});
+
+				return [unit];
+
+			}
+
+		}));
+	}
+
+	function remove(): Task<Structure, Reference> {
+		return chain(async (structures: Feed<Structure>): Promise<readonly Reference[]> => {
+
+			const listed = await pipe(
+				(items(structures))
+				(map(structure => structure.numero_national_de_structure))
+				(toSet())
+			);
+
+			// !!! delete the reports of this reporter whose keys are not listed, unless far fewer structures are listed
+			//  than were stated before, and return the units they referenced
+
+			return [];
+
+		});
+	}
+
+
 	async function structures(response: Response): Promise<readonly Structure[]> {
-		return response.json(); // trusted source: the export is taken as the register documents it
+
+		if ( response.ok ) {
+
+			return response.json(); // trusted source: the export is taken as the register documents it
+
+		} else { // a failed export must never read as an empty register
+
+			throw new Error(`failed RNSR export <${response.status}>`);
+
+		}
+
 	}
 
 	function fragment({
@@ -184,12 +266,12 @@ export function RNSR(): Feed<Fragment<typeof Unit>> {
 			identifier: numero_national_de_structure,
 			isDefinedBy: opt(fiche_rnsr ?? undefined, fiche => link(fiche, "browsable")),
 
-			prefLabel: { [locale]: libelle },
+			prefLabel: { [poitiers.locale]: libelle },
 			altLabel: sigle ?? undefined,
 
 			homepage: multiple(opt(site_web ?? undefined, site => link(site, "browsable"))),
 
-			type: opt(type_de_structure ?? undefined, type => ({ [locale]: type })),
+			type: opt(type_de_structure ?? undefined, type => ({ [poitiers.locale]: type })),
 			subject: (domaine_scientifique ?? []).flatMap(subjects),
 
 			unitOf: opt(numero_de_structure_parent ?? undefined, parents => parents.length === 0 ? undefined
