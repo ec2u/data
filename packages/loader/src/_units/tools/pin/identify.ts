@@ -15,19 +15,39 @@
  */
 
 import type { Optional } from "@grafctory/core";
-import { intersects } from "@grafctory/core/arrays";
+import { intersection } from "@grafctory/core/arrays";
 import type { Reference } from "@grafctory/qest/state";
+import { log } from "@grafctory/tape";
 import type { Entry, Keys } from "./index.core.js";
 
+
+const logger = log(import.meta.url);
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * Matches a fragment on the identifiers and website hosts shared beyond a single source.
  */
 export function identify(keys: Keys, entries: readonly Entry[]): Optional<Reference> {
 
-	return entries
-		.filter(([, known]) => intersects([known.ids, keys.ids]) || intersects([known.hosts, keys.hosts]))
-		.map(([unit]) => unit)
-		.at(0);
+	const [unit, shared] = entries
+		.map(([unit, known]): readonly [Reference, readonly string[]] => [unit, [
+			...intersection([known.ids, keys.ids]),
+			...intersection([known.hosts, keys.hosts])
+		]])
+		.find(([, shared]) => shared.length > 0) ?? [];
+
+	if ( unit === undefined ) {
+
+		return undefined;
+
+	} else {
+
+		logger.info`identified <${unit}> for [${keys.words.join(" ")}] by shared keys [${shared?.join(", ")}]`;
+
+		return unit;
+
+	}
 
 }

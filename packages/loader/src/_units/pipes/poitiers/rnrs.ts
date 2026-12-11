@@ -14,31 +14,31 @@
  * limitations under the License.
  */
 
-import { base } from "@ec2u/data-shared";
 import { poitiers } from "@ec2u/data-shared/index.core.js";
 import { euroscivoc } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
 import { getConceptId } from "@ec2u/data-shared/taxonomies/index.js";
-import { getUnitId, type Unit } from "@ec2u/data-shared/units/index.js";
+import { getUnitId, type Unit, units } from "@ec2u/data-shared/units/index.js";
 import { type Nullable, opt } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
-import { resolve } from "@grafctory/core/resource";
 import { immutable } from "@grafctory/core/values";
 import { createStore } from "@grafctory/data-store";
 import { fetch } from "@grafctory/data-url";
 import { type Feed, pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { each, toSet } from "@grafctory/flow/sinks";
+import { toSet } from "@grafctory/flow/sinks";
 import { chain, flat, map, tee } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { execute } from "../../../index.core.js";
-import { type Fragment, isChanged, Report, Reporter as ReporterShape } from "../../../_2/index.js";
+import {
+	type Fragment, getReportId, getReporterId, isChanged, Report, Reporter as ReporterShape
+} from "../../../_2/index.js";
 import { pinUnitId } from "../../tools/pin/index.js";
 
 
-const Reporter = resolve(base, "/reporters/units/poitiers-rnsr");
+const Reporter = getReporterId(units.id, "poitiers-rnsr");
 
 const DataURL = "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets"
 	+"/fr-esr-structures-recherche-publiques-actives/exports/json"
@@ -109,7 +109,7 @@ const logger = log(import.meta.url);
 if ( import.meta.main ) {
 	await execute(() => pipe(
 		(items(RNSR()))
-		(each(console.info))
+		(toSet())
 	));
 }
 
@@ -174,7 +174,7 @@ export function RNSR(): Feed<Reference> {
 	function insert(): Task<Structure, Reference> {
 		return flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
 
-			const entry = getReportId(structure.numero_national_de_structure);
+			const entry = getReportId(Reporter, structure.numero_national_de_structure);
 			const state = fragment(structure);
 
 			const stored = await store.lookup({
@@ -189,6 +189,8 @@ export function RNSR(): Feed<Reference> {
 			const unit = stored?.resource ?? await pinUnitId(poitiers.id, state);
 
 			if ( isChanged(state, opt(stored?.fragment, JSON.parse)) ) {
+
+				logger.info`stated <${structure.numero_national_de_structure}> ${structure.libelle} as <${unit}>`;
 
 				await store.insert({
 					entry,
@@ -217,7 +219,7 @@ export function RNSR(): Feed<Reference> {
 
 			const listed = await pipe(
 				(items(structures))
-				(map(structure => getReportId(structure.numero_national_de_structure)))
+				(map(structure => getReportId(Reporter, structure.numero_national_de_structure)))
 				(toSet())
 			);
 
@@ -238,18 +240,19 @@ export function RNSR(): Feed<Reference> {
 
 			} else {
 
-				await Promise.all(unlisted.map(report => store.delete({ entry: report.id, shape: Report })));
+				await Promise.all(unlisted.map(async report => {
+
+					await store.delete({ entry: report.id, shape: Report });
+
+					logger.info`withdrawn <${report.id}> as <${report.resource}>`;
+
+				}));
 
 				return unlisted.map(report => report.resource);
 
 			}
 
 		});
-	}
-
-
-	function getReportId(key: string): string {
-		return `${Reporter}/${encodeURIComponent(key)}`;
 	}
 
 
@@ -319,3 +322,4 @@ export function RNSR(): Feed<Reference> {
 	}
 
 }
+

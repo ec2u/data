@@ -15,7 +15,9 @@
  */
 
 import type { Optional } from "@grafctory/core";
+import { intersection } from "@grafctory/core/arrays";
 import type { Reference } from "@grafctory/qest/state";
+import { log } from "@grafctory/tape";
 import { type Entry, type Keys, rank } from "./index.core.js";
 
 
@@ -27,14 +29,30 @@ const MatchThreshold = 0.85;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+const logger = log(import.meta.url);
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 /**
  * Matches a fragment on how closely it resembles a unit of its university.
  */
 export function score(keys: Keys, entries: readonly Entry[]): Optional<Reference> {
 
-	return rank(keys, entries)
-		.filter(([, , score]) => score >= MatchThreshold)
-		.map(([unit]) => unit)
-		.at(0);
+	const [unit, known, score] = rank(keys, entries)
+		.find(([, , score]) => score >= MatchThreshold) ?? [];
+
+	if ( unit === undefined ) {
+
+		return undefined;
+
+	} else {
+
+		logger.info`scored <${unit}> for [${keys.words.join(" ")}] at <${score?.toFixed(2)}> on shared words [${
+			intersection([known?.words ?? [], keys.words]).join(" ")}]`;
+
+		return unit;
+
+	}
 
 }

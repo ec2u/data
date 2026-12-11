@@ -23,6 +23,7 @@ import type { Lazy, Optional, Value } from "@grafctory/core";
 import { createNamespace, resolve } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
 import { digest } from "@grafctory/mime-json";
+import type { Reference } from "@grafctory/qest/state";
 
 
 /**
@@ -161,5 +162,37 @@ export function Reporter() {
 export function isChanged(pending: Value, current: Optional<Value>): boolean {
 
 	return current === undefined || digest(current) !== digest(pending);
+
+}
+
+
+/**
+ * Identifies a report stated by an agent.
+ *
+ * The same key always names the same report of an agent, so that a source re-read on a later run finds the reports
+ * it already stated, while equal keys used by different agents never name the same report.
+ *
+ * @param reporter The identifier of the agent stating the report
+ * @param key The key the agent names the reported resource with
+ *
+ * @returns The identifier of the report stated by `reporter` under `key`
+ */
+export function getReportId(reporter: Reference, key: string): Reference {
+
+	return `${reporter}/${encodeURIComponent(key)}`;
+
+}
+
+/**
+ * Identifies an agent reporting on a dataset.
+ *
+ * @param dataset The identifier of the dataset the agent reports on
+ * @param code The code naming the agent within the dataset
+ *
+ * @returns The identifier of the agent named `code` reporting on `dataset`
+ */
+export function getReporterId(dataset: Reference, code: string): Reference {
+
+	return resolve(base, `/reporters${new URL(dataset).pathname}${code}`);
 
 }

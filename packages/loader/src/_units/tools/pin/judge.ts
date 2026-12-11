@@ -86,8 +86,12 @@ export async function judge(keys: Keys, entries: readonly Entry[]): Promise<Opti
 	} else {
 
 		const unit = await ask(shortlist);
+		const valid = shortlist.some(([id]) => id === unit) ? unit : undefined;
 
-		return shortlist.some(([id]) => id === unit) ? unit : undefined;
+		logger.info`judged <${valid ?? "none"}> for [${keys.words.join(" ")}] among [${
+			shortlist.map(([id, known, score]) => `${id} ${score.toFixed(2)} (${known.words.join(" ")})`).join(", ")}]`;
+
+		return valid;
 
 	}
 
