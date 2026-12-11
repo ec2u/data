@@ -31,7 +31,7 @@ import { isString, type Optional } from "@grafctory/core";
 import { intersection, union } from "@grafctory/core/arrays";
 import { split, tidy } from "@grafctory/core/strings";
 import type { Reference } from "@grafctory/qest/state";
-import type { Fragment } from "../../_2/index.js";
+import type { Fragment } from "../../../_2/index.js";
 
 
 // !!! record how each binding was made, so that bindings by score or judgement can be reviewed apart
