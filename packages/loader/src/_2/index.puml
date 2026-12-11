@@ -8,19 +8,20 @@ skinparam nodesep 30
 skinparam ranksep 90
 
 rectangle "Discover" as discover {
-	agent "API and catalogue reader" as reader
-	agent "unit sheet reader" as sheet
-	agent "institute sheet reader" as institutes
+	agent "catalogue pipeline\n<size:10>RNSR, …</size>" as reader
+	agent "unit sheet pipeline" as sheet
+	agent "institute sheet pipeline" as institutes
 	agent "submission intake" as intake
 	agent "…" as more
-	rectangle "web crawler" as crawler {
+	rectangle "web crawler\n<size:10>discovery agent</size>" as crawler {
 		agent "navigate" as navigate
+		agent "clean snapshot" as clean
 		agent "judge page role" as role
 	}
 }
 
-agent "reconcile\n<size:10>shared</size>" as reconcile
-agent "retrieve\n<size:10>service</size>" as retrieve
+agent "pin\n<size:10>shared</size>" as pin
+agent "retrieve\n<size:10>shared</size>" as retrieve
 
 rectangle "Store" as store {
 	database "pages" as pages
@@ -44,13 +45,14 @@ agent "reap" as reap
 
 ' discovery
 
-navigate -right-> role
+navigate -right-> clean
+clean -right-> role
 
-discover ---> reconcile : unit of a new lead
-discover ---> leads : state or drop leads
-reconcile ---> units : university units
+discover ---> pin : unit of a new lead
+discover ---> leads : state or drop leads,\nlink parent leads
+pin ---> units : university units
 navigate ---> retrieve
-retrieve ---> pages : fetch if due
+retrieve ---> pages : fetch if due,\nkeep snapshot
 
 ' curation
 

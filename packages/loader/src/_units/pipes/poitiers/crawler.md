@@ -30,12 +30,11 @@ Each seed names its leads from a key of its own and hints at a parent where its 
 - **SHA departments**: the only department directory found, keyed by department page and hinting at the SHA faculty;
 	whether other faculties publish one is open with the local coordinator
 - **Platforms**: keyed by page slug, with no parent hint; one platform page is on an external host, and the full list of
-  platforms is requested from the local coordinator
+	platforms is requested from the local coordinator
 
-IFR pages name laboratories by acronym and site rather than by RNSR number, so the reconciler has to match them to RNSR
-leads on acronym or website host. Whether the few research units among some 360 entries of the structures directory
-justify judging every page is still open. SHA departments hint at a faculty no seed states, so their parent stays
-unlinked until one does.
+IFR pages name laboratories by acronym and site rather than by RNSR number, so pinning has to match them to RNSR leads
+on acronym or website host. Whether the few research units among some 360 entries of the structures directory justify
+judging every page is still open. SHA departments hint at a faculty no seed states, so their parent stays unlinked for now.
 
 - **2026-12-11** – initial survey
 

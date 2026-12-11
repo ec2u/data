@@ -15,12 +15,13 @@ seeds of each university.
 	unit shape only once composed
 - **Pipe**: an ingestion pipeline harvesting one data source and stating what it finds as leads, whether it reads a
 	register, a sheet or, as a discovery agent, a site to navigate
-- **Lead**: the record linking a unit to one pipeline and to the fragment it states, with the authority its facts
-	carry; the pipeline names the lead from a key of its own and is the only one to write and delete it, and a unit
-	exists only as long as some primary or secondary lead names it
+- **Lead**: the record linking a unit to one pipeline and to the fragment it states, with the authority its facts carry;
+	the pipeline names the lead from a key of its own and is the only one to write and delete it, and a unit exists only
+	as long as some primary or secondary lead names it
 
-The implementation is a second-generation attempt, to be factored out for other datasets once proven. It lives entirely
-under `units/` and reuses none of the shared loader machinery under `loader/src/_`.
+The implementation is a second-generation attempt, to be factored out for other datasets once proven. Pipelines, leads
+and pages live under `loader/src/_2`, units under `loader/src/_units`, and neither reuses the shared loader machinery
+under `loader/src/_`.
 
 The pipeline runs unattended: nobody edits or reviews units before they are published. Curated sheets play two roles:
 
@@ -55,26 +56,24 @@ Agents share one store of pages, leads and units and work on it independently, e
 for another or hands work on: each picks up what the store shows is due for it, so a change to one agent reruns it
 alone.
 
-| Agent     | Responsibility                                                        | Runs when                  |
-|-----------|-----------------------------------------------------------------------|----------------------------|
-| Discover  | Scan a seed, state a lead for each unit it names, drop leads it lost  | the seed is due            |
-| Reconcile | Name the unit a new lead belongs to, an existing one or a new one     | a discovery agent asks     |
-| Retrieve  | Hand out a page, fetching it only when the kept copy is too old       | an agent asks for a page   |
-| Curate    | Complement the leads of a unit with leads of its own                  | its inputs or prompts move |
-| Compose   | Build the published unit from its leads                               | any of its leads changes   |
-| Reap      | Remove a unit no lead backs any longer, with the leads still attached | a lead is dropped          |
+| Agent    | Responsibility                                                        | Runs when                  |
+|----------|-----------------------------------------------------------------------|----------------------------|
+| Discover | Scan a seed, state a lead for each unit it names, drop leads it lost  | the seed is due            |
+| Curate   | Complement the leads of a unit with leads of its own                  | its inputs or prompts move |
+| Compose  | Build the published unit from its leads                               | any of its leads changes   |
+| Reap     | Remove a unit no lead backs any longer, with the leads still attached | a lead is dropped          |
 
-Discovery is a large collection of specialised agents, each reading the seeds it knows. They differ in how they read,
-never in how they match: every one of them asks the one shared reconciler which unit a new lead belongs to, so a unit is
-named once, when its first lead proposes it, and every later lead from any seed attaches to it. The reconciler
-[module](../_units/tools/pin/index.ts) states what discovery agents can expect of it, and how it matches leads within
-its implementation.
+Discovery is a large collection of specialised pipelines, each reading the seeds it knows. They differ in how they read,
+never in how they match: every one of them pins a new lead to its unit through one shared utility, so a unit is named
+once, when its first lead proposes it, and every later lead from any seed attaches to it. The pin
+[module](../_units/tools/pin/index.ts) states what pipelines can expect of it. Units are matched on the identifiers
+their seeds state; names, websites and parents only weigh in a score, as one site may describe several units.
 
-The discovery agents of one university never run at the same time. Reconciliation reads the units the university holds
-and names a new one where none matches, so two agents meeting the same new unit at once would each name it. A task queue
-for each university, dispatching one run at a time, serialises them, and the reconciler takes no lock of its own.
+The discovery pipelines of one university never run at the same time. Pinning reads the units the university holds and
+names a new one where none matches, so two pipelines meeting the same new unit at once would each name it. A task queue
+for each university, dispatching one run at a time, serialises them, so pinning needs no lock.
 
-Each agent owns the lifecycle of its leads. It names each lead from a key of its own, such as a national number or a
+Each pipeline owns the lifecycle of its leads. It names each lead from a key of its own, such as a national number or a
 page address, rewrites the lead when what the seed states changes, and deletes it once the seed no longer names the
 unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone.
 
@@ -97,8 +96,9 @@ Curation adds leads to a unit, one subtask per kind of lead, each rerun only whe
 - **Enrich**: translations and classifications, made with the model once per version of the leads they read. Broad
 	classifications a seed states, such as the scientific domains of a national register, are kept and refined into
 	narrower concepts. Where the seed is authoritative, the model chooses only within the branches they name
-- **Link**: parents from the parent hints of the leads, matched by the reconciler like any lead, institutes from the
-	institute sheets and heads from the facts; a parent not stored yet is left out until it appears
+- **Link**: parents from the parent hints of the leads, pinned like any lead, institutes from the institute sheets and
+  heads from the facts; a parent not stored yet is left out until it appears. A seed naming parents by its own keys, as
+  a national register does, links them itself through the leads of those parents
 
 ## Composition
 
@@ -116,18 +116,18 @@ they never keep a unit alive, so a unit lives as long as a seed proposing units 
 
 # Pages
 
-Pages are shared by every agent that reads the web, so they live in the shared store, apart from any agent. A page is
-known by its URL and takes care of itself:
+Pages are shared by every pipeline that reads the web, so they live in the shared store, apart from any of them. A page
+is known by its URL and takes care of itself:
 
-- **Content**: the source as received, and its main content, with request noise removed
-- **State**: when it was last checked and with what outcome, when it was last fetched, and when its content last
+- **Snapshot**: the HTML as last served, kept while the page fails
+- **State**: when it was last checked and with what outcome, when it was last fetched, and when its snapshot last
 	changed; callers back off from these, waiting longer on a page failing for long or stable for long
-- **Lifecycle**: a page is re-keyed from its copy when cleaning changes, never fetched again for it
 
-Agents ask the retriever for a page, stating how fresh a copy they need, and get its current version: the retriever
-fetches it only when the kept copy is older than that. Two agents reading the same page share one fetch and one copy,
-and what an agent concludes from a page is recorded against a digest of its content, so no work is done twice on an
-unchanged page.
+Pipelines read pages through one shared retrieval utility, stating how fresh a copy they need, and get its current
+version: a page is fetched only when the kept copy is older than that. Two pipelines reading the same page share one
+fetch and one snapshot. What counts as content and as noise depends on the reader, so each pipeline cleans the snapshot
+itself and records what it concludes against a digest of its own reading: an unchanged page costs no work twice, and a
+change in cleaning re-keys those records from the kept snapshot rather than fetching the page again.
 
 # Features
 
@@ -135,11 +135,11 @@ unchanged page.
 - **Stable reading**: an unchanged page reads the same on every fetch, with whatever varies per request cleaned away
 - **Change-only extraction**: an unchanged lead costs no model call, so a run right after another extracts nothing
 - **Once per run**: a lead the seeds list several times is fetched and extracted once
-- **Code changes are free**: changing how pages are cleaned or keyed re-keys stored pages without re-extracting
+- **Code changes are free**: changing how pages are cleaned or keyed re-keys reader records without re-extracting
 - **Restartable**: each lead commits on its own, so an interrupted run loses nothing and the next one carries on
 - **Overlap-safe**: two runs drawing the same work waste effort and corrupt nothing
 - **Failures are not absence**: a seed that fails to answer changes nothing and drops nothing
-- **Evidenced removal**: an agent drops a lead only on evidence of its own, and a unit goes once no lead backs it
+- **Evidenced removal**: a pipeline drops a lead only on evidence of its own, and a unit goes once no lead backs it
 - **Broken-scan guard**: a scan listing too few of the leads its seed stated drops nothing
 - **Bounded cost**: a held seed has only a small daily share of its leads extracted, unless an operator lifts it
 - **Capped model calls**: every call bounds its output, so a looping answer never runs to the model limit
