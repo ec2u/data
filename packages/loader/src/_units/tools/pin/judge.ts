@@ -18,7 +18,7 @@ import type { Unit } from "@ec2u/data-shared/units/index.js";
 import type { Optional } from "@grafctory/core";
 import type { Reference } from "@grafctory/qest/state";
 import type { Fragment } from "../../../_2/index.js";
-import { keysOf, knownOf, rank } from "./index.core.js";
+import { type Candidates, keysOf, rank } from "./index.core.js";
 
 
 /**
@@ -37,13 +37,13 @@ const ShortlistSize = 5;
 /**
  * Asks the model which of the units closest to a fragment it stands for, if any.
  */
-export async function judge(university: Reference, fragment: Fragment<typeof Unit>): Promise<Optional<Reference>> {
+export async function judge(
+	fragment: Fragment<typeof Unit>,
+	candidates: Candidates
+): Promise<Optional<Reference>> {
 
-	const probe = keysOf(fragment);
-	const known = await knownOf(university);
-
-	const shortlist = rank(probe, known)
-		.filter(({ score }) => score >= CandidateThreshold)
+	const shortlist = rank(keysOf(fragment), candidates)
+		.filter(([, score]) => score >= CandidateThreshold)
 		.slice(0, ShortlistSize);
 
 	// !!! ask the model which of the shortlisted units the fragment stands for, if any, with an explicit output cap

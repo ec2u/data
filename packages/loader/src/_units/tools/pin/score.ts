@@ -18,7 +18,7 @@ import type { Unit } from "@ec2u/data-shared/units/index.js";
 import type { Optional } from "@grafctory/core";
 import type { Reference } from "@grafctory/qest/state";
 import type { Fragment } from "../../../_2/index.js";
-import { keysOf, knownOf, rank } from "./index.core.js";
+import { type Candidates, keysOf, rank } from "./index.core.js";
 
 
 /**
@@ -30,15 +30,12 @@ const MatchThreshold = 0.85;
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Matches fragment keys on how closely they resemble the keys of a unit.
+ * Matches a fragment on how closely it resembles a unit of its university.
  */
-export async function score(university: Reference, fragment: Fragment<typeof Unit>): Promise<Optional<Reference>> {
+export function score(fragment: Fragment<typeof Unit>, candidates: Candidates): Optional<Reference> {
 
-	const probe = keysOf(fragment);
-	const known = await knownOf(university);
+	const [[unit, score] = [undefined, 0]] = rank(keysOf(fragment), candidates);
 
-	const [best] = rank(probe, known);
-
-	return best && best.score >= MatchThreshold ? best.keys.unit : undefined;
+	return score >= MatchThreshold ? unit : undefined;
 
 }

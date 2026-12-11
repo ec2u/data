@@ -30,6 +30,7 @@ import { getUnitId, type Unit } from "@ec2u/data-shared/units/index.js";
 import type { Reference } from "@grafctory/qest/state";
 import type { Fragment } from "../../../_2/index.js";
 import { identify } from "./identify.js";
+import { candidatesOf } from "./index.core.js";
 import { judge } from "./judge.js";
 import { score } from "./score.js";
 
@@ -46,9 +47,11 @@ import { score } from "./score.js";
  */
 export async function pinUnitId(university: Reference, fragment: Fragment<typeof Unit>): Promise<Reference> {
 
-	return await identify(university, fragment)
-		?? await score(university, fragment)
-		?? await judge(university, fragment)
+	const candidates = await candidatesOf(university);
+
+	return identify(fragment, candidates)
+		?? score(fragment, candidates)
+		?? await judge(fragment, candidates)
 		?? getUnitId(university, crypto.randomUUID());
 
 }

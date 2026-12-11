@@ -19,23 +19,18 @@ import type { Optional } from "@grafctory/core";
 import { intersects } from "@grafctory/core/arrays";
 import type { Reference } from "@grafctory/qest/state";
 import type { Fragment } from "../../../_2/index.js";
-import { keysOf, knownOf } from "./index.core.js";
+import { type Candidates, keysOf } from "./index.core.js";
 
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Matches fragment keys on the identifiers and website hosts shared beyond a single source.
+ * Matches a fragment on the identifiers and website hosts shared beyond a single source.
  */
-export async function identify(university: Reference, fragment: Fragment<typeof Unit>): Promise<Optional<Reference>> {
+export function identify(fragment: Fragment<typeof Unit>, candidates: Candidates): Optional<Reference> {
 
-	const probe = keysOf(fragment);
-	const known = await knownOf(university);
+	const keys = keysOf(fragment);
 
-	const hit = known.find(keys => intersects([keys.identifier, probe.identifier])
-		|| intersects([keys.host, probe.host])
-	);
-
-	return hit?.unit;
+	return [...candidates].find(([, candidate]) => intersects([candidate.ids, keys.ids])
+		|| intersects([candidate.hosts, keys.hosts])
+	)?.[0];
 
 }

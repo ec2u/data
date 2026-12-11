@@ -17,66 +17,62 @@
 import type { Unit } from "@ec2u/data-shared/units/index.js";
 import { isString } from "@grafctory/core";
 import { intersection, intersects, union } from "@grafctory/core/arrays";
-import { split, tidy } from "@grafctory/core/strings";
+import { split } from "@grafctory/core/strings";
 import type { Reference } from "@grafctory/qest/state";
 import type { Fragment } from "../../../_2/index.js";
 
+
+/**
+ * The weight of the words two sets of names share in the score of a unit.
+ */
+const WordsWeight = 0.7;
+
+/**
+ * The weight of a website host in common in the score of a unit.
+ */
+const HostsWeight = 0.15;
+
+/**
+ * The weight of a parent unit in common in the score of a unit.
+ */
+const ParentsWeight = 0.15;
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * The units a fragment may stand for, each with its match keys.
+ */
+export type Candidates = ReadonlyMap<Reference, Keys>
+
+/**
+ * A unit a fragment may stand for, with the score of how closely its keys resemble those of the fragment.
+ */
+export type Match = readonly [unit: Reference, score: number]
 
 /**
  * The facts a unit is recognised by when matching fragments.
  */
 export type Keys = Readonly<{
 
-	identifier: readonly string[]
-	host: readonly string[]
-	name: readonly string[]
-	parent: readonly Reference[]
+	ids: readonly string[]
+	hosts: readonly string[]
+	words: readonly string[]
+	parents: readonly Reference[]
 
 }>
-
-/**
- * The match keys of a known unit.
- */
-export type Known = Readonly<Keys & { unit: Reference }>
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Retrieves the match keys of the units of a university.
+ * Retrieves the units of a university a fragment may stand for.
  */
-export async function knownOf(university: Reference): Promise<readonly Known[]> {
+export async function candidatesOf(university: Reference): Promise<Candidates> {
 
-	// !!! read from an index of their own, kept updated from reports, so that matching never scans them
+	// !!! read from an index of match keys of their own, kept updated from reports, so that matching never scans them
 
-	return [];
-
-}
-
-/**
- * Ranks units by how closely their keys resemble fragment keys, closest first.
- */
-export function rank(probe: Keys, known: readonly Known[]): readonly Readonly<{ keys: Known, score: number }>[] {
-
-	return [...known]
-		.map(keys => ({
-			keys,
-			score: 0.7*similarity(keys.name, probe.name)
-				+0.15*(intersects([keys.host, probe.host]) ? 1 : 0)
-				+0.15*(intersects([keys.parent, probe.parent]) ? 1 : 0)
-		}))
-		.sort((x, y) => y.score-x.score);
-
-	function similarity(x: readonly string[], y: readonly string[]): number {
-
-		const tokens = [x, y].map(names => names.flatMap(name => split(name)));
-
-		const shared = intersection(tokens).length;
-		const total = union(tokens).length;
-
-		return total === 0 ? 0 : shared/total;
-
-	}
+	return new Map();
 
 }
 
@@ -87,22 +83,46 @@ export function keysOf(fragment: Fragment<typeof Unit>): Keys {
 
 	return {
 
-		identifier: [fragment.identifier].filter(isString),
+		ids: [fragment.identifier].filter(isString),
 
-		host: (fragment.homepage ?? []).flatMap(page => URL.canParse(page) ? [new URL(page).hostname] : []),
+		hosts: (fragment.homepage ?? []).flatMap(page => URL.canParse(page) ? [new URL(page).hostname] : []),
 
-		name: [
+		words: [
 			...Object.values(fragment.prefLabel ?? {}),
 			...[fragment.altLabel].filter(isString)
-		].map(normalise),
+		].flatMap(words),
 
-		parent: fragment.unitOf ?? []
+		parents: fragment.unitOf ?? []
 
 	};
 
 
-	function normalise(name: string): string {
-		return tidy(name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, " "));
+	function words(name: string): readonly string[] {
+		return split(name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), /[^\p{L}\p{N}]+/u);
+	}
+
+}
+
+/**
+ * Ranks candidate units by how closely their keys resemble fragment keys, closest first.
+ */
+export function rank(keys: Keys, candidates: Candidates): readonly Match[] {
+
+	return [...candidates]
+		.map(([unit, candidate]): Match => [unit,
+			WordsWeight*similarity(candidate.words, keys.words)
+			+HostsWeight*(intersects([candidate.hosts, keys.hosts]) ? 1 : 0)
+			+ParentsWeight*(intersects([candidate.parents, keys.parents]) ? 1 : 0)
+		])
+		.sort(([, x], [, y]) => y-x);
+
+	function similarity(x: readonly string[], y: readonly string[]): number {
+
+		const shared = intersection([x, y]).length;
+		const total = union([x, y]).length;
+
+		return total === 0 ? 0 : shared/total;
+
 	}
 
 }
