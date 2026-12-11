@@ -13,46 +13,46 @@ seeds of each university.
 - **Fragment**: a partial unit as one data source describes it, such as the facts a seed lists, those extracted from a
 	page, a translation, a classification or a set of links; kept as JSON, never as linked data, and checked against the
 	unit shape only once composed
-- **Pipe**: an ingestion pipeline harvesting one data source and stating what it finds as leads, whether it reads a
+- **Pipe**: an ingestion pipeline harvesting one data source and stating what it finds as reports, whether it reads a
 	register, a sheet or, as a discovery agent, a site to navigate
-- **Lead**: the record linking a unit to one pipeline and to the fragment it states, with the authority its facts carry;
-	the pipeline names the lead from a key of its own and is the only one to write and delete it, and a unit exists only
-	as long as some primary or secondary lead names it
+- **Report**: the record linking a unit to one pipeline and to the fragment it states, with the authority its facts
+  carry, as an intelligence report carries the grading of its source; the pipeline names the report from a key of its
+  own and is the only one to write and delete it; a unit exists only while a primary or secondary report names it
 
-The implementation is a second-generation attempt, to be factored out for other datasets once proven. Pipelines, leads
-and pages live under `loader/src/_2`, units under `loader/src/_units`, and neither reuses the shared loader machinery
-under `loader/src/_`.
+The implementation is a second-generation attempt, to be factored out for other datasets once proven. Pipelines, reports
+and pages are incubated in the `@kxta/sync` package, units live under `loader/src/_units`, and neither reuses the shared
+loader machinery under `loader/src/_`.
 
 The pipeline runs unattended: nobody edits or reviews units before they are published. Curated sheets play two roles:
 
 - **Unit sheets**: seeds listing the units of some universities today, each retired once other seeds cover those units
 - **Institute sheets**: seeds stating which units take part in each EC2U virtual institute, curated by hand for the time
-	being, as no other seed states these links; their leads attach to existing units, never propose new ones and never
+	being, as no other seed states these links; their reports attach to existing units, never propose new ones and never
 	keep a unit alive on their own
 
 # Units
 
 - **Patchwork of seeds**: a university's units come from several partial seeds, each scanned on its own
-- **Mixed seed kinds**: web pages, APIs and national catalogues all yield leads for one unit model
-- **Pageless units**: a unit described only inside a shared page is a lead carrying the facts its seed states
-- **Cross-seed identity**: leads naming one unit attach to one unit, matched on a national identifier where there is one
-- **Patchwork of leads**: a unit is composed from partial leads, each fact taken from the lead of highest authority
-- **Hierarchy from structure**: parent units come from how seeds nest their leads, not from what unit pages say
+- **Mixed seed kinds**: web pages, APIs and national catalogues all yield reports for one unit model
+- **Pageless units**: a unit described only inside a shared page is a report carrying the facts its seed states
+- **Cross-seed identity**: reports naming one unit attach to it, matched on a national identifier where one exists
+- **Patchwork of reports**: a unit is composed from partial reports, each fact taken from the most authoritative one
+- **Hierarchy from structure**: parent units come from how seeds nest their reports, not from what unit pages say
 - **Access policy**: a seed reserving text and data mining stays out of scope until an agreement is in place
 - **Slow cadence**: units change rarely, so seeds are scanned as seldom as their changes call for
 
 # Processing
 
-One handler runs the whole dataset, in two stages over one store of pages, leads and units. Discovery states what the
-seeds say as leads; downstream turns the leads of the units that moved into published units, with no scan of the store
-to find them.
+One handler runs the whole dataset, in two stages over one store of pages, reports and units. Discovery states what the
+seeds say as reports; downstream turns the reports of the units that moved into published units, with no scan of the
+store to find them.
 
-| Stage    | Responsibility                                                        | Runs when                  |
-|----------|-----------------------------------------------------------------------|----------------------------|
-| Discover | Scan a seed, state a lead for each unit it names, delete leads lost   | the pipeline is due        |
-| Curate   | Complement the leads of a unit with leads of its own                  | a lead of the unit changed |
-| Compose  | Build the published unit from its leads                               | a lead of the unit changed |
-| Reap     | Remove a unit no lead backs any longer, with the leads still attached | a lead of the unit changed |
+| Stage    | Responsibility                                                            | Runs when                    |
+|----------|---------------------------------------------------------------------------|------------------------------|
+| Discover | Scan a seed, state a report for each unit it names, delete reports lost   | the pipeline is due          |
+| Curate   | Complement the reports of a unit with reports of its own                  | a report of the unit changed |
+| Compose  | Build the published unit from its reports                                 | a report of the unit changed |
+| Reap     | Remove a unit no report backs any longer, with the reports still attached | a report of the unit changed |
 
 ## Scheduling
 
@@ -68,7 +68,7 @@ it committed and retracts nothing, its scan never having completed; a long-runni
 itself across calls from its own progress.
 
 The store keeps what a call must hand on to the next one in records of their own, each with a single writer, and never
-on leads or units. Each execution of a pipeline is recorded as it starts, links the units whose leads it created,
+on reports or units. Each execution of a pipeline is recorded as it starts, links the units whose reports it created,
 updated or deleted as it goes, and is completed with its time and status as it ends; the latest settles when the
 pipeline is next due, and the executions of the last month show how it went. Each unit has a build, recording when
 downstream last started building it, so a unit needs attention while an execution started after its build links it.
@@ -76,66 +76,66 @@ downstream last started building it, so a unit needs attention while an executio
 ## Discovery
 
 Discovery is a large collection of specialised pipelines, each reading the seeds it knows. They differ in how they read,
-never in how they match: every one of them pins a new lead to its unit through one shared utility, so a unit is named
-once, when its first lead proposes it, and every later lead from any seed attaches to it. The pin
+never in how they match: every one of them pins a new report to its unit through one shared utility, so a unit is named
+once, when its first report proposes it, and every later report from any seed attaches to it. The pin
 [module](tools/pin/index.ts) states what pipelines can expect of it. Units are matched on the identifiers their seeds
 state; names, websites and parents only weigh in a score, as one site may describe several units.
 
-Each pipeline owns the lifecycle of its leads. It names each lead from a key of its own, such as a national number or a
-page address, rewrites the lead when what the seed states changes, and deletes it once the seed no longer names the
-unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone. Every change it
-makes is handed on to the handler, which links its unit on the execution, so a deleted lead still leaves its unit due
-for attention.
+Each pipeline owns the lifecycle of its reports. It names each report from a key of its own, such as a national number
+or a page address, rewrites the report when what the seed states changes, and deletes it once the seed no longer names
+the unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone. Every change
+it makes is handed on to the handler, which links its unit on the execution, so a deleted report still leaves its unit
+due for attention.
 
 ### Web Discovery
 
 A web seed is a site to navigate rather than a list to read, so its pipeline is a discovery agent carrying machinery of
 its own:
 
-- **Navigation**: from the seed page, the agent follows the links that lead towards units, within the scope the seed
-	sets on hosts, paths and depth
-- **Page roles**: a page may list units, describe one, or hold nothing of interest; only the first two yield leads, and
-	the agent remembers the role it gave each page version, so an unchanged page is not judged again
+- **Navigation**: from the seed page, the agent follows the links pointing towards units, within the scope the seed sets
+  on hosts, paths and depth
+- **Page roles**: a page may list units, describe one, or hold nothing of interest; only the first two yield reports,
+  and the agent remembers the role it gave each page version, so an unchanged page is not judged again
 - **Complete crawl**: a crawl is complete only once every page in scope has been visited or was found unchanged, and
-	only a complete crawl lets the agent delete the leads it no longer finds on any of the pages in scope
+	only a complete crawl lets the agent delete the reports it no longer finds on any of the pages in scope
 
 ## Curation
 
-Curation adds leads to a unit, one subtask per kind of lead, each redone only when its own inputs change:
+Curation adds reports to a unit, one subtask per kind of report, each redone only when its own inputs change:
 
-- **Extract**: the facts of each page a lead points to, read with the model once per page version
-- **Enrich**: translations and classifications, made with the model once per version of the leads they read. Broad
+- **Extract**: the facts of each page a report points to, read with the model once per page version
+- **Enrich**: translations and classifications, made with the model once per version of the reports they read. Broad
 	classifications a seed states, such as the scientific domains of a national register, are kept and refined into
 	narrower concepts. Where the seed is authoritative, the model chooses only within the branches they name
-- **Link**: parents from the parent hints of the leads, pinned like any lead, institutes from the institute sheets and
-	heads from the facts; a parent not stored yet is left out until it appears. A seed naming parents by its own keys, as
-	a national register does, links them itself through the leads of those parents
+- **Link**: parents from the parent hints of the reports, pinned like any report, institutes from the institute sheets
+  and heads from the facts; a parent not stored yet is left out until it appears. A seed naming parents by its own keys,
+  as a national register does, links them itself through the reports of those parents
 
 ## Composition
 
 Composition is the only process building published units, and it calls no model:
 
-- **Authority**: each fact is taken from the lead of highest authority stating it, with its provenance kept
-- **Generated flag**: a unit is flagged as generated when any fact it publishes comes from a lead the model produced
+- **Authority**: each fact is taken from the report of highest authority stating it, with its provenance kept
+- **Generated flag**: a unit is flagged as generated when any fact it publishes comes from a report the model produced
 - **Validation**: a unit the shape rejects is left as it was last published, and the rejection is logged
 
 ## Reaping
 
-The reaper removes a unit as soon as no primary or secondary lead backs it, together with the leads still attached to
-it. The leads of curation and of institute sheets are stated as derived: their facts are composed like any other, but
-they never keep a unit alive, so a unit lives as long as a seed proposing units names it.
+The reaper removes a unit as soon as no primary or secondary report backs it, together with the reports still attached
+to it. The reports of curation and of institute sheets are stated as derived: their facts are composed like any other,
+but they never keep a unit alive, so a unit lives as long as a seed proposing units names it.
 
 ## Maintenance
 
 No pipeline can tell it matched wrongly, so a wrong match is set right by an operator, never by the pipeline itself.
-Every correction is a change to leads, recorded as data the pipelines respect, and the handler then settles the units
+Every correction is a change to reports, recorded as data the pipelines respect, and the handler then settles the units
 involved like any others:
 
-- **Detach**: a lead pinned to the wrong unit is detached with an exclusion naming that unit, which only an operator
-	writes and the pin respects, so the next execution pins the lead elsewhere rather than repeating the mistake
-- **Merge**: two units that turn out to be one are merged by moving the leads of one onto the other; the name of the
+- **Detach**: a report pinned to the wrong unit is detached with an exclusion naming that unit, which only an operator
+	writes and the pin respects, so the next execution pins the report elsewhere rather than repeating the mistake
+- **Merge**: two units that turn out to be one are merged by moving the reports of one onto the other; the name of the
 	absorbed unit stays as an alias of the surviving one, so institute sheets and outside links keep resolving
-- **Split**: a unit that turns out to be two is split by detaching the leads of the second unit, each with an
+- **Split**: a unit that turns out to be two is split by detaching the reports of the second unit, each with an
 	exclusion naming the first, so that the next execution of their pipelines pins them apart and names the second anew
 
 # Pages
@@ -155,16 +155,16 @@ change in cleaning re-keys those records from the kept snapshot rather than fetc
 
 # Features
 
-- **Stable identity**: a lead is named from what its seed lists, never from what a page says about itself
+- **Stable identity**: a report is named from what its seed lists, never from what a page says about itself
 - **Stable reading**: an unchanged page reads the same on every fetch, with whatever varies per request cleaned away
-- **Change-only extraction**: an unchanged lead costs no model call, so a second execution extracts nothing
-- **Once per execution**: a lead the seeds list several times is fetched and extracted once
+- **Change-only extraction**: an unchanged report costs no model call, so a second execution extracts nothing
+- **Once per execution**: a report the seeds list several times is fetched and extracted once
 - **Code changes are free**: changing how pages are cleaned or keyed re-keys reader records without re-extracting
-- **Restartable**: each lead commits on its own, so an interrupted execution loses nothing and the next one carries on
+- **Restartable**: each report commits on its own, so an interrupted execution loses nothing and the next one carries on
 - **Overlap-safe**: two executions drawing the same work waste effort and corrupt nothing
 - **Failures are not absence**: a seed that fails to answer changes nothing and drops nothing
-- **Evidenced removal**: a pipeline drops a lead only on evidence of its own, and a unit goes once no lead backs it
-- **Broken-scan guard**: a scan listing too few of the leads its seed stated drops nothing
-- **Bounded cost**: a held seed has only a small daily share of its leads extracted, unless an operator lifts it
+- **Evidenced removal**: a pipeline drops a report only on evidence of its own, and a unit goes once no report backs it
+- **Broken-scan guard**: a scan listing too few of the reports its seed stated drops nothing
+- **Bounded cost**: a held seed has only a small daily share of its reports extracted, unless an operator lifts it
 - **Capped model calls**: every call bounds its output, so a looping answer never runs to the model limit
 - **Observable**: every execution accounts for what it read, skipped, extracted and dropped

@@ -25,7 +25,7 @@ agent "retrieve\n<size:10>shared</size>" as retrieve
 
 rectangle "Store" as store {
 	database "pages" as pages
-	database "leads" as leads
+	database "reports" as reports
 	database "units" as units
 }
 
@@ -48,8 +48,8 @@ agent "reap" as reap
 navigate -right-> clean
 clean -right-> role
 
-discover ---> pin : unit of a new lead
-discover ---> leads : state or drop leads,\nlink parent leads
+discover ---> pin : unit of a new report
+discover ---> reports : state or drop reports,\nlink parent reports
 pin ---> units : university units
 navigate ---> retrieve
 retrieve ---> pages : fetch if due,\nkeep snapshot
@@ -57,16 +57,16 @@ retrieve ---> pages : fetch if due,\nkeep snapshot
 ' curation
 
 curate -up---> retrieve
-curate -up---> leads
+curate -up---> reports
 
 ' composition
 
-leads ----> compose
+reports ----> compose
 compose -up---> units : publish
 
 ' reaping
 
-leads ----> reap : backing leads
+reports ----> reap : backing reports
 reap -up---> units : remove unbacked
 
 extract -[hidden]right- enrich

@@ -14,15 +14,125 @@
  * limitations under the License.
  */
 
+import { integer } from "@grafctory/blue/number";
+import { id, optional, required, resource } from "@grafctory/blue/resource";
+import { iri, string, text, timestamp } from "@grafctory/blue/string";
+import type { State } from "@grafctory/blue/value";
 import { opt, type Optional, type URLLike } from "@grafctory/core";
+import { base } from "@grafctory/core/resource";
 import { immutable } from "@grafctory/core/values";
 import { createStore } from "@grafctory/data-store";
 import { service } from "@grafctory/gear";
 import { createFetch } from "@grafctory/http";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { Page } from "./index.js";
 import { uuid } from "@kxta/core/uuid.js";
+import { content, outcome, timeline } from "./page.core.js";
 
+
+/**
+ * Web page as last checked.
+ *
+ * Carries the outcome of the last request and the snapshot of the last successful one, kept while the page fails.
+ */
+export type Page = State<typeof Page>
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * Web page shape.
+ *
+ * A page is identified by its URL and shared by every reader. It records facts, not policy: each caller decides
+ * whether a page is due for a new check, and reads the snapshot in its own terms, as what counts as the content of a
+ * page and as noise depends on the reader.
+ */
+export function Page() {
+	return resource({
+
+		class: base.Page,
+
+		name: "Web Page",
+		description: "Web page retrieved from a remote source.",
+
+		validators: [
+			timeline,
+			outcome,
+			content
+		]
+
+	}, {
+
+		id: id(),
+
+
+		url: required(iri, {
+
+			name: "Address",
+			description: "Web address the page is requested at."
+
+		}),
+
+		location: optional(iri, {
+
+			name: "Served Address",
+			description: "Web address the page was last served from, after redirects."
+
+		}),
+
+
+		checked: optional(timestamp(), {
+
+			name: "Last Checked",
+			description: "UTC timestamp of the last request for the page."
+
+		}),
+
+		fetched: optional(timestamp(), {
+
+			name: "Last Fetched",
+			description: "UTC timestamp of the last successful request for the page."
+
+		}),
+
+		changed: optional(timestamp(), {
+
+			name: "Last Changed",
+			description: "UTC timestamp of the last request finding the page snapshot changed."
+
+		}),
+
+
+		status: required(integer({
+
+			minInclusive: 0,
+			maxInclusive: 599
+
+		}), {
+
+			name: "HTTP Status",
+			description: "HTTP status code of the last request."
+
+		}),
+
+		error: optional(text, {
+
+			name: "Failure Cause",
+			description: "Cause of the last request failing."
+
+		}),
+
+		snapshot: optional(string, {
+
+			name: "Page Snapshot",
+			description: "HTML of the page, as last served."
+
+		})
+
+	});
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * Retrieves a web page.
@@ -50,7 +160,7 @@ export async function retrieve(url: URLLike, {
 	const store = service(createStore);
 	const fetch = service(createFetch);
 
-	// normalised as the location a response reports, so every spelling of an address names the same page
+	// normalised as the location a response states, so every spelling of an address names the same page
 
 	const href = new URL(url).href;
 

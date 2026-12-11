@@ -22,7 +22,7 @@ import { Reference } from "@grafctory/qest/state";
 /**
  * Identifies a pipeline.
  *
- * @param code The code naming the pipeline, unique among all pipelines whatever the dataset they state leads on
+ * @param code The code naming the pipeline, unique among all pipelines whatever the dataset their reports describe
  *
  * @returns The identifier of the pipeline named `code`
  */
@@ -33,17 +33,17 @@ export function getPipeId(code: string): Reference {
 }
 
 /**
- * Identifies a lead stated by a pipeline.
+ * Identifies a report stated by a pipeline.
  *
- * The same key always names the same lead of a pipeline, so that a source re-read on a later run finds the leads it
- * already stated, while equal keys used by different pipelines never name the same lead.
+ * The same key always names the same report of a pipeline, so that a source re-read on a later run finds the reports it
+ * already stated, while equal keys used by different pipelines never name the same report.
  *
- * @param pipe The identifier of the pipeline stating the lead
+ * @param pipe The identifier of the pipeline stating the report
  * @param key The key the pipeline names the described resource with
  *
- * @returns The identifier of the lead stated by `pipe` under `key`
+ * @returns The identifier of the report stated by `pipe` under `key`
  */
-export function getLeadId(pipe: Reference, key: string): Reference {
+export function getReportId(pipe: Reference, key: string): Reference {
 
 	return `${pipe}/${encodeURIComponent(key)}`;
 

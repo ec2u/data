@@ -1,7 +1,7 @@
 ---
 title: Units › Poitiers › RNSR
 summary: Discovery agent reading the RNSR register for the research units of Poitiers University
-description: How the RNSR discovery agent states the research structures Poitiers University supervises as unit leads.
+description: How the RNSR discovery agent states the research structures Poitiers University supervises as reports on units.
 status: planned
 ---
 
@@ -17,13 +17,13 @@ structures Université de Poitiers is a supervising body (`tutelle`) of, with on
 Each structure is keyed by its national structure number (`numero_national_de_structure`), which is also stated as its
 identifier. Its register record (`fiche_rnsr`) is the page defining it. Only web addresses are kept from the record and
 from the website (`site_web`), and missing facts come as `null` rather than being left out. An export that fails to be
-retrieved yields no fragments at all, so the leads of the previous scan stay as they were.
+retrieved yields no fragments at all, so the reports of the previous scan stay as they were.
 
 The name (`libelle`) and the structure type (`type_de_structure`) are stated in French, as the register writes them. The
 acronym (`sigle`) is carried over unchanged, and translations into other languages are left to curation.
 
-Parents come from the parent numbers the register states (`numero_de_structure_parent`): each structure links the
-units its parents' leads are pinned to. A parent with no lead yet is linked by a later run once its own lead is stated,
+Parents come from the parent numbers the register states (`numero_de_structure_parent`): each structure links the units
+its parents' reports are pinned to. A parent with no report yet is linked by a later run once its own report is stated,
 and one the export does not list, such as a structure of another institution, is left out.
 
 Each scientific domain (`domaine_scientifique`) is mapped by a fixed table to the broad EuroSciVoc fields it spans,
@@ -33,12 +33,12 @@ register adds later shows up in the logs as a warning until the table is extende
 The people in charge (`prenom_du_responsable` and `nom_du_responsable`) are not stated yet. A fragment can only link a
 person identifier derived from the name, so the name itself would be lost and no person could be published for it.
 
-Every scan rebuilds the fragment of each structure and writes only those differing from the lead the agent stored for
+Every scan rebuilds the fragment of each structure and writes only those differing from the report the agent stored for
 the same unit. A structure unchanged in the register thus costs nothing downstream, while a change to the mapping
 reaches every unit it affects on the next scan, with no version number to bump by hand.
 
-Once a scan completes, the agent deletes its leads for the structures the export no longer lists, unless the export
-lists far fewer structures than before. It never removes a unit, which the reaper does once no lead backs it.
+Once a scan completes, the agent deletes its reports for the structures the export no longer lists, unless the export
+lists far fewer structures than before. It never removes a unit, which the reaper does once no report backs it.
 
 - **2026-12-11** – scientific domains mapped to EuroSciVoc fields
 - **2026-12-11** – initial integration
