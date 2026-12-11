@@ -67,7 +67,7 @@ alone.
 Discovery is a large collection of specialised agents, each reading the seeds it knows. They differ in how they read,
 never in how they match: every one of them asks the one shared reconciler which unit a new lead belongs to, so a unit is
 named once, when its first lead proposes it, and every later lead from any seed attaches to it. The reconciler
-[module](index.core.ts) records how leads are matched and what keeps matching robust and cheap.
+[module](units.ts) states what discovery agents can expect of it, and how it matches leads within its implementation.
 
 Each agent owns the lifecycle of its leads. It names each lead from a key of its own, such as a national number or a
 page address, rewrites the lead when what the seed states changes, and deletes it once the seed no longer names the

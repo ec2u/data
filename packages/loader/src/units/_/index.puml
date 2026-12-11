@@ -19,7 +19,7 @@ rectangle "Discover" as discover {
 	}
 }
 
-agent "reconcile\n<size:10>service</size>" as reconcile
+agent "reconcile\n<size:10>shared</size>" as reconcile
 agent "retrieve\n<size:10>service</size>" as retrieve
 
 rectangle "Store" as store {
