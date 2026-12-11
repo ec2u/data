@@ -15,6 +15,8 @@
  */
 
 import { poitiers } from "@ec2u/data-shared/index.core.js";
+import { euroscivoc } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
+import { getConceptId } from "@ec2u/data-shared/taxonomies/index.js";
 import { getUnitId } from "@ec2u/data-shared/units/index.js";
 import { type Nullable, opt } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
@@ -26,6 +28,7 @@ import { each } from "@grafctory/flow/sinks";
 import { flat, map } from "@grafctory/flow/tasks";
 import { reject } from "@grafctory/http/reject";
 import { link } from "@grafctory/mime-json";
+import { log } from "@grafctory/tape";
 import { execute } from "../../../index.core.js";
 import type { UnitFragment } from "../index.js";
 
@@ -34,8 +37,63 @@ const DataURL = "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1
 	+"/fr-esr-structures-recherche-publiques-actives/exports/json"
 	+"?where=%22Universit%C3%A9%20de%20Poitiers%22%20in%20tutelles";
 
+/**
+ * The EuroSciVoc fields each scientific domain of the register spans, keyed by the domain as the register words it.
+ */
+const Domains: Readonly<Record<string, readonly string[]>> = immutable({
+
+	"Biologie, médecine et santé": [
+		"803cff73-504b-41ae-9873-1836c76c15d1", // biological sciences
+		"9e8e1abb-1a14-40ef-9658-782092fa5cf6" // medical and health sciences
+	],
+
+	"Chimie": [
+		"bce870dd-43f3-4656-8866-d76b0d71f5b8" // chemical sciences
+	],
+
+	"Mathématiques et leurs interactions": [
+		"5ac3ab8e-7d50-4091-94e2-0eec71c915db" // mathematics
+	],
+
+	"Physique": [
+		"d3b09b78-ac5c-4fc3-b58a-9573daf0e304" // physical sciences
+	],
+
+	"Sciences agronomiques et écologiques": [
+		"9b9abbee-82f5-4766-bd4d-feb73cf06573", // agricultural sciences
+		"36734fd7-bed0-4ac6-9445-a35869e83091" // ecology
+	],
+
+	"Sciences de la société": [
+		"12c980a5-034f-4cd5-8ce7-fcfe109c675c" // social sciences
+	],
+
+	"Sciences de la terre et de l'univers, espace": [
+		"4a8788fc-4172-461c-ae94-40be4f39043f", // earth and related environmental sciences
+		"41d8a14d-6def-402e-b6e5-09d1cd8d3fc4" // astronomy
+	],
+
+	"Sciences et technologies de l'information et de la communication": [
+		"e437ed99-4a4e-4fb3-af7e-fae6a2c2a800", // computer and information sciences
+		"325a846e-9c47-4aca-9358-5c8facd2e812" // electrical engineering, electronic engineering, information engineering
+	],
+
+	"Sciences humaines et humanités": [
+		"7a2dcf7b-2c20-468a-a81c-76d67c14de31" // humanities
+	],
+
+	"Sciences pour l'ingénieur": [
+		"64605fff-1946-4fd4-b021-e2e83b71dcac" // engineering and technology
+	]
+
+});
+
+
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+const logger = log(import.meta.url);
+
 
 if ( import.meta.main ) {
 	await execute(() => pipe(
@@ -80,7 +138,8 @@ type Structure = {
  *
  * Retrieves the export of the research structures Poitiers University supervises and states one unit fragment per
  * structure, identified by its national structure number. Names and types are stated in French, as the register states
- * them; the acronym, the website and the register record are carried over. An export that fails to be retrieved yields
+ * them; the acronym, the website and the register record are carried over. Scientific domains are stated as the
+ * EuroSciVoc fields they span; a domain missing from the mapping is logged and left out. An export that fails to be retrieved yields
  * no fragments at all.
  *
  * @returns A feed of unit fragments, one per structure
@@ -112,6 +171,7 @@ export function RNSR(): Feed<UnitFragment> {
 		fiche_rnsr,
 
 		type_de_structure,
+		domaine_scientifique,
 
 		numero_de_structure_parent,
 
@@ -119,8 +179,6 @@ export function RNSR(): Feed<UnitFragment> {
 		nom_du_responsable
 
 	}: Structure): UnitFragment {
-
-		// !!! scientific domains (domaine_scientifique) as classification cues
 
 		return immutable({
 
@@ -133,6 +191,7 @@ export function RNSR(): Feed<UnitFragment> {
 			homepage: multiple(opt(site_web ?? undefined, site => link(site, "browsable"))),
 
 			type: opt(type_de_structure ?? undefined, type => ({ [locale]: type })),
+			subject: (domaine_scientifique ?? []).flatMap(subjects),
 
 			unitOf: opt(numero_de_structure_parent ?? undefined, parents => parents.length === 0 ? undefined
 				: nonempty(parents.map(parent => getUnitId(poitiers.id, parent)))
@@ -145,6 +204,24 @@ export function RNSR(): Feed<UnitFragment> {
 			// ))
 
 		});
+
+	}
+
+	function subjects(domain: string): readonly string[] {
+
+		const fields = Domains[domain];
+
+		if ( fields === undefined ) {
+
+			logger.warning`unmapped scientific domain <${domain}>`;
+
+			return [];
+
+		} else {
+
+			return fields.map(field => getConceptId(euroscivoc, field));
+
+		}
 
 	}
 
