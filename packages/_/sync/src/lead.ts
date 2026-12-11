@@ -33,6 +33,7 @@ import type { Lazy } from "@grafctory/core";
 import { base } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
 import type { Reference } from "@grafctory/qest/state";
+import { fragment, outcome } from "./lead.core.js";
 
 
 /**
@@ -102,7 +103,11 @@ export function Lead() {
 		class: base.Lead,
 
 		name: "Resource Lead",
-		description: "Partial description of a resource, taken from a single data source."
+		description: "Partial description of a resource, taken from a single data source.",
+
+		validators: [
+			fragment
+		]
 
 	}, {
 
@@ -193,7 +198,11 @@ export function Scan() {
 		class: base.Scan,
 
 		name: "Source Scan",
-		description: "Single scan of a data source by a scanner, with the leads it changed and its outcome."
+		description: "Single scan of a data source by a scanner, with the leads it changed and its outcome.",
+
+		validators: [
+			outcome
+		]
 
 	}, {
 
