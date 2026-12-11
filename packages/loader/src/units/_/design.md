@@ -10,27 +10,33 @@ its own or several, and it changes rarely. The [directory survey](https://ec2u.a
 seeds of each university.
 
 - **Seed**: a well-known entry point a scan starts from, such as a directory page, an API, a catalogue or a sheet
-- **Claim**: a partial record of one unit, stated by one producer with an authority of its own, such as the facts a
-  seed lists, those extracted from a page, a translation, a classification or a set of links
-- **Lead**: the claim a discovery agent states for one unit, with its URL or record key, the facts its seed gives
-  and the parent it hints at; a unit exists only as long as some lead names it
+- **Fragment**: a partial unit as one data source describes it, such as the facts a seed lists, those extracted from a
+	page, a translation, a classification or a set of links; kept as JSON, never as linked data, and checked against the
+	unit shape only once composed
+- **Report**: the record linking a unit to one producer with an authority of its own and to the fragment it states;
+	reports referencing the same unit are what it is composed from, and what the reconciler matches new reports against
+- **Lead**: the report a discovery agent states for one unit, with its URL or record key, the facts its seed gives and
+	the parent it hints at; a unit exists only as long as some lead names it
 
-The implementation is a second-generation attempt, to be factored out for other datasets once proven. It lives
-entirely under `units/` and reuses none of the shared loader machinery under `loader/src/_`.
+The implementation is a second-generation attempt, to be factored out for other datasets once proven. It lives entirely
+under `units/` and reuses none of the shared loader machinery under `loader/src/_`.
 
 The pipeline runs unattended: nobody edits or reviews units before they are published. Curated sheets play two roles:
 
 - **Unit sheets**: seeds listing the units of some universities today, each retired once other seeds cover those units
-- **Institute sheets**: seeds stating which units take part in each EC2U virtual institute, curated by hand for the
-  time being, as no other seed states these links; their leads attach to existing units, never propose new ones and
-  never keep a unit alive on their own
+- **Institute sheets**: seeds stating which units take part in each EC2U virtual institute, curated by hand for the time
+	being, as no other seed states these links; their leads attach to existing units, never propose new ones and never
+	keep a unit alive on their own
 
 # Open Points
 
 - **Wrong matches**: how a lead attached to the wrong unit, or two units that turn out to be one, are set right while
-  unit names stay stable for the institute sheets
+	unit names stay stable for the institute sheets
 - **Retraction delay**: whether a unit that loses its last lead goes at once, or only after a grace period
 - **Submitted pages**: users might submit unit pages, each feeding a lead as one more seed
+- **Person identity**: a fragment links its heads as person identifiers derived from the university and the name, so the
+  name itself is lost and composition cannot state the person it links; homonyms within a university collapse into one
+  person, and a name spelled differently by two seeds splits one person in two
 
 # Units
 
@@ -38,24 +44,25 @@ The pipeline runs unattended: nobody edits or reviews units before they are publ
 - **Mixed seed kinds**: web pages, APIs and national catalogues all yield leads for one unit model
 - **Pageless units**: a unit described only inside a shared page is a lead carrying the facts its seed states
 - **Cross-seed identity**: leads naming one unit attach to one unit, matched on a national identifier where there is one
-- **Patchwork of claims**: a unit is composed from partial claims, each fact taken from the claim of highest authority
+- **Patchwork of reports**: a unit is composed from partial reports, each fact taken from the report of highest
+	authority
 - **Hierarchy from structure**: parent units come from how seeds nest their leads, not from what unit pages say
 - **Access policy**: a seed reserving text and data mining stays out of scope until an agreement is in place
 - **Slow cadence**: units change rarely, so seeds are scanned as seldom as their changes call for
 
 # Agents
 
-Agents share one store of pages, claims and units and work on it independently, each on its own schedule. No
-agent waits for another or hands work on: each picks up what the store shows is due for it, so a change to one agent
-reruns it alone.
+Agents share one store of pages, reports and units and work on it independently, each on its own schedule. No agent
+waits for another or hands work on: each picks up what the store shows is due for it, so a change to one agent reruns it
+alone.
 
-| Agent     | Responsibility                                                       | Runs when                  |
-|-----------|----------------------------------------------------------------------|----------------------------|
-| Discover  | Scan a seed and state a claim, called a lead, for each unit it names | the seed is due            |
-| Reconcile | Match a lead to the stored unit it names, or propose a new unit      | a lead is stated           |
-| Retrieve  | Hand out a page, fetching it only when the kept copy is too old      | an agent asks for a page   |
-| Curate    | Complement the claims of a unit with claims of its own               | its inputs or prompts move |
-| Compose   | Build the published unit from its claims, or remove it with no lead  | any of its claims changes  |
+| Agent     | Responsibility                                                        | Runs when                  |
+|-----------|-----------------------------------------------------------------------|----------------------------|
+| Discover  | Scan a seed and state a report, called a lead, for each unit it names | the seed is due            |
+| Reconcile | Match a lead to the reports of the unit it names, or name a new unit  | a lead is stated           |
+| Retrieve  | Hand out a page, fetching it only when the kept copy is too old       | an agent asks for a page   |
+| Curate    | Complement the reports of a unit with reports of its own              | its inputs or prompts move |
+| Compose   | Build the published unit from its reports, or remove it with no lead  | any of its reports changes |
 
 Discovery is a large collection of specialised agents, each reading the seeds it knows. They differ in how they read,
 never in how they match: every one of them hands what it finds to the one shared reconciler, so a unit is named once,
@@ -67,28 +74,28 @@ of its seed, so retraction never depends on a single seed.
 A web seed is a site to navigate rather than a list to read, so its agent carries machinery of its own:
 
 - **Navigation**: from the seed page, the agent follows the links that lead towards units, within the scope the seed
-  sets on hosts, paths and depth
+	sets on hosts, paths and depth
 - **Page roles**: a page may list units, describe one, or hold nothing of interest; only the first two yield leads, and
-  the agent remembers the role it gave each page version, so an unchanged page is not judged again
+	the agent remembers the role it gave each page version, so an unchanged page is not judged again
 - **Complete crawl**: a crawl is complete only once every page in scope has been visited or was found unchanged, and
-  only a complete crawl replaces the leads of its seed
+	only a complete crawl replaces the leads of its seed
 
 ## Curation
 
-Curation adds claims to a unit, one subtask per kind of claim, each rerun only when its own inputs change:
+Curation adds reports to a unit, one subtask per kind of report, each rerun only when its own inputs change:
 
 - **Extract**: the facts of each page a lead points to, read with the model once per page version
-- **Enrich**: translations and classifications, made with the model once per version of the claims they read
+- **Enrich**: translations and classifications, made with the model once per version of the reports they read
 - **Link**: parents from the parent hints of the leads, matched by the reconciler like any lead, institutes from the
-  institute sheets and heads from the facts; a parent not stored yet is left out until it appears
+	institute sheets and heads from the facts; a parent not stored yet is left out until it appears
 
 ## Composition
 
 Composition is the only process writing published units, and it calls no model:
 
-- **Authority**: each fact is taken from the claim of highest authority stating it, with its provenance kept
-- **Generated flag**: a unit is flagged as generated when any fact it publishes comes from a claim the model produced
-- **Removal**: a unit with no live lead left is removed, whatever claims curation added to it
+- **Authority**: each fact is taken from the report of highest authority stating it, with its provenance kept
+- **Generated flag**: a unit is flagged as generated when any fact it publishes comes from a report the model produced
+- **Removal**: a unit with no live lead left is removed, whatever reports curation added to it
 - **Validation**: a unit the shape rejects is left as it was last published, and the rejection is logged
 
 # Pages
@@ -98,7 +105,7 @@ known by its URL and takes care of itself:
 
 - **Content**: the source as received, and its main content, with request noise removed
 - **State**: when it was last checked and with what outcome, when it was last fetched, and when its content last
-  changed; callers back off from these, waiting longer on a page failing for long or stable for long
+	changed; callers back off from these, waiting longer on a page failing for long or stable for long
 - **Lifecycle**: a page is re-keyed from its copy when cleaning changes, never fetched again for it
 
 Agents ask the retriever for a page, stating how fresh a copy they need, and get its current version: the retriever

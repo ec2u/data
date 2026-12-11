@@ -24,7 +24,7 @@ agent "retrieve" as retrieve
 
 rectangle "Store" as store {
 	database "pages" as pages
-	database "claims" as claims
+	database "reports" as reports
 	database "units" as units
 }
 
@@ -50,19 +50,18 @@ reader ---> reconcile
 role ---> reconcile
 navigate -right-> role
 
-reconcile ---> units
-reconcile ---> claims : leads
+reconcile ---> reports : leads
 navigate ---> retrieve
 retrieve ---> pages : fetch if due
 
 ' curation
 
 curate -up---> retrieve
-curate -up---> claims
+curate -up---> reports
 
 ' composition
 
-claims ----> compose
+reports ----> compose
 compose -up---> units : publish or remove
 
 extract -[hidden]right- enrich
