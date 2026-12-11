@@ -19,8 +19,8 @@ rectangle "Discover" as discover {
 	}
 }
 
-agent "reconcile" as reconcile
-agent "retrieve" as retrieve
+agent "reconcile\n<size:10>service</size>" as reconcile
+agent "retrieve\n<size:10>service</size>" as retrieve
 
 rectangle "Store" as store {
 	database "pages" as pages
@@ -40,17 +40,15 @@ rectangle "Compose" as compose {
 	agent "validate" as validate
 }
 
+agent "reap" as reap
+
 ' discovery
 
-more ---> reconcile
-intake ---> reconcile
-institutes ---> reconcile
-sheet ---> reconcile
-reader ---> reconcile
-role ---> reconcile
 navigate -right-> role
 
-reconcile ---> reports : leads
+discover ---> reconcile : unit of a new lead
+discover ---> reports : state or drop leads
+reconcile ---> reports : match keys
 navigate ---> retrieve
 retrieve ---> pages : fetch if due
 
@@ -62,7 +60,12 @@ curate -up---> reports
 ' composition
 
 reports ----> compose
-compose -up---> units : publish or remove
+compose -up---> units : publish
+
+' reaping
+
+reports ----> reap : backing leads
+reap -up---> units : remove unbacked
 
 extract -[hidden]right- enrich
 enrich -[hidden]right- link
