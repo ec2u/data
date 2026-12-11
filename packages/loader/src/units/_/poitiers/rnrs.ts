@@ -16,7 +16,7 @@
 
 import { poitiers } from "@ec2u/data-shared/index.core.js";
 import { getUnitId } from "@ec2u/data-shared/units/index.js";
-import { type Nullable, opt } from "@grafctory/core";
+import { type Nullable, opt, safe } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
 import { fetch } from "@grafctory/data-url";
@@ -25,9 +25,9 @@ import { items } from "@grafctory/flow/feeds";
 import { each } from "@grafctory/flow/sinks";
 import { flat, map } from "@grafctory/flow/tasks";
 import { reject } from "@grafctory/http/reject";
+import { link } from "@grafctory/mime-json";
 import { execute } from "../../../index.core.js";
 import type { UnitFragment } from "../index.js";
-import { url } from "./_url.js";
 
 
 const DataURL = "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets"
@@ -125,12 +125,12 @@ export function RNSR(): Feed<UnitFragment> {
 		return immutable({
 
 			identifier: numero_national_de_structure,
-			isDefinedBy: url(fiche_rnsr),
+			isDefinedBy: safe(() => link(fiche_rnsr ?? null, "browsable")),
 
 			prefLabel: { [locale]: libelle },
 			altLabel: sigle ?? undefined,
 
-			homepage: multiple(url(site_web)),
+			homepage: multiple(safe(() => link(site_web ?? null, "browsable"))),
 
 			type: opt(type_de_structure ?? undefined, type => ({ [locale]: type })),
 
@@ -147,6 +147,5 @@ export function RNSR(): Feed<UnitFragment> {
 		});
 
 	}
-
 
 }
