@@ -75,14 +75,14 @@ export function Page() {
 		id: id(),
 
 
-		url: required(iri, {
+		url: required(iri({ variant: "browsable" }), {
 
 			name: "Requested Address",
 			description: "Web address the page is requested at."
 
 		}),
 
-		location: optional(iri, {
+		location: optional(iri({ variant: "browsable" }), {
 
 			name: "Served Address",
 			description: "Web address the page was last served from, after redirects."

@@ -143,7 +143,7 @@ export function Lead() {
 
 		}),
 
-		url: optional(iri, {
+		url: optional(iri({ variant: "browsable" }), {
 
 			name: "Lead Follow-up Page",
 			description: "Web page suggested for extracting further facts about the lead subject."
