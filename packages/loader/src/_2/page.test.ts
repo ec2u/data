@@ -15,7 +15,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { content, outcome, timeline } from "./index.core.js";
+import { content, outcome, timeline } from "./page.core.js";
 
 
 const earlier = "2026-12-01T10:00:00.000Z";
@@ -104,27 +104,22 @@ describe("outcome", () => {
 
 describe("content", () => {
 
-	const kept = { source: "<p>page</p>", content: "page" };
+	const kept = { snapshot: "<p>page</p>" };
 
-	it("passes a page never fetched with no content", async () => {
+	it("passes a page never fetched with no snapshot", async () => {
 		expect(content({ checked: later })).toBeUndefined();
 	});
 
-	it("passes a fetched page with its whole content", async () => {
+	it("passes a fetched page with its snapshot", async () => {
 		expect(content({ fetched: later, ...kept })).toBeUndefined();
 	});
 
-	it("rejects content stated in part", async () => {
-		expect(content({ fetched: later, source: kept.source }))
-			.toEqual(["content stated in part"]);
+	it("rejects a snapshot with no fetch", async () => {
+		expect(content(kept)).toEqual(["snapshot disagreeing with the last fetch"]);
 	});
 
-	it("rejects content with no fetch", async () => {
-		expect(content(kept)).toEqual(["content disagreeing with the last fetch"]);
-	});
-
-	it("rejects a fetch with no content", async () => {
-		expect(content({ fetched: later })).toEqual(["content disagreeing with the last fetch"]);
+	it("rejects a fetch with no snapshot", async () => {
+		expect(content({ fetched: later })).toEqual(["snapshot disagreeing with the last fetch"]);
 	});
 
 });

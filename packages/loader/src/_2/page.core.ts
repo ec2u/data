@@ -59,15 +59,12 @@ export function outcome(page: Resource): Optional<Trace> {
 }
 
 /**
- * Checks that the content of a page is kept whole, and only once it was fetched.
+ * Checks that the snapshot of a page is kept once it was fetched, and only then.
  */
 export function content(page: Resource): Optional<Trace> {
 
-	const stated = [page.source, page.content].map(value => value !== undefined);
-
-	return all(
-		stated.some(value => value !== stated[0]) && fail(["content stated in part"]),
-		stated[0] !== (page.fetched !== undefined) && fail(["content disagreeing with the last fetch"])
-	)(page);
+	return (page.snapshot !== undefined) !== (page.fetched !== undefined)
+		? fail(["snapshot disagreeing with the last fetch"])(page)
+		: undefined;
 
 }

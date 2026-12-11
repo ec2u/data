@@ -19,31 +19,21 @@ import { id, optional, required, resource } from "@grafctory/blue/resource";
 import { iri, string, text, timestamp } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import { opt, type Optional, type URLLike } from "@grafctory/core";
-import { type Awaitable } from "@grafctory/core/async";
 import { base, resolve } from "@grafctory/core/resource";
-import type { Markdown } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import { createStore } from "@grafctory/data-store";
-import { pipe } from "@grafctory/flow";
-import { items } from "@grafctory/flow/feeds";
-import { find } from "@grafctory/flow/sinks";
 import { service } from "@grafctory/gear";
 import { createFetch, type Fetch } from "@grafctory/http";
 import type { Store } from "@grafctory/keep";
-import { denoise, focus, html, untag } from "@grafctory/mime-xml";
 import { createHash } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { content, outcome, timeline } from "./index.core.js";
+import { content, outcome, timeline } from "./page.core.js";
 
-export * from "./retrieve.js";
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * Web page as last checked.
  *
- * Carries the outcome of the last request and the content of the last successful one, kept while the page fails.
+ * Carries the outcome of the last request and the snapshot of the last successful one, kept while the page fails.
  */
 export type Page = State<typeof Page>
 
@@ -51,7 +41,7 @@ export type Page = State<typeof Page>
  * Page retriever.
  *
  * Returns the kept copy of a page while it is current, and checks the page again otherwise. A failed check keeps the
- * content of the last successful fetch.
+ * snapshot of the last successful fetch.
  *
  * @param url The URL of the page
  * @param options Retrieval options
@@ -72,7 +62,8 @@ export type Retriever = (url: URLLike, options?: {
  * Web page shape.
  *
  * A page is identified by its URL and shared by every reader. It records facts, not policy: each caller decides
- * whether a page is due for a new check.
+ * whether a page is due for a new check, and reads the snapshot in its own terms, as what counts as the content of a
+ * page and as noise depends on the reader.
  */
 export function Page() {
 	return resource({
@@ -125,7 +116,7 @@ export function Page() {
 		changed: optional(timestamp(), {
 
 			name: "Last Changed",
-			description: "UTC timestamp of the last request finding the page content changed."
+			description: "UTC timestamp of the last request finding the page snapshot changed."
 
 		}),
 
@@ -149,18 +140,10 @@ export function Page() {
 
 		}),
 
+		snapshot: optional(string, {
 
-		source: optional(string, {
-
-			name: "HTML Source",
-			description: "HTML source of the page, as last served."
-
-		}),
-
-		content: optional(string, {
-
-			name: "Main Content",
-			description: "Main content of the page, with request noise removed."
+			name: "Page Snapshot",
+			description: "HTML of the page, as last served."
 
 		})
 
@@ -173,12 +156,9 @@ export function Page() {
 /**
  * Creates a page retriever.
  *
- * Also identifies the retriever service. The execution binds it once, so every caller shares the same pages and reads
- * them the same way.
+ * Also identifies the retriever service. The execution binds it once, so every caller shares the same pages.
  *
  * @param options Retriever options
- * @param options.clean Extracts the main content of a page from its HTML; must yield the same content for two fetches
- *     of an unchanged page; defaults to a generic cleaner dropping request noise, navigation and listings
  * @param options.store The page store; defaults to the bound store service
  * @param options.fetch The HTTP client; defaults to the bound fetch service
  *
@@ -186,13 +166,11 @@ export function Page() {
  */
 export function createRetriever({
 
-	clean = main,
 	store = service(createStore),
 	fetch = service(createFetch)
 
 }: {
 
-	readonly clean?: (source: string) => Awaitable<Markdown>
 	readonly store?: Store
 	readonly fetch?: Fetch
 
@@ -215,7 +193,7 @@ export function createRetriever({
 				id: {}, url: {}, location: {},
 				checked: {}, fetched: {}, changed: {},
 				status: {}, error: {},
-				source: {}, content: {}
+				snapshot: {}
 			}
 		});
 
@@ -260,65 +238,42 @@ export function createRetriever({
 		kept: Optional<Page>
 	): Promise<Omit<Page, "id" | "url">> {
 
-		const source = await response.text();
-		const content = await clean(source);
+		const snapshot = await response.text();
 
 		return immutable({
 			location: response.url,
 			checked,
 			fetched: checked,
-			changed: content === kept?.content ? kept.changed : checked,
+			changed: snapshot === kept?.snapshot ? kept.changed : checked,
 			status: response.status,
-			source,
-			content
+			snapshot
 		});
 
 	}
 
 
 	/**
-	 * Compresses the source and content of a page for storage.
+	 * Compresses the snapshot of a page for storage.
 	 */
 	function pack(page: Page): Page {
 
 		return immutable({
 			...page,
-			source: opt(page.source, source => gzipSync(source).toString("base64")),
-			content: opt(page.content, content => gzipSync(content).toString("base64"))
+			snapshot: opt(page.snapshot, snapshot => gzipSync(snapshot).toString("base64"))
 		});
 
 	}
 
 	/**
-	 * Restores the source and content of a stored page.
+	 * Restores the snapshot of a stored page.
 	 */
 	function unpack(page: Page): Page {
 
 		return immutable({
 			...page,
-			source: opt(page.source, source => gunzipSync(Buffer.from(source, "base64")).toString()),
-			content: opt(page.content, content => gunzipSync(Buffer.from(content, "base64")).toString())
+			snapshot: opt(page.snapshot, snapshot => gunzipSync(Buffer.from(snapshot, "base64")).toString())
 		});
 
 	}
-
-}
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * Extracts the main content of a page, dropping request noise, navigation and listings.
- */
-async function main(source: string): Promise<Markdown> {
-
-	return await pipe(
-		(items([source]))
-		(html())
-		(denoise())
-		(focus())
-		(untag())
-		(find())
-	) ?? "";
 
 }
