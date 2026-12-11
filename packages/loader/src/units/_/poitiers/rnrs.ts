@@ -15,23 +15,22 @@
  */
 
 import { poitiers } from "@ec2u/data-shared/index.core.js";
-import { getPersonId } from "@ec2u/data-shared/persons/index.js";
 import { getUnitId } from "@ec2u/data-shared/units/index.js";
-import { type Nullable, opt, type Optional } from "@grafctory/core";
+import { type Nullable, opt } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
 import { fetch } from "@grafctory/data-url";
 import { type Feed, pipe } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
+import { each } from "@grafctory/flow/sinks";
 import { flat, map } from "@grafctory/flow/tasks";
 import { reject } from "@grafctory/http/reject";
 import { execute } from "../../../index.core.js";
-import { Poitiers } from "../../pipes/poitiers.js";
 import type { UnitFragment } from "../index.js";
-import { each } from "@grafctory/flow/sinks";
+import { url } from "./_url.js";
 
 
-const DataURL ="https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets"
+const DataURL = "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets"
 	+"/fr-esr-structures-recherche-publiques-actives/exports/json"
 	+"?where=%22Universit%C3%A9%20de%20Poitiers%22%20in%20tutelles";
 
@@ -123,8 +122,6 @@ export function RNSR(): Feed<UnitFragment> {
 
 		// !!! scientific domains (domaine_scientifique) as classification cues
 
-		const forenames = prenom_du_responsable ?? [];
-
 		return immutable({
 
 			identifier: numero_national_de_structure,
@@ -133,13 +130,13 @@ export function RNSR(): Feed<UnitFragment> {
 			prefLabel: { [locale]: libelle },
 			altLabel: sigle ?? undefined,
 
-			homepage: [url(site_web)].flatMap(multiple),
+			homepage: multiple(url(site_web)),
 
 			type: opt(type_de_structure ?? undefined, type => ({ [locale]: type })),
 
 			unitOf: opt(numero_de_structure_parent ?? undefined, parents => parents.length === 0 ? undefined
 				: nonempty(parents.map(parent => getUnitId(poitiers.id, parent)))
-			),
+			)
 
 			// !!! only the IRI of each head is kept and the name is dropped, so no person record can be created for it
 
@@ -151,11 +148,5 @@ export function RNSR(): Feed<UnitFragment> {
 
 	}
 
-
-	function url(value: Nullable<string>): Optional<string> {
-		return opt(value ?? undefined, value => URL.canParse(value) ? opt(new URL(value), ({ protocol, href }) =>
-			protocol === "http:" || protocol === "https:" ? href : undefined
-		) : undefined);
-	}
 
 }
