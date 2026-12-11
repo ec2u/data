@@ -42,9 +42,9 @@ import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { localised } from "@grafctory/core/language";
 import { normalize } from "@kxta/core/temporal.js";
-import { allowance } from "../../_/sync/allowance.js";
-import { attend, roster } from "../../_/sync/entries.js";
-import { delist } from "../../_/sync/records.js";
+import { allowance } from "../../_1/sync/allowance.js";
+import { attend, roster } from "../../_1/sync/entries.js";
+import { delist } from "../../_1/sync/records.js";
 import { classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 

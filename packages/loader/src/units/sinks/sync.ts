@@ -31,9 +31,9 @@ import { distinct, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import { validate } from "@grafctory/mime-jsonld";
 import type { Reference } from "@grafctory/qest/state";
-import { attend, roster } from "../../_/sync/entries.js";
-import { allowance } from "../../_/sync/index.js";
-import { delist } from "../../_/sync/records.js";
+import { attend, roster } from "../../_1/sync/entries.js";
+import { allowance } from "../../_1/sync/index.js";
+import { delist } from "../../_1/sync/records.js";
 import { type Classified, classify } from "../tasks/classify.js";
 import { translate } from "../tasks/translate.js";
 

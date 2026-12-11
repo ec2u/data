@@ -25,11 +25,11 @@ import { filter, flat, fork, map, tee, trim } from "@grafctory/flow/tasks";
 import { digest } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { main } from "../../_/clean.js";
-import { allowance } from "../../_/sync/index.js";
-import { type Failed, isRead, type Read, read } from "../../_/sync/read.js";
-import { delist, filed } from "../../_/sync/records.js";
-import { tracker } from "../../_/sync/track.js";
+import { main } from "../../_1/clean.js";
+import { allowance } from "../../_1/sync/index.js";
+import { type Failed, isRead, type Read, read } from "../../_1/sync/read.js";
+import { delist, filed } from "../../_1/sync/records.js";
+import { tracker } from "../../_1/sync/track.js";
 import { extract } from "../tasks/extract.js";
 import { complete, date, type Draft, identify, named, retract, stated } from "./sync.js";
 
