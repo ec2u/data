@@ -80,11 +80,11 @@ export const outcome: Validator<Resource> = all(
 );
 
 /**
- * Checks that the snapshot of a page is kept once it was fetched, and only then.
+ * Checks that the body of a page is kept once it was fetched, and only then.
  */
-export const content: Validator<Resource> = test(({ snapshot, fetched }) =>
-	(snapshot === undefined) === (fetched === undefined)
-	|| ["snapshot disagreeing with the last fetch"]
+export const content: Validator<Resource> = test(({ body, fetched }) =>
+	(body === undefined) === (fetched === undefined)
+	|| ["body disagreeing with the last fetch"]
 );
 
 

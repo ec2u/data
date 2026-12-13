@@ -17,17 +17,16 @@
 /**
  * Shared cache of web pages for crawling pipelines.
  *
- * Keeps the last known state of every page a pipeline reads, so that pipelines crawling the same site share their
- * requests, and a page is requested again only once it is older than the caller accepts. A page that fails keeps the
- * snapshot of its last successful fetch, so pipelines can go on reading a site through a temporary outage. The status
- * of the last request still tells a page that is down from one that is gone for good.
+ * Pipelines crawling the same site share their requests, and each page is requested again only once it is older than
+ * the caller accepts. A page that fails keeps the body of its last successful fetch, so pipelines can go on reading a
+ * site through a temporary outage. The status of the last request shows whether a page is down or gone for good.
  *
  * @module
  */
 
 import { integer } from "@grafctory/blue/number";
 import { id, optional, required, resource } from "@grafctory/blue/resource";
-import { iri, string, text, timestamp } from "@grafctory/blue/string";
+import { iri, string, timestamp } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import { opt, type Optional, type URLLike } from "@grafctory/core";
 import { base } from "@grafctory/core/resource";
@@ -43,7 +42,7 @@ import { content, outcome, timeline } from "./page.core.js";
 /**
  * Web page as last checked.
  *
- * Carries the outcome of the last request and the snapshot of the last successful one, kept while the page fails.
+ * Carries the outcome of the last request and the body of the last successful one, kept while the page fails.
  */
 export type Page = State<typeof Page>
 
@@ -53,8 +52,8 @@ export type Page = State<typeof Page>
 /**
  * Web page retrieved from a remote source.
  *
- * A page is identified by its URL and shared by every reader. It records facts, not policy: each caller decides when
- * the page is due for a new check, and what in its snapshot counts as content rather than noise.
+ * Every pipeline reading the same address shares one page, and so shares its requests. The page records what the
+ * last requests found. Each pipeline decides for itself when the page is stale and what in its body is content.
  */
 export function Page() {
 	return resource({
@@ -107,7 +106,7 @@ export function Page() {
 		changed: optional(timestamp(), {
 
 			name: "Last Changed",
-			description: "UTC timestamp of the last request finding the page snapshot changed."
+			description: "UTC timestamp of the last request finding the page body changed."
 
 		}),
 
@@ -124,17 +123,17 @@ export function Page() {
 
 		}),
 
-		error: optional(text, {
+		error: optional(string, {
 
 			name: "Failure Cause",
 			description: "Cause of the last request failing."
 
 		}),
 
-		snapshot: optional(string, {
+		body: optional(string, {
 
-			name: "Page Snapshot",
-			description: "HTML of the page, as last served."
+			name: "Last Fetched Body",
+			description: "Body of the last successful response for the page, kept when later requests fail."
 
 		})
 
@@ -149,7 +148,7 @@ export function Page() {
  *
  * Returns the kept copy of a page while it is current, and checks the page again otherwise. Every spelling of the same
  * address names the same page. An unsuccessful response is recorded on the page rather than thrown: its status and
- * cause are updated, and the snapshot of the last successful fetch is kept for callers to go on reading.
+ * cause are updated, and the body of the last successful fetch is kept for callers to go on reading.
  *
  * Pages are kept in the store bound to `createStore` and fetched with the client bound to `createFetch`. Both services
  * must be bound before the call, and every caller sharing the same bindings shares the same pages and requests.
@@ -188,7 +187,7 @@ export async function retrieve(url: URLLike, {
 			id: {}, url: {}, location: {},
 			checked: {}, fetched: {}, changed: {},
 			status: {}, error: {},
-			snapshot: {}
+			body: {}
 		}
 	});
 
@@ -231,40 +230,40 @@ export async function retrieve(url: URLLike, {
 		kept: Optional<Page>
 	): Promise<Omit<Page, "id" | "url">> {
 
-		const snapshot = await response.text();
+		const body = await response.text();
 
 		return immutable({
 			location: response.url,
 			checked,
 			fetched: checked,
-			changed: snapshot === kept?.snapshot ? kept.changed : checked,
+			changed: body === kept?.body ? kept.changed : checked,
 			status: response.status,
-			snapshot
+			body
 		});
 
 	}
 
 
 	/**
-	 * Compresses the snapshot of a page for storage.
+	 * Compresses the body of a page for storage.
 	 */
 	function pack(page: Page): Page {
 
 		return immutable({
 			...page,
-			snapshot: opt(page.snapshot, snapshot => gzipSync(snapshot).toString("base64"))
+			body: opt(page.body, body => gzipSync(body).toString("base64"))
 		});
 
 	}
 
 	/**
-	 * Restores the snapshot of a stored page.
+	 * Restores the body of a stored page.
 	 */
 	function unpack(page: Page): Page {
 
 		return immutable({
 			...page,
-			snapshot: opt(page.snapshot, snapshot => gunzipSync(Buffer.from(snapshot, "base64")).toString())
+			body: opt(page.body, body => gunzipSync(Buffer.from(body, "base64")).toString())
 		});
 
 	}

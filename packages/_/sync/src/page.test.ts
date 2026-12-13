@@ -104,22 +104,22 @@ describe("outcome", () => {
 
 describe("content", () => {
 
-	const kept = { snapshot: "<p>page</p>" };
+	const kept = { body: "<p>page</p>" };
 
-	it("passes a page never fetched with no snapshot", async () => {
+	it("passes a page never fetched with no body", async () => {
 		expect(content({ checked: later })).toBeUndefined();
 	});
 
-	it("passes a fetched page with its snapshot", async () => {
+	it("passes a fetched page with its body", async () => {
 		expect(content({ fetched: later, ...kept })).toBeUndefined();
 	});
 
-	it("rejects a snapshot with no fetch", async () => {
-		expect(content(kept)).toEqual(["snapshot disagreeing with the last fetch"]);
+	it("rejects a body with no fetch", async () => {
+		expect(content(kept)).toEqual(["body disagreeing with the last fetch"]);
 	});
 
-	it("rejects a fetch with no snapshot", async () => {
-		expect(content({ fetched: later })).toEqual(["snapshot disagreeing with the last fetch"]);
+	it("rejects a fetch with no body", async () => {
+		expect(content({ fetched: later })).toEqual(["body disagreeing with the last fetch"]);
 	});
 
 });
