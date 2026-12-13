@@ -22,6 +22,10 @@
  * sources describe the same resource without coordinating. Each lead names the scanner stating it, and each scan of a
  * scanner records the leads it changed, so a resource is merged again only once one of its leads changed.
  *
+ * Any resource may act as a scanner: leads and scans link to it by IRI alone. To navigate from the scanner, its shape
+ * declares read-only backlinks to its leads (`foreign`, `captive`, `forward: base.lead`) and scans (`foreign`,
+ * `captive`, `forward: base.scan`).
+ *
  * @module
  */
 
@@ -41,11 +45,6 @@ import { fragment, outcome } from "./lead.core.js";
  * Partial description of a resource, taken from a single data source.
  */
 export type Lead = State<typeof Lead>
-
-/**
- * Automated process scanning a data source into leads.
- */
-export type Scanner = State<typeof Scanner>
 
 /**
  * Single scan of a data source by a scanner, with the leads it changed and its outcome.
@@ -158,7 +157,7 @@ export function Lead() {
 		}),
 
 
-		scanner: required(reference(Scanner), {
+		scanner: required(reference(), {
 
 			forward: base,
 			reverse: base.lead,
@@ -169,26 +168,6 @@ export function Lead() {
 		})
 
 	});
-}
-
-/**
- * Automated process scanning a data source into leads.
- *
- * Names the resource every {@link Lead} and {@link Scan} links to. It declares no members, not even an identifier,
- * and never will, so shapes extending it keep the identifier their own base declares, whatever its name.
- *
- * To navigate from the scanner, extending shapes declare read-only backlinks of their own to its leads
- * (`foreign`, `captive`, `forward: base.lead`) and scans (`foreign`, `captive`, `forward: base.scan`).
- */
-export function Scanner() {
-	return resource({
-
-		class: base.Scanner,
-
-		name: "Source Scanner",
-		description: "Automated process scanning a data source into leads."
-
-	}, {});
 }
 
 /**
@@ -265,7 +244,7 @@ export function Scan() {
 		}),
 
 
-		scanner: required(reference(Scanner), {
+		scanner: required(reference(), {
 
 			forward: base,
 			reverse: base.scan,
