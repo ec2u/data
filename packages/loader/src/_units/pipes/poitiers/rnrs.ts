@@ -281,7 +281,7 @@ export function RNSR(): Feed<Change> {
 				state: {
 					resource: unit,
 					scanner: RNSRPipeline,
-					authority: "primary",
+					authority: true,
 					content: JSON.stringify(stated),
 					url
 				}

@@ -70,7 +70,7 @@ import { cutoff } from "@kxta/flow/cutoff.js";
 import { type Change, type Fragment, Lead, Merge, Scan } from "@kxta/sync/lead.js";
 import { getMergeId, getScanId, Pipe } from "../_2/index.js";
 import { RNSR, RNSRPipe } from "./pipes/poitiers/rnrs.js";
-import { translation, TranslationPipe } from "./curation/translation.js";
+import { translation, TranslationPipe } from "./tools/translate/translation.js";
 
 
 /**
@@ -101,11 +101,6 @@ const Curators: readonly Pipe[] = [
 
 ];
 
-/**
- * The authorities of leads, from the one whose facts prevail.
- */
-const Authorities: readonly Authority[] = ["refined", "primary", "secondary", "derived"];
-
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -120,18 +115,13 @@ const logger = log(import.meta.url);
 type Status = NonNullable<Scan["status"]>
 
 /**
- * The standing of the source a lead is taken from.
- */
-type Authority = Lead["authority"]
-
-/**
  * A lead on a unit, as read for merging it.
  */
 type Statement = {
 
 	readonly pipeline: Pipe
 	readonly id: Reference
-	readonly authority: Authority
+	readonly authority: boolean
 	readonly fragment: Fragment<typeof Unit>
 
 }
@@ -300,12 +290,12 @@ async function curate(unit: Reference, stated: readonly Statement[]): Promise<vo
 }
 
 /**
- * Publishes a unit composed from its leads, each fact taken from the lead of highest authority stating it.
+ * Publishes a unit composed from its leads, each fact taken from the first lead stating it, authoritative ones first.
  *
- * Language maps are merged at the level of their language tags, so that each text comes from the lead of highest
- * authority stating it in that language. Completes what no lead states: the label, and the university as parent of
- * a unit stated as part of no other. A unit backed by no primary or secondary lead is left to {@link reap}, and one
- * named in no English is left unpublished until curation translates its name.
+ * Language maps are merged at the level of their language tags, so that each text comes from the first lead stating
+ * it in that language. Completes what no lead states: the label, and the university as parent of a unit stated as part
+ * of no other. A unit backed by no lead outside curation is left to {@link reap}, and one named in no English is left
+ * unpublished until curation translates its name.
  */
 async function compose(unit: Reference, stated: readonly Statement[]): Promise<void> {
 
@@ -361,7 +351,7 @@ async function compose(unit: Reference, stated: readonly Statement[]): Promise<v
 }
 
 /**
- * Removes a unit no primary or secondary lead backs any longer, with its remaining leads and its merge record.
+ * Removes a unit no lead outside curation backs any longer, with its remaining leads and its merge record.
  *
  * @returns `true` if `unit` was removed
  */
@@ -391,7 +381,7 @@ async function reap(unit: Reference, stated: readonly Statement[]): Promise<bool
 /**
  * Reads the leads on a unit stated by every pipeline, from the one whose facts prevail.
  *
- * Leads of equal authority keep the order of the pipelines stating them.
+ * Authoritative leads come first, and leads of equal authority keep the order of the pipelines stating them.
  */
 async function statements(unit: Reference): Promise<readonly Statement[]> {
 
@@ -415,24 +405,24 @@ async function statements(unit: Reference): Promise<readonly Statement[]> {
 		return (held?.leads ?? []).map(({ id, authority, content }): Statement => ({
 			pipeline,
 			id,
-			authority,
+			authority: authority ?? false,
 			fragment: JSON.parse(content) // trusted, as stated by the pipelines themselves
 		}));
 
 	}));
 
-	return [...stated.flat()].sort((x, y) => Authorities.indexOf(x.authority)-Authorities.indexOf(y.authority));
+	return [...stated.flat()].sort((x, y) => Number(y.authority)-Number(x.authority));
 
 }
 
 /**
  * Checks whether a lead backs the existence of the unit it describes.
  *
- * @returns true if the lead is taken from a primary or secondary source; false otherwise
+ * @returns true if the lead is stated by a pipeline other than a curator; false otherwise
  */
-function isBacking({ authority }: Statement): boolean {
+function isBacking({ pipeline }: Statement): boolean {
 
-	return authority === "primary" || authority === "secondary";
+	return !Curators.includes(pipeline);
 
 }
 

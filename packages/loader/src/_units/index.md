@@ -15,7 +15,7 @@ changes rarely. The [directory survey](https://ec2u.atlassian.net/wiki/x/AQA1PQ)
 - **Pipeline**: an ingestion process harvesting one data source and stating what it finds as leads, whether it reads a
 	register, a sheet or, as a discovery agent, a site to navigate
 - **Lead**: the record linking a unit to one pipeline and to the fragment it states, with the authority its facts carry;
-	its pipeline alone names, writes and deletes it, and a unit exists only while a primary or secondary lead names it
+	its pipeline alone names, writes and deletes it, and a unit exists only while a lead not stated by curation names it
 
 The implementation is a second-generation attempt, to be factored out for other datasets once proven. Pipelines, leads
 and pages are incubated in the `@kxta/sync` package, units live under `loader/src/_units`, and neither reuses the shared
@@ -112,8 +112,8 @@ Curation adds leads to a unit, one subtask per kind of lead, each redone only wh
 
 Composition is the only process merging published units, and it calls no model:
 
-- **Authority**: each fact is taken from the lead of highest authority stating it, so a refinement such as a cleaned
-	title prevails over the seeds it refines, and leads of equal authority prevail in the order their pipelines run
+- **Authority**: each fact is taken from the first lead stating it, so a lead taken from an official record prevails
+	over the others, and leads of equal authority prevail in the order their pipelines run
 - **Language tags**: language maps are merged tag by tag, so a unit named in French by its seed and in English by
 	curation publishes both names
 - **Completion**: the label is taken from the name, and a unit stated as part of no other unit is attached to its

@@ -22,6 +22,9 @@
       "path": "../_/core/tsconfig.build.json"
     },
     {
+      "path": "../_/flow/tsconfig.build.json"
+    },
+    {
       "path": "../_/mime-json/tsconfig.build.json"
     },
     {
@@ -29,6 +32,9 @@
     },
     {
       "path": "../_/open/tsconfig.build.json"
+    },
+    {
+      "path": "../_/sync/tsconfig.build.json"
     },
     {
       "path": "../shared/tsconfig.build.json"

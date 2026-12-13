@@ -23,8 +23,8 @@ import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { type Fragment, Lead } from "@kxta/sync/lead.js";
-import { getPipeId, getLeadId, type Pipe } from "../../_2/index.js";
-import { translateUnit } from "../tools/translate/index.js";
+import { getPipeId, getLeadId, type Pipe } from "../../../_2/index.js";
+import { translateUnit } from "./index.js";
 
 
 /**
@@ -125,7 +125,6 @@ export async function translation(
 				state: {
 					resource: unit,
 					scanner: TranslationPipe.id,
-					authority: "derived",
 					content: JSON.stringify(fragment)
 				}
 			});
