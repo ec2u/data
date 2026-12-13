@@ -123,6 +123,7 @@ export async function translation(
 				entry,
 				shape: Lead,
 				state: {
+					generated: true,
 					resource: unit,
 					scanner: TranslationPipe.id,
 					content: JSON.stringify(fragment)
