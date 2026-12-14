@@ -45,8 +45,8 @@ import { toMap } from "@grafctory/flow/sinks";
 import { group } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
-import { uuid } from "@kxta/core/uuid.js";
 import { randomUUID } from "node:crypto";
+import * as uuid from "uuid";
 import { fragment, outcome } from "./item.core.js";
 
 
@@ -419,7 +419,7 @@ export async function removeItem(resource: Reference): Promise<void> {
  */
 export function getLeadId(scanner: Reference, key: string): Reference {
 
-	return `urn:uuid:${uuid(`${scanner} ${key}`)}`;
+	return `urn:uuid:${uuid.v3(`${scanner} ${key}`, uuid.v3.URL)}`;
 
 }
 
@@ -607,7 +607,7 @@ function Records() {
  */
 function getItemId(resource: Reference): Reference {
 
-	return `urn:uuid:${uuid(resource)}`;
+	return `urn:uuid:${uuid.v3(resource, uuid.v3.URL)}`;
 
 }
 

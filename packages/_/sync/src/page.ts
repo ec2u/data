@@ -35,7 +35,7 @@ import { createStore } from "@grafctory/data-store";
 import { service } from "@grafctory/gear";
 import { createFetch } from "@grafctory/http";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { uuid } from "@kxta/core/uuid.js";
+import * as uuid from "uuid";
 import { content, outcome, timeline } from "./page.core.js";
 
 
@@ -178,7 +178,7 @@ export async function retrieve(url: URLLike, {
 
 	// derived from the URL alone, so every retrieval of a page finds the same record
 
-	const entry = `urn:uuid:${uuid(href)}`;
+	const entry = `urn:uuid:${uuid.v3(href, uuid.v3.URL)}`;
 
 	const stored = await store.lookup({
 		entry,
