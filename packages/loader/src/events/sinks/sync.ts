@@ -93,6 +93,8 @@ export function sync({
 
 	return async urls => {
 
+		const harvested = new Date().toISOString();
+
 		const pages = tracker<Read>({
 			source: publisher.id,
 			pipeline,
@@ -106,7 +108,7 @@ export function sync({
 		const tally = await pipe(
 			(items(urls))
 			(tee(
-				insert(pages, quota),
+				insert(pages, quota, harvested),
 				retract()
 			))
 			(mix(
@@ -136,7 +138,7 @@ export function sync({
 
 	}
 
-	function insert(pages: Tracker<Read>, quota: Allowance): Task<URLLike, Delta> {
+	function insert(pages: Tracker<Read>, quota: Allowance, harvested: string): Task<URLLike, Delta> {
 
 		// a city is named as it is known locally, the way documents name the cities they place venues in
 
@@ -168,7 +170,7 @@ export function sync({
 							(items(publishable))
 							(convert(publisher, city))
 							(map(event =>
-								delta(event.id, Event, event)
+								delta(event.id, Event, { ...event, harvested })
 							))
 						),
 						withdrawn => pipe( // a page not worth publishing withdraws the event it once stated

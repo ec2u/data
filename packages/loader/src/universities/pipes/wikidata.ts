@@ -52,12 +52,14 @@ if ( import.meta.main ) {
 
 export async function Wikidata() {
 
+	const harvested = new Date().toISOString();
+
 	return pipe(
 		(items(getResource(".ql", import.meta.url)))
 		(bind())
 		(select(wikidata))
 		(tee(
-			partners(),
+			partners(harvested),
 			places()
 		))
 		(settle({ atomic: true }))
@@ -74,7 +76,7 @@ export async function Wikidata() {
 		}));
 	}
 
-	function partners(): Task<Tuple, Delta> {
+	function partners(harvested: string): Task<Tuple, Delta> {
 		return tuples => pipe(
 			(items(tuples))
 			(map(function (tuple: Tuple): unknown {
@@ -109,7 +111,7 @@ export async function Wikidata() {
 			}))
 			(validate(University))
 			(map(university =>
-				delta(university.id, University, university)
+				delta(university.id, University, { ...university, harvested })
 			))
 		);
 	}

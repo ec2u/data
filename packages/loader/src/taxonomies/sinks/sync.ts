@@ -147,6 +147,8 @@ export function sync(taxonomy: Taxonomy, {
 
 		return drafts => {
 
+			const harvested = new Date().toISOString();
+
 			const digests = force ? new Set<string>() : pipe(
 				(lookup({
 
@@ -165,7 +167,7 @@ export function sync(taxonomy: Taxonomy, {
 				(filter(async ({ hash }) => !(await digests).has(hash)))
 				(fork(0, map(({ draft, hash }) => complete(hash, draft))))
 				(validate(Concept))
-				(map(concept => delta(concept.id, Concept, concept)))
+				(map(concept => delta(concept.id, Concept, { ...concept, harvested })))
 			);
 
 		};
