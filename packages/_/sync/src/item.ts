@@ -19,8 +19,9 @@
  *
  * Describes what data sources state about resources as leads: partial descriptions, each taken from a single source,
  * rather than resources themselves. A separate merge composes every resource from the leads describing it, so several
- * sources describe the same resource without coordinating. Each lead names the scanner stating it, and each scan of a
- * scanner records the leads it changed, so a resource is merged again only once one of its leads changed.
+ * sources describe the same resource without coordinating. Each lead names the scanner stating it and the time it was
+ * last stated, and the merge of a resource is flagged as due when one of its leads is deleted, so a resource is merged
+ * again only once one of its leads changed.
  *
  * Any resource may act as a scanner: leads and scans link to it by IRI alone. To navigate from the scanner, its shape
  * declares read-only backlinks to its leads (`foreign`, `captive`, `forward: base.lead`) and scans (`foreign`,
@@ -30,16 +31,22 @@
  */
 
 import { boolean } from "@grafctory/blue/boolean";
+import { integer } from "@grafctory/blue/number";
 import { reference } from "@grafctory/blue/reference";
-import { id, multiple, optional, required, resource, type ResourceShape } from "@grafctory/blue/resource";
+import { id, optional, required, resource, type ResourceShape } from "@grafctory/blue/resource";
 import { duration, iri, string, timestamp } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import type { Lazy } from "@grafctory/core";
 import { base } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
 import type { Reference } from "@grafctory/qest/state";
-import { fragment, outcome } from "./lead.core.js";
+import { fragment, outcome } from "./item.core.js";
 
+
+/**
+ * Last merge of the leads describing a resource into a single published description.
+ */
+export type Item = State<typeof Item>
 
 /**
  * Partial description of a resource, taken from a single data source.
@@ -47,14 +54,9 @@ import { fragment, outcome } from "./lead.core.js";
 export type Lead = State<typeof Lead>
 
 /**
- * Single scan of a data source by a scanner, with the leads it changed and its outcome.
+ * Single scan of a data source by a scanner, with the number of leads it changed and its outcome.
  */
 export type Scan = State<typeof Scan>
-
-/**
- * Last merge of the leads describing a resource into a single published description.
- */
-export type Merge = State<typeof Merge>
 
 
 /**
@@ -70,9 +72,9 @@ export type Fragment<S extends Lazy<ResourceShape>> = Partial<State<S>>
 /**
  * Change made to a lead by the scanner stating it.
  *
- * Scanners yield one change for each lead they create, update or delete. The running {@link Scan} records it,
- * and the resource the lead describes becomes due for a new {@link Merge}. A lead stated again with the same
- * content yields no change, so the resources it describes are not merged again on its account.
+ * Scanners yield one change for each lead they create, update or delete, and the running {@link Scan} counts it. A
+ * lead stated again with the same content yields no change, so the resources it describes are not merged again on its
+ * account.
  */
 export type Change = {
 
@@ -90,6 +92,51 @@ export type Change = {
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * Last merge of the leads describing a resource into a single published description.
+ *
+ * A resource is due for a new merge when one of its leads was stated after the start of its last merge, or when the
+ * merge is flagged as due because one of its leads was deleted. Merges are recorded apart from the resource they
+ * merge, so that nothing of them is published.
+ */
+export function Item() {
+	return resource({
+
+		class: base.Merge,
+
+		name: "Resource Merge",
+		description: "Last merge of the leads describing a resource into a single published description."
+
+	}, {
+
+		id: id(),
+
+		merged: required(timestamp(), {
+
+			name: "Merge Time",
+			description: "UTC timestamp of the start of the last merge of the resource."
+
+		}),
+
+
+		due: optional(boolean, {
+
+			name: "Merge Due",
+			description: "Whether a lead on the resource was deleted after the start of its last merge."
+
+		}),
+
+
+		resource: required(iri, {
+
+			name: "Merged Resource",
+			description: "Resource merged from its leads."
+
+		})
+
+	});
+}
 
 /**
  * Partial description of a resource, taken from a single data source.
@@ -113,6 +160,13 @@ export function Lead() {
 
 		id: id(),
 
+		stated: required(timestamp(), {
+
+			name: "Statement Time",
+			description: "UTC timestamp of the last change to the content of the lead."
+
+		}),
+
 
 		authority: optional(boolean, {
 
@@ -135,13 +189,6 @@ export function Lead() {
 		}),
 
 
-		resource: required(iri, {
-
-			name: "Described Resource",
-			description: "Resource the lead describes."
-
-		}),
-
 		content: required(string, {
 
 			name: "JSON Fragment",
@@ -149,15 +196,15 @@ export function Lead() {
 
 		}),
 
-		url: optional(iri({ variant: "browsable" }), {
 
-			name: "Follow-up Page",
-			description: "Web page suggested for extracting further facts about the resource the lead describes."
+		resource: required(reference, {
+
+			name: "Described Resource",
+			description: "Resource the lead describes."
 
 		}),
 
-
-		scanner: required(reference(), {
+		scanner: required(reference, {
 
 			forward: base,
 			reverse: base.lead,
@@ -171,7 +218,7 @@ export function Lead() {
 }
 
 /**
- * Single scan of a data source by a scanner, with the leads it changed and its outcome.
+ * Single scan of a data source by a scanner, with the number of leads it changed and its outcome.
  *
  * A scan is recorded as soon as it starts. A scan with no status was either still running when read, or
  * was stopped before it could record its outcome, as when the process running it was shut down.
@@ -182,7 +229,7 @@ export function Scan() {
 		class: base.Scan,
 
 		name: "Source Scan",
-		description: "Single scan of a data source by a scanner, with the leads it changed and its outcome.",
+		description: "Single scan of a data source by a scanner, with the number of leads it changed and its outcome.",
 
 		validators: [
 			outcome
@@ -222,24 +269,24 @@ export function Scan() {
 		}),
 
 
-		created: multiple(iri, {
+		created: optional(integer({ minInclusive: 0 }), {
 
 			name: "Created Leads",
-			description: "Resources described by the leads the scan stated for the first time."
+			description: "Number of leads the scan stated for the first time."
 
 		}),
 
-		updated: multiple(iri, {
+		updated: optional(integer({ minInclusive: 0 }), {
 
 			name: "Updated Leads",
-			description: "Resources described by the leads the scan stated again with changed content."
+			description: "Number of leads the scan stated again with changed content."
 
 		}),
 
-		deleted: multiple(iri, {
+		deleted: optional(integer({ minInclusive: 0 }), {
 
 			name: "Deleted Leads",
-			description: "Resources described by the leads the scan deleted."
+			description: "Number of leads the scan deleted."
 
 		}),
 
@@ -251,43 +298,6 @@ export function Scan() {
 
 			name: "Source Scanner",
 			description: "Scanner running the scan."
-
-		})
-
-	});
-}
-
-/**
- * Last merge of the leads describing a resource into a single published description.
- *
- * A resource is due for a new merge when a scan changed one of its leads after its last merge. Merges are
- * recorded apart from the resource and its leads, so scanners and merges never write the same record.
- */
-export function Merge() {
-	return resource({
-
-		class: base.Merge,
-
-		name: "Resource Merge",
-		description: "Last merge of the leads describing a resource into a single published description."
-
-	}, {
-
-		id: id(),
-
-
-		merged: required(timestamp(), {
-
-			name: "Merge Time",
-			description: "UTC timestamp of the start of the last merge of the resource."
-
-		}),
-
-
-		resource: required(iri, {
-
-			name: "Merged Resource",
-			description: "Resource merged from its leads."
 
 		})
 

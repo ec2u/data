@@ -22,7 +22,7 @@ import type { State } from "@grafctory/blue/value";
 import { base as core, resolve } from "@grafctory/core/resource";
 import { Reference } from "@grafctory/qest/state";
 import { uuid } from "@kxta/core/uuid.js";
-import { Lead, Scan } from "@kxta/sync/lead.js";
+import { Lead, Scan } from "@kxta/sync/item.js";
 import { randomUUID } from "node:crypto";
 
 

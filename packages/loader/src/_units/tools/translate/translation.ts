@@ -22,7 +22,7 @@ import { createStore } from "@grafctory/data-store";
 import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { type Fragment, Lead } from "@kxta/sync/lead.js";
+import { type Fragment, Lead } from "@kxta/sync/item.js";
 import { getPipeId, getLeadId, type Pipe } from "../../../_2/index.js";
 import { translateUnit } from "./index.js";
 
@@ -123,6 +123,7 @@ export async function translation(
 				entry,
 				shape: Lead,
 				state: {
+					stated: new Date().toISOString(),
 					generated: true,
 					resource: unit,
 					scanner: TranslationPipe.id,

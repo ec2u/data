@@ -15,7 +15,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { fragment, outcome } from "./lead.core.js";
+import { fragment, outcome } from "./item.core.js";
 
 
 describe("fragment", () => {

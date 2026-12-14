@@ -52,11 +52,15 @@
  * @module
  */
 
-import { LabelLength } from "@ec2u/data-shared";
+import { base, LabelLength } from "@ec2u/data-shared";
 import { Unit, units } from "@ec2u/data-shared/units/index.js";
 import { opt, type Optional } from "@grafctory/core";
 import { unique } from "@grafctory/core/arrays";
+import { resolve } from "@grafctory/core/resource";
 import { clip } from "@grafctory/core/strings";
+import { immutable } from "@grafctory/core/values";
+import { reference } from "@grafctory/blue/reference";
+import { id, multiple, resource } from "@grafctory/blue/resource";
 import type { State } from "@grafctory/blue/value";
 import { createStore } from "@grafctory/data-store";
 import { type Feed, pipe } from "@grafctory/flow";
@@ -67,7 +71,7 @@ import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { cutoff } from "@kxta/flow/cutoff.js";
-import { type Change, type Fragment, Lead, Merge, Scan } from "@kxta/sync/lead.js";
+import { type Change, type Fragment, Item, Lead, Scan } from "@kxta/sync/item.js";
 import { getMergeId, getScanId, Pipe } from "../_2/index.js";
 import { RNSR, RNSRPipe } from "./pipes/poitiers/rnrs.js";
 import { translation, TranslationPipe } from "./tools/translate/translation.js";
@@ -101,6 +105,18 @@ const Curators: readonly Pipe[] = [
 
 ];
 
+/**
+ * The directory of the unit merges.
+ *
+ * Names the merges as a whole, so that they can be retrieved together. The directory itself is never stored: merges
+ * are private bookkeeping of the loader, and nothing they hold is published.
+ */
+const merges = immutable({
+
+	id: resolve(base, "/merges/")
+
+});
+
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -132,17 +148,14 @@ type Statement = {
 /**
  * Runs every discovery pipeline, then merges the units needing attention.
  *
- * @returns A promise settling once the units flagged by this call or left due by earlier ones are merged, as far as
- * the deadline allows
+ * @returns A promise settling once the units due for a merge are merged, as far as the deadline allows
  */
 export async function Units(): Promise<void> {
 
 	const deadline = AbortSignal.timeout(Budget);
 
-	const flagged = await discover(deadline);
-	const leftover = await pending();
-
-	await settle(new Set([...flagged, ...leftover]), deadline);
+	await discover(deadline);
+	await settle(await pending(), deadline);
 
 }
 
@@ -151,14 +164,12 @@ export async function Units(): Promise<void> {
 
 /**
  * Runs the discovery pipelines one after the other, starting none past the deadline.
- *
- * @returns A promise resolving to the units whose leads the pipelines changed
  */
-async function discover(deadline: AbortSignal): Promise<readonly Reference[]> {
+async function discover(deadline: AbortSignal): Promise<void> {
 
 	return Pipelines.reduce(
-		async (flagged, [pipeline, feed]) => [...await flagged, ...await attempt(pipeline, feed, deadline)],
-		Promise.resolve<readonly Reference[]>([])
+		(previous, [pipeline, feed]) => previous.then(() => attempt(pipeline, feed, deadline)),
+		Promise.resolve()
 	);
 
 }
@@ -166,13 +177,11 @@ async function discover(deadline: AbortSignal): Promise<readonly Reference[]> {
 /**
  * Runs a discovery pipeline unless the deadline is past.
  */
-async function attempt(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSignal): Promise<readonly Reference[]> {
+async function attempt(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSignal): Promise<void> {
 
 	if ( deadline.aborted ) {
 
 		logger.info`deferred pipeline <${pipeline.id}> to the next call`;
-
-		return [];
 
 	} else {
 
@@ -185,16 +194,16 @@ async function attempt(pipeline: Pipe, feed: () => Feed<Change>, deadline: Abort
 /**
  * Runs a discovery pipeline, recording its scan and the changes it makes as it goes.
  *
- * A pipeline that fails yields nothing here: the changes it made before failing are already recorded on its scan,
- * and reach downstream through {@link pending}.
+ * The changes a pipeline made before failing are left on its leads and merges, and reach downstream through
+ * {@link pending}.
  */
-async function drain(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSignal): Promise<readonly Reference[]> {
+async function drain(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSignal): Promise<void> {
 
 	const scan = await started(pipeline);
 
 	try {
 
-		const flagged = await pipe(
+		await pipe(
 			(items(feed()))
 			(cutoff(deadline))
 			(map(change => recorded(scan, change)))
@@ -213,15 +222,11 @@ async function drain(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSi
 
 		}
 
-		return flagged;
-
 	} catch ( error ) {
 
 		logger.error`failed pipeline <${pipeline.id}>: ${report(error)}`;
 
 		await ended(scan, "failure");
-
-		return [];
 
 	}
 
@@ -233,7 +238,7 @@ async function drain(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSi
 /**
  * Merges the units needing attention one after the other, starting none past the deadline.
  */
-async function settle(units: ReadonlySet<Reference>, deadline: AbortSignal): Promise<void> {
+async function settle(units: readonly Reference[], deadline: AbortSignal): Promise<void> {
 
 	const store = service(createStore);
 
@@ -242,13 +247,13 @@ async function settle(units: ReadonlySet<Reference>, deadline: AbortSignal): Pro
 	// cut off ahead of the stages, so that a unit in progress is merged whole
 
 	const merged = await pipe(
-		(items([...units]))
+		(items(units))
 		(cutoff(deadline))
 		(map(refresh))
 		(toArray())
 	);
 
-	logger.info`merged <${merged.length}> of <${units.size}> units needing attention`;
+	logger.info`merged <${merged.length}> of <${units.length}> units needing attention`;
 
 }
 
@@ -367,7 +372,7 @@ async function reap(unit: Reference, stated: readonly Statement[]): Promise<bool
 
 		await Promise.all(stated.map(({ id }) => store.delete({ entry: id, shape: Lead })));
 		await store.delete({ entry: unit, shape: Unit });
-		await store.delete({ entry: getMergeId(unit), shape: Merge });
+		await store.delete({ entry: getMergeId(unit), shape: Item });
 
 		logger.info`reaped <${unit}>`;
 
@@ -503,11 +508,9 @@ async function started(pipeline: Pipe): Promise<Reference> {
 }
 
 /**
- * Records a change a pipeline scan made to its leads, linking the unit the lead describes.
- *
- * @returns A promise resolving to the unit
+ * Counts a change a pipeline scan made to its leads, flagging the merge of the unit as due if the lead was deleted.
  */
-async function recorded(scan: Reference, { resource, change }: Change): Promise<Reference> {
+async function recorded(scan: Reference, { resource, change }: Change): Promise<void> {
 
 	const stated = await ledger(scan);
 
@@ -516,11 +519,13 @@ async function recorded(scan: Reference, { resource, change }: Change): Promise<
 		shape: Scan,
 		state: {
 			...stated,
-			[change]: unique([...stated[change] ?? [], resource])
+			[change]: (stated[change] ?? 0)+1
 		}
 	});
 
-	return resource;
+	if ( change === "deleted" ) {
+		await flag(resource);
+	}
 
 }
 
@@ -580,7 +585,28 @@ async function ledger(scan: Reference) {
 //// Merges ////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Lists the units left due by earlier calls, linked by a scan started after their last merge and not reaped since.
+ * The shape of the {@link merges | merge directory}, holding the merge of every unit.
+ *
+ * No link from the directory to its merges is stored, so the merges can only be read through a virtual lookup.
+ */
+function Merges() {
+	return resource({
+
+		name: "Unit Merges",
+		description: "Last merges of the leads describing each unit into its published description."
+
+	}, {
+
+		id: id(),
+
+		resources: multiple(reference(Item))
+
+	});
+}
+
+/**
+ * Lists the units due for a merge: those with a discovery lead stated after the start of their last merge, or never
+ * merged, and those whose merge is flagged as due.
  */
 async function pending(): Promise<readonly Reference[]> {
 
@@ -589,48 +615,58 @@ async function pending(): Promise<readonly Reference[]> {
 	const held = await Promise.all(Pipelines.map(([pipeline]) => store.lookup({
 		entry: pipeline.id,
 		shape: Pipe,
-		model: { scans: { started: {}, created: {}, updated: {}, deleted: {} } }
+		model: { leads: { resource: {}, stated: {} } }
 	})));
 
-	const latest = new Map(held
-		.flatMap(stated => stated?.scans ?? [])
-		.flatMap(({ started, created = [], updated = [], deleted = [] }) => [...created, ...updated, ...deleted]
-			.map((unit): readonly [Reference, number] => [unit, Date.parse(started)])
-		)
-		.sort(([, x], [, y]) => x-y) // later scans override earlier ones
-	);
+	const kept = await store.lookup({
+		virtual: true, // merges are listed by no stored directory
+		entry: merges.id,
+		shape: Merges,
+		model: { resources: { resource: {}, merged: {}, due: {} } }
+	});
 
-	const due = await Promise.all([...latest].map(async ([unit, started]) => {
+	const last = new Map((kept?.resources ?? []).map(({ resource, merged }) => [resource, Date.parse(merged)]));
 
-		const last = await store.lookup({ entry: getMergeId(unit), shape: Merge, model: { merged: {} } });
+	const stale = held
+		.flatMap(stated => stated?.leads ?? [])
+		.filter(({ resource, stated }) => Date.parse(stated) > (last.get(resource) ?? -Infinity))
+		.map(({ resource }) => resource);
 
-		return (last === undefined || Date.parse(last.merged) < started) && await exists(unit) ? [unit] : [];
+	const flagged = (kept?.resources ?? [])
+		.filter(({ due }) => due === true)
+		.map(({ resource }) => resource);
 
-	}));
-
-	return due.flat();
+	return unique([...stale, ...flagged]);
 
 }
 
 /**
- * Checks whether a unit is still published or backed by any lead, as a reaped unit is neither.
+ * Flags the merge of a unit as due, if the unit was ever merged.
+ *
+ * A unit never merged is left alone: if any of its leads remain, they leave it due by themselves.
  */
-async function exists(unit: Reference): Promise<boolean> {
+async function flag(unit: Reference): Promise<void> {
 
-	const published = await service(createStore).lookup({ entry: unit, shape: Unit, model: { id: {} } });
+	const store = service(createStore);
 
-	return published !== undefined || (await statements(unit)).length > 0;
+	const last = await store.lookup({ entry: getMergeId(unit), shape: Item, model: { merged: {}, resource: {} } });
+
+	if ( last !== undefined ) {
+		await store.insert({ entry: getMergeId(unit), shape: Item, state: { ...last, due: true } });
+	}
 
 }
 
 /**
- * Records the merge of a unit, stamped with its start, so that a lead changed while it ran leaves the unit due.
+ * Records the merge of a unit, stamped with its start, so that a lead stated while it ran leaves the unit due.
+ *
+ * Clears the flag set by a lead deleted since the last merge.
  */
 async function record(unit: Reference, start: string): Promise<void> {
 
 	await service(createStore).insert({
 		entry: getMergeId(unit),
-		shape: Merge,
+		shape: Item,
 		state: {
 			merged: start,
 			resource: unit

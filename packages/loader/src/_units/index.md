@@ -64,11 +64,11 @@ made is up to the scheduler. Pipelines are expected to be incremental and quick 
 done from a workstation. A pipeline cut off at the deadline loses nothing it committed and retracts nothing, as its scan
 never completed. A long-running pipeline, such as a crawler, paces itself across calls from its own progress.
 
-The store keeps what one call hands on to the next in records of their own, never on leads or units, and each record has
-a single writer. A scan of a pipeline is recorded when it starts. As it runs, it links the units whose leads it created,
-updated or deleted, and when it ends it records its time and status. The scans of the last month show how each pipeline
-went. Each unit has a merge, recording when downstream last started merging it, and a unit needs attention while a scan
-started after its merge links it.
+The store keeps what one call hands on to the next on leads and in records of their own, never on units. A scan of a
+pipeline is recorded when it starts. As it runs, it counts the leads it created, updated or deleted, and when it ends it
+records its time and status. The scans of the last month show how each pipeline went. Each lead records when its content
+last changed, and each unit has a merge, recording when downstream last started merging it. A unit needs attention while
+one of its leads changed after the start of its merge, or while its merge is flagged as due by a deleted lead.
 
 ## Discovery
 
@@ -81,7 +81,7 @@ state; names, websites and parents only weigh in a score, as one site may descri
 Each pipeline owns the lifecycle of its leads. It names each lead from a key of its own, such as a national number or a
 page address, rewrites the lead when what the seed states changes, and deletes it once the seed no longer names the
 unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone. The handler
-records the unit of every change on the scan, so a deleted lead still leaves its unit due for attention.
+flags the merge of the unit of every deleted lead as due, so a deleted lead still leaves its unit due for attention.
 
 ### Web Discovery
 
