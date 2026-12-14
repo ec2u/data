@@ -34,7 +34,7 @@ import { validate } from "@grafctory/mime-jsonld";
 import { log } from "@grafctory/tape";
 import { createRDF4JRepository } from "@grafctory/wire-sparql-rdf4j";
 import { minute } from "@kxta/core/temporal.js";
-import { Metadata as agents } from "./agents/index.core.js";
+import { Metadata as pipelines } from "./pipelines/index.core.js";
 import { Metadata as courses } from "./courses/index.core.js";
 import { Metadata as documents } from "./documents/index.core.js";
 import { Metadata as events } from "./events/index.core.js";
@@ -98,7 +98,7 @@ export const execute = executor(
 if ( import.meta.main ) {
 	await execute(() => Promise.all([
 		Metadata(),
-		agents(),
+		pipelines(),
 		organizations(),
 		persons(),
 		universities(),

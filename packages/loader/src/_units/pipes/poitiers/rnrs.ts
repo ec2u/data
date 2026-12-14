@@ -39,21 +39,21 @@ import {
 	lookupLead,
 	removeLead
 } from "@kxta/sync/item.js";
-import { Agent, agents, getAgentId } from "@ec2u/data-shared/agents/index.js";
+import { Pipeline, pipelines, getPipelineId } from "@ec2u/data-shared/pipelines/index.js";
 import { execute } from "../../../index.core.js";
 import { pinUnitId } from "../../tools/pin/index.js";
 
 
 /**
- * The RNSR agent, stating the research units of Poitiers University.
+ * The RNSR pipeline, stating the research units of Poitiers University.
  */
-export const RNSRAgent: Agent = immutable({
+export const RNSRPipeline: Pipeline = immutable({
 
-	id: getAgentId("units-poitiers-rnsr"),
+	id: getPipelineId("units-poitiers-rnsr"),
 
 	label: "Units › Poitiers › RNSR",
 
-	dataset: agents.id,
+	dataset: pipelines.id,
 	university: poitiers.id,
 
 	targets: [units.id]
@@ -61,9 +61,9 @@ export const RNSRAgent: Agent = immutable({
 });
 
 /**
- * The identifier of the RNSR agent.
+ * The identifier of the RNSR pipeline.
  */
-export const RNSRAgentId = RNSRAgent.id;
+export const RNSRPipelineId = RNSRPipeline.id;
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -179,7 +179,7 @@ type Structure = {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Creates the discovery agent for the French national register of research structures (RNSR).
+ * Creates the discovery pipeline for the French national register of research structures (RNSR).
  *
  * Retrieves the export of the research structures Poitiers University supervises and keeps one lead per structure,
  * identified by its national structure number. Names and types are stated in French, as the register states
@@ -218,11 +218,11 @@ export function RNSR(): Feed<Change> {
 
 			const listed = await pipe(
 				(items(structures))
-				(map(structure => getLeadId(RNSRAgentId, structure.numero_national_de_structure)))
+				(map(structure => getLeadId(RNSRPipelineId, structure.numero_national_de_structure)))
 				(toSet())
 			);
 
-			const leads = await listLeads(RNSRAgentId);
+			const leads = await listLeads(RNSRPipelineId);
 			const unlisted = leads.filter(lead => !listed.has(lead.id));
 
 			if ( listed.size < leads.length*Quorum ) {
@@ -251,7 +251,7 @@ export function RNSR(): Feed<Change> {
 
 	async function state(structure: Structure): Promise<Optional<Change>> {
 
-		const entry = getLeadId(RNSRAgentId, structure.numero_national_de_structure);
+		const entry = getLeadId(RNSRPipelineId, structure.numero_national_de_structure);
 		const stated = fragment(structure, await parents(structure));
 
 		const stored = await lookupLead(entry);
@@ -268,7 +268,7 @@ export function RNSR(): Feed<Change> {
 
 			await insertLead(entry, {
 				resource: unit,
-				scanner: RNSRAgentId,
+				scanner: RNSRPipelineId,
 				authority: true,
 				content: JSON.stringify(stated)
 			});
@@ -282,7 +282,7 @@ export function RNSR(): Feed<Change> {
 	async function parents(structure: Structure): Promise<readonly Reference[]> {
 
 		const units = await Promise.all((structure.numero_de_structure_parent ?? []).map(parent =>
-			lookupLead(getLeadId(RNSRAgentId, parent))
+			lookupLead(getLeadId(RNSRPipelineId, parent))
 		));
 
 		return units.flatMap(lead => lead === undefined ? [] : [lead.resource]);

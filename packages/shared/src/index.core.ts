@@ -56,14 +56,14 @@ export const ec2u = createNamespace(resolve(base, "terms#"), [
 
 	"Taxonomy",
 	"Concept",
-	"Agent",
+	"Pipeline",
 
 	"generated",
 	"harvested",
 	"dataset",
 	"university",
 
-	"agent",
+	"pipeline",
 	"target",
 
 	"inception",

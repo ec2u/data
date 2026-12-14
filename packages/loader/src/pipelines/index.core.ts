@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { agents, Agents } from "@ec2u/data-shared/agents/index.js";
+import { pipelines, Pipelines } from "@ec2u/data-shared/pipelines/index.js";
 import { pipe } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { map } from "@grafctory/flow/tasks";
@@ -33,9 +33,9 @@ if ( import.meta.main ) {
 export async function Metadata() {
 
 	return pipe(
-		(items([agents]))
-		(validate(Agents))
-		(map(dataset => delta(agents.id, Agents, dataset)))
+		(items([pipelines]))
+		(validate(Pipelines))
+		(map(dataset => delta(pipelines.id, Pipelines, dataset)))
 		(settle({ atomic: true }))
 	);
 

@@ -25,16 +25,16 @@ import { immutable } from "@grafctory/core/values";
 import type { Reference } from "@grafctory/qest/state";
 
 
-export const agents = immutable({
+export const pipelines = immutable({
 
-	id: resolve(base, "/agents/"),
+	id: resolve(base, "/pipelines/"),
 
 	dataset: base,
 
-	label: "EC2U Agents",
+	label: "EC2U Pipelines",
 
-	title: { en: "EC2U Software Agents" },
-	alternative: { en: "EC2U Agents" },
+	title: { en: "EC2U Data Pipelines" },
+	alternative: { en: "EC2U Pipelines" },
 	description: { en: "Automated processes feeding the datasets of the EC2U Knowledge Hub." },
 
 	publisher: EC2U,
@@ -49,47 +49,47 @@ export const agents = immutable({
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-export type Agent = State<typeof Agent>
+export type Pipeline = State<typeof Pipeline>
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-export function Agents() {
+export function Pipelines() {
 	return resource(Dataset, {
 
-		name: agents.alternative,
-		description: agents.description
+		name: pipelines.alternative,
+		description: pipelines.description
 
 	}, {
 
-		resources: multiple(reference(Agent))
+		resources: multiple(reference(Pipeline))
 
 	});
 }
 
-export function Agent() {
+export function Pipeline() {
 	return resource(Resource, {
 
 		space: ec2u,
-		class: ec2u.Agent,
+		class: ec2u.Pipeline,
 
-		name: "EC2U Agent",
+		name: "EC2U Pipeline",
 		description: dedent`
-			Automated process feeding datasets of the EC2U Knowledge Hub, from a data source or from stored data.
+			Automated process feeding Knowledge Hub datasets, harvesting external sources or deriving from stored data.
 		`
 
 	}, {
 
-		dataset: required(reference(resource(Dataset, { hasValue: [agents.id] }))),
+		dataset: required(reference(resource(Dataset, { hasValue: [pipelines.id] }))),
 
 		targets: nonempty(reference(Dataset), {
 
 			forward: ec2u.target,
-			reverse: ec2u.agent,
+			reverse: ec2u.pipeline,
 
 			name: "Target Datasets",
 			description: dedent`
-				Datasets the agent feeds.
+				Datasets the pipeline feeds.
 			`
 
 		})
@@ -101,14 +101,14 @@ export function Agent() {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Identifies an agent.
+ * Identifies a pipeline.
  *
- * @param code The code naming the agent, unique among all agents whatever the datasets they target
+ * @param code The code naming the pipeline, unique among all pipelines whatever the datasets they target
  *
- * @returns The identifier of the agent named `code`
+ * @returns The identifier of the pipeline named `code`
  */
-export function getAgentId(code: string): Reference {
+export function getPipelineId(code: string): Reference {
 
-	return resolve(agents.id, encodeURIComponent(code));
+	return resolve(pipelines.id, encodeURIComponent(code));
 
 }

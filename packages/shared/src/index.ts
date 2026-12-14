@@ -16,7 +16,7 @@
 
 export * from "./index.core.js"; // ;( ahead of the imports below, which reach back here through import cycles
 
-import { Agent } from "@ec2u/data-shared/agents/index.js";
+import { Pipeline } from "@ec2u/data-shared/pipelines/index.js";
 import { Organization } from "@ec2u/data-shared/organizations/index.js";
 import { Resource } from "@ec2u/data-shared/resources/index.js";
 import { EuroSciVocConcept } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
@@ -155,13 +155,13 @@ export function Dataset() {
 		}),
 
 
-		agents: multiple(reference(Agent), {
+		pipelines: multiple(reference(Pipeline), {
 
 			foreign: true,
 
-			forward: ec2u.agent,
+			forward: ec2u.pipeline,
 
-			name: "Source Agents",
+			name: "Pipelines",
 			description: dedent`
 				Automated processes feeding the dataset.
 			`
