@@ -76,16 +76,12 @@ export const ec2u = createNamespace(resolve(base, "terms#"), [
 	"year",
 
 	"version",
+	"embedding",
 
 	// !!! legacy pipelines
 
-	"Page",
-
 	"source",
-	"digest",
-	"fetched",
-	"crawled",
-	"embedding"
+	"digest"
 
 ]);
 

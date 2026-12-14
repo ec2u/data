@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { base, ec2u } from "@ec2u/data-shared";
+import { base } from "@ec2u/data-shared";
 import { date, iri, string } from "@grafctory/blue/string";
 import { resolve } from "@grafctory/core/resource";
 import { createStore, type Delta } from "@grafctory/data-store";
@@ -161,12 +161,12 @@ describe("Page()", () => {
 		const { source, digest, fetched, crawled } = Page().members;
 
 		it("keeps the class", async () => {
-			expect(Page().class).toBe(ec2u.Page);
+			expect(Page().class).toBe(resolve(base, "terms#Page"));
 		});
 
 		it("keeps the predicates", async () => {
 			expect([source.forward, digest.forward, fetched.forward, crawled.forward])
-				.toEqual([ec2u.source, ec2u.digest, ec2u.fetched, ec2u.crawled]);
+				.toEqual(["source", "digest", "fetched", "crawled"].map(term => resolve(base, `terms#${term}`)));
 		});
 
 		it("keeps the value types", async () => {
