@@ -193,13 +193,6 @@ export function Lead() {
 
 		id: id(),
 
-		stated: required(timestamp(), {
-
-			name: "Statement Time",
-			description: "UTC timestamp of the last change to the content of the lead."
-
-		}),
-
 
 		authority: optional(boolean, {
 
@@ -221,6 +214,13 @@ export function Lead() {
 
 		}),
 
+
+		stated: required(timestamp(), {
+
+			name: "Statement Time",
+			description: "UTC timestamp of the last change to the content of the lead."
+
+		}),
 
 		content: required(string, {
 
