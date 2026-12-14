@@ -18,10 +18,9 @@
  * Resource lead model.
  *
  * Describes what data sources state about resources as leads: partial descriptions, each taken from a single source,
- * rather than resources themselves. A separate merge composes every resource from the leads describing it, so several
- * sources describe the same resource without coordinating. Each lead names the scanner stating it and the time it was
- * last stated, and the merge of a resource is flagged as due when one of its leads is deleted, so a resource is merged
- * again only once one of its leads changed.
+ * rather than resources themselves. Every resource is composed from the leads describing it, so several sources
+ * describe the same resource without coordinating, and each composed resource is tracked by an item, so it is composed
+ * again only once one of its leads was stated or deleted.
  *
  * Any resource may act as a scanner: leads and scans link to it by IRI alone. To navigate from the scanner, its shape
  * declares read-only backlinks to its leads (`foreign`, `captive`, `forward: base.lead`) and scans (`foreign`,
@@ -36,15 +35,19 @@ import { reference } from "@grafctory/blue/reference";
 import { id, optional, required, resource, type ResourceShape } from "@grafctory/blue/resource";
 import { duration, iri, string, timestamp } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
-import type { Lazy } from "@grafctory/core";
+import type { Lazy, Optional } from "@grafctory/core";
 import { base } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
+import { createStore } from "@grafctory/data-store";
+import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
+import { uuid } from "@kxta/core/uuid.js";
+import { randomUUID } from "node:crypto";
 import { fragment, outcome } from "./item.core.js";
 
 
 /**
- * Last merge of the leads describing a resource into a single published description.
+ * Bookkeeping record of a resource composed from the leads describing it.
  */
 export type Item = State<typeof Item>
 
@@ -73,8 +76,7 @@ export type Fragment<S extends Lazy<ResourceShape>> = Partial<State<S>>
  * Change made to a lead by the scanner stating it.
  *
  * Scanners yield one change for each lead they create, update or delete, and the running {@link Scan} counts it. A
- * lead stated again with the same content yields no change, so the resources it describes are not merged again on its
- * account.
+ * lead stated again with the same content yields no change.
  */
 export type Change = {
 
@@ -94,44 +96,42 @@ export type Change = {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Last merge of the leads describing a resource into a single published description.
+ * Bookkeeping record of a resource composed from the leads describing it.
  *
- * A resource is due for a new merge when one of its leads was stated after the start of its last merge, or when the
- * merge is flagged as due because one of its leads was deleted. Merges are recorded apart from the resource they
- * merge, so that nothing of them is published.
+ * Items are kept apart from the resources they track, so that nothing of them is published.
  */
 export function Item() {
 	return resource({
 
-		class: base.Merge,
+		class: base.Item,
 
-		name: "Resource Merge",
-		description: "Last merge of the leads describing a resource into a single published description."
+		name: "Resource Item",
+		description: "Bookkeeping record of a resource composed from the leads describing it."
 
 	}, {
 
 		id: id(),
 
-		merged: required(timestamp(), {
+		composed: required(timestamp(), {
 
-			name: "Merge Time",
-			description: "UTC timestamp of the start of the last merge of the resource."
+			name: "Composition Time",
+			description: "UTC timestamp of the start of the last composition of the resource."
 
 		}),
 
 
-		due: optional(boolean, {
+		leads: required(integer({ minInclusive: 0 }), {
 
-			name: "Merge Due",
-			description: "Whether a lead on the resource was deleted after the start of its last merge."
+			name: "Composed Leads",
+			description: "Number of leads on the resource read by its last composition."
 
 		}),
 
 
 		resource: required(iri, {
 
-			name: "Merged Resource",
-			description: "Resource merged from its leads."
+			name: "Tracked Resource",
+			description: "Resource composed from its leads."
 
 		})
 
@@ -291,7 +291,7 @@ export function Scan() {
 		}),
 
 
-		scanner: required(reference(), {
+		scanner: required(reference, {
 
 			forward: base,
 			reverse: base.scan,
@@ -302,4 +302,171 @@ export function Scan() {
 		})
 
 	});
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * Checks whether a resource is due for composition.
+ *
+ * A resource is due if it has no item, if one of its leads was stated after the start of its last composition, or if
+ * it has a different number of leads than its last composition read, as one of them was deleted.
+ *
+ * @param item The item of the resource, if any
+ * @param leads The leads backing the existence of the resource
+ *
+ * @returns `true` if the resource is due for composition; `false` otherwise
+ */
+export function isDue(
+	item: Optional<Pick<Item, "composed" | "leads">>, leads: readonly Pick<Lead, "stated">[]
+): boolean {
+
+	return item === undefined
+		|| item.leads !== leads.length
+		|| leads.some(lead => Date.parse(lead.stated) > Date.parse(item.composed));
+
+}
+
+
+/**
+ * Retrieves the item of a resource.
+ *
+ * @param resource The identifier of the tracked resource
+ *
+ * @returns A promise resolving to the item of `resource`, if any
+ */
+export async function lookupItem(resource: Reference): Promise<Optional<Pick<Item, "composed" | "leads">>> {
+
+	return service(createStore).lookup({ entry: getItemId(resource), shape: Item, model: { composed: {}, leads: {} } });
+
+}
+
+/**
+ * Records the composition of a resource on its item.
+ *
+ * @param resource The identifier of the composed resource
+ * @param composed The UTC timestamp of the start of the composition, so that a lead stated while it ran leaves the
+ *   resource due
+ * @param leads The number of leads backing the resource the composition read, so that a lead deleted while it ran
+ *   leaves the resource due
+ */
+export async function insertItem(resource: Reference, composed: string, leads: number): Promise<void> {
+
+	await service(createStore).insert({ entry: getItemId(resource), shape: Item, state: { composed, leads, resource } });
+
+}
+
+/**
+ * Removes the item of a resource.
+ *
+ * @param resource The identifier of the resource whose item is removed
+ */
+export async function removeItem(resource: Reference): Promise<void> {
+
+	await service(createStore).delete({ entry: getItemId(resource), shape: Item });
+
+}
+
+
+/**
+ * Records the start of a scan.
+ *
+ * @param scanner The identifier of the scanner running the scan
+ *
+ * @returns A promise resolving to the identifier of the scan
+ */
+export async function openScan(scanner: Reference): Promise<Reference> {
+
+	const scan = `urn:uuid:${randomUUID()}`;
+
+	await service(createStore).insert({
+		entry: scan,
+		shape: Scan,
+		state: { scanner, started: new Date().toISOString() }
+	});
+
+	return scan;
+
+}
+
+/**
+ * Counts a change a scan made to the leads of its scanner.
+ *
+ * @param scan The identifier of the scan
+ * @param change The kind of change made to a lead
+ *
+ * @throws Error If the scan is not recorded
+ */
+export async function countChange(scan: Reference, change: Change["change"]): Promise<void> {
+
+	const stated = await ledger(scan);
+
+	await service(createStore).insert({
+		entry: scan,
+		shape: Scan,
+		state: { ...stated, [change]: (stated[change] ?? 0)+1 }
+	});
+
+}
+
+/**
+ * Records the end of a scan, with the time it took and its outcome.
+ *
+ * @param scan The identifier of the scan
+ * @param status The outcome of the scan
+ *
+ * @throws Error If the scan is not recorded
+ */
+export async function closeScan(scan: Reference, status: NonNullable<Scan["status"]>): Promise<void> {
+
+	const stated = await ledger(scan);
+
+	await service(createStore).insert({
+		entry: scan,
+		shape: Scan,
+		state: {
+			...stated,
+			elapsed: `PT${((Date.now()-Date.parse(stated.started))/1000).toFixed(3)}S`,
+			status
+		}
+	});
+
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * Identifies the item of a resource, so that each composition replaces the record of the one before.
+ */
+function getItemId(resource: Reference): Reference {
+
+	return `urn:uuid:${uuid(resource)}`;
+
+}
+
+/**
+ * Reads the record of a scan, as stated so far.
+ *
+ * @throws Error If the scan is not recorded
+ */
+async function ledger(scan: Reference) {
+
+	const stated = await service(createStore).lookup({
+		entry: scan,
+		shape: Scan,
+		model: { scanner: {}, started: {}, created: {}, updated: {}, deleted: {} }
+	});
+
+	if ( stated === undefined ) {
+
+		throw new Error(`missing scan <${scan}>`);
+
+	} else {
+
+		return stated;
+
+	}
+
 }

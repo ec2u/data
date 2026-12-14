@@ -23,7 +23,6 @@ import { base as core, resolve } from "@grafctory/core/resource";
 import { Reference } from "@grafctory/qest/state";
 import { uuid } from "@kxta/core/uuid.js";
 import { Lead, Scan } from "@kxta/sync/item.js";
-import { randomUUID } from "node:crypto";
 
 
 /**
@@ -121,31 +120,5 @@ export function getPipeId(code: string): Reference {
 export function getLeadId(pipe: Reference, key: string): Reference {
 
 	return `urn:uuid:${uuid(`${pipe} ${key}`)}`;
-
-}
-
-/**
- * Identifies a new scan of a pipe.
- *
- * @returns A fresh identifier, never naming a scan stated before
- */
-export function getScanId(): Reference {
-
-	return `urn:uuid:${randomUUID()}`;
-
-}
-
-/**
- * Identifies the merge of a resource.
- *
- * The same resource always names the same merge, so that each merge replaces the record of the one before.
- *
- * @param resource The identifier of the merged resource
- *
- * @returns The identifier of the merge of `resource`
- */
-export function getMergeId(resource: Reference): Reference {
-
-	return `urn:uuid:${uuid(resource)}`;
 
 }

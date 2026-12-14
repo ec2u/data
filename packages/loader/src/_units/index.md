@@ -67,8 +67,9 @@ never completed. A long-running pipeline, such as a crawler, paces itself across
 The store keeps what one call hands on to the next on leads and in records of their own, never on units. A scan of a
 pipeline is recorded when it starts. As it runs, it counts the leads it created, updated or deleted, and when it ends it
 records its time and status. The scans of the last month show how each pipeline went. Each lead records when its content
-last changed, and each unit has a merge, recording when downstream last started merging it. A unit needs attention while
-one of its leads changed after the start of its merge, or while its merge is flagged as due by a deleted lead.
+last changed, and each unit has an item, recording when downstream last started composing it and how many leads it
+read. A unit needs attention while one of its leads changed after the start of that composition, or while it has fewer
+leads than the composition read.
 
 ## Discovery
 
@@ -81,7 +82,7 @@ state; names, websites and parents only weigh in a score, as one site may descri
 Each pipeline owns the lifecycle of its leads. It names each lead from a key of its own, such as a national number or a
 page address, rewrites the lead when what the seed states changes, and deletes it once the seed no longer names the
 unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone. The handler
-flags the merge of the unit of every deleted lead as due, so a deleted lead still leaves its unit due for attention.
+counts the leads of every unit it merges, so a deleted lead still leaves its unit due for attention.
 
 ### Web Discovery
 
@@ -125,9 +126,9 @@ Composition is the only process merging published units, and it calls no model:
 
 ## Reaping
 
-The reaper removes a unit, the leads still attached to it and the record of its last merge as soon as no primary or
-secondary lead backs it. The leads of curation and of institute sheets are stated as refined or derived: their facts are
-composed like any other, but they never keep a unit alive, so a unit lives as long as a seed proposing units names it.
+The reaper removes a unit, the leads still attached to it and its item as soon as no primary or secondary lead backs it.
+The leads of curation and of institute sheets are stated as refined or derived: their facts are composed like any other,
+but they never keep a unit alive, so a unit lives as long as a seed proposing units names it.
 
 ## Maintenance
 
