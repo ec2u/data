@@ -139,7 +139,7 @@ export async function Units(): Promise<void> {
 	const deadline = AbortSignal.timeout(Budget);
 
 	await discover(deadline);
-	await settle(await listDue(Pipelines.map(([pipeline]) => pipeline.id)), deadline);
+	await settle(await listDue(units.id, Pipelines.map(([pipeline]) => pipeline.id)), deadline);
 
 }
 
@@ -258,7 +258,7 @@ async function refresh(unit: Reference): Promise<Reference> {
 	await compose(unit, stated);
 
 	if ( !await reap(unit, stated) ) {
-		await insertItem(unit, start, stated.filter(isBacking).length);
+		await insertItem(units.id, unit, start, stated.filter(isBacking).length);
 
 		logger.debug`composed <${unit}> as of <${start}>`;
 	}

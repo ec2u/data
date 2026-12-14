@@ -145,6 +145,15 @@ export function Item() {
 			name: "Tracked Resource",
 			description: "Resource composed from its leads."
 
+		}),
+
+		composer: required(reference, {
+
+			forward: base,
+
+			name: "Resource Composer",
+			description: "Process composing the resource from its leads."
+
 		})
 
 	});
@@ -325,19 +334,20 @@ export function Scan() {
  * A resource is due if it has no item, if one of its leads was stated after the start of its last composition, or if
  * it has a different number of leads than its last composition read, as one of them was deleted.
  *
+ * @param composer The identifier of the process composing the resources
  * @param scanners The identifiers of the scanners whose leads back the existence of the resources they describe
  *
- * @returns A promise resolving to the identifiers of the resources due for composition
+ * @returns A promise resolving to the identifiers of the resources `composer` is due to compose
  */
-export async function listDue(scanners: readonly Reference[]): Promise<readonly Reference[]> {
+export async function listDue(composer: Reference, scanners: readonly Reference[]): Promise<readonly Reference[]> {
 
 	const listed = await service(createStore).lookup({
-		virtual: true, // records are listed by no stored directory
+		virtual: true,
 		entry: base.records,
 		shape: Records,
 		model: {
 			leads: { resource: {}, stated: {}, "?scanner": scanners }, // !!! DSL
-			items: { resource: {}, composed: {}, leads: {} }
+			items: { resource: {}, composed: {}, leads: {}, "?composer": [composer] } // !!! DSL
 		}
 	});
 
@@ -365,15 +375,22 @@ export async function listDue(scanners: readonly Reference[]): Promise<readonly 
 /**
  * Records the composition of a resource on its item.
  *
+ * @param composer The identifier of the process composing the resource
  * @param resource The identifier of the composed resource
  * @param composed The UTC timestamp of the start of the composition, so that a lead stated while it ran leaves the
  *   resource due
  * @param leads The number of leads backing the resource the composition read, so that a lead deleted while it ran
  *   leaves the resource due
  */
-export async function insertItem(resource: Reference, composed: string, leads: number): Promise<void> {
+export async function insertItem(
+	composer: Reference, resource: Reference, composed: string, leads: number
+): Promise<void> {
 
-	await service(createStore).insert({ entry: getItemId(resource), shape: Item, state: { composed, leads, resource } });
+	await service(createStore).insert({
+		entry: getItemId(resource),
+		shape: Item,
+		state: { composed, leads, resource, composer }
+	});
 
 }
 
