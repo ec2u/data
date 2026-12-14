@@ -30,7 +30,7 @@
  *
  * Each call runs every discovery pipeline; when calls are made is up to the scheduler. A call starts no pipeline once
  * its budget is spent and cuts off the one running, well within the request time limit. The pipelines not reached and
- * the units not merged are left to the next call.
+ * the units not composed are left to the next call.
  *
  * Pipelines are expected to be incremental and quick once the store is primed, which may be done from a workstation. A
  * pipeline cut off at the deadline loses nothing it committed and retracts nothing, as its scan never completed. A
@@ -53,16 +53,15 @@
  */
 
 import { LabelLength } from "@ec2u/data-shared";
-import { Unit, units, Units as Catalogue } from "@ec2u/data-shared/units/index.js";
+import { Unit, units } from "@ec2u/data-shared/units/index.js";
 import { opt, type Optional } from "@grafctory/core";
-import { unique } from "@grafctory/core/arrays";
 import { clip } from "@grafctory/core/strings";
 import type { State } from "@grafctory/blue/value";
 import { createStore } from "@grafctory/data-store";
 import { type Feed, pipe } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { toArray, toMap } from "@grafctory/flow/sinks";
-import { group, map } from "@grafctory/flow/tasks";
+import { toArray } from "@grafctory/flow/sinks";
+import { map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
@@ -72,13 +71,12 @@ import {
 	closeScan,
 	countChange,
 	type Fragment,
+	describeLeads,
 	insertItem,
-	isDue,
-	Lead,
-	lookupItem,
+	listDue,
 	openScan,
 	removeItem,
-	Scan
+	removeLead
 } from "@kxta/sync/item.js";
 import { Pipe } from "../_2/index.js";
 import { RNSR, RNSRPipe } from "./pipes/poitiers/rnrs.js";
@@ -89,11 +87,6 @@ import { translation, TranslationPipe } from "./tools/translate/translation.js";
  * The time a call spends before starting no further work, well within the request time limit.
  */
 const Budget = 45*60*1000; // ms
-
-/**
- * The time scans are kept for, so that a month of daily scans shows how a pipeline went.
- */
-const Retention = 30*24*60*60*1000; // ms
 
 /**
  * The discovery pipelines, in the order they run, each with the feed of the changes it makes to its leads.
@@ -137,16 +130,16 @@ type Statement = {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Runs every discovery pipeline, then merges the units needing attention.
+ * Runs every discovery pipeline, then composes the units needing attention.
  *
- * @returns A promise settling once the units due for composition are merged, as far as the deadline allows
+ * @returns A promise settling once the units due for composition are composed, as far as the deadline allows
  */
 export async function Units(): Promise<void> {
 
 	const deadline = AbortSignal.timeout(Budget);
 
 	await discover(deadline);
-	await settle(await pending(), deadline);
+	await settle(await listDue(Pipelines.map(([pipeline]) => pipeline.id)), deadline);
 
 }
 
@@ -185,11 +178,11 @@ async function attempt(pipeline: Pipe, feed: () => Feed<Change>, deadline: Abort
 /**
  * Runs a discovery pipeline, recording its scan and the changes it makes as it goes.
  *
- * The changes a pipeline made before failing are left on its leads, and reach downstream through {@link pending}.
+ * The changes a pipeline made before failing are left on its leads, and reach downstream through {@link listDue}.
  */
 async function drain(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSignal): Promise<void> {
 
-	await restated(pipeline);
+	await service(createStore).insert({ entry: pipeline.id, shape: Pipe, state: pipeline }); // follow the code
 
 	const scan = await openScan(pipeline.id);
 
@@ -230,7 +223,7 @@ async function drain(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSi
 //// Downstream ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Merges the units needing attention one after the other, starting none past the deadline.
+ * Composes the units needing attention one after the other, starting none past the deadline.
  */
 async function settle(units: readonly Reference[], deadline: AbortSignal): Promise<void> {
 
@@ -238,21 +231,21 @@ async function settle(units: readonly Reference[], deadline: AbortSignal): Promi
 
 	await Promise.all(Curators.map(pipeline => store.insert({ entry: pipeline.id, shape: Pipe, state: pipeline })));
 
-	// cut off ahead of the stages, so that a unit in progress is merged whole
+	// cut off ahead of the stages, so that a unit in progress is composed whole
 
-	const merged = await pipe(
+	const composed = await pipe(
 		(items(units))
 		(cutoff(deadline))
 		(map(refresh))
 		(toArray())
 	);
 
-	logger.info`merged <${merged.length}> of <${units.length}> units needing attention`;
+	logger.info`composed <${composed.length}> of <${units.length}> units needing attention`;
 
 }
 
 /**
- * Merges a unit from its leads, recording its item once curation and composition are done, unless reaping removed it.
+ * Composes a unit from its leads, recording its item once curation and publication are done, unless reaping removed it.
  */
 async function refresh(unit: Reference): Promise<Reference> {
 
@@ -267,7 +260,7 @@ async function refresh(unit: Reference): Promise<Reference> {
 	if ( !await reap(unit, stated) ) {
 		await insertItem(unit, start, stated.filter(isBacking).length);
 
-		logger.debug`merged <${unit}> as of <${start}>`;
+		logger.debug`composed <${unit}> as of <${start}>`;
 	}
 
 	return unit;
@@ -365,7 +358,7 @@ async function reap(unit: Reference, stated: readonly Statement[]): Promise<bool
 
 		const store = service(createStore);
 
-		await Promise.all(stated.map(({ id }) => store.delete({ entry: id, shape: Lead })));
+		await Promise.all(stated.map(({ id }) => removeLead(id)));
 		await store.delete({ entry: unit, shape: Unit });
 		await removeItem(unit);
 
@@ -426,86 +419,15 @@ function isLocalised(value: unknown): value is Readonly<Record<string, unknown>>
  */
 async function statements(unit: Reference): Promise<readonly Statement[]> {
 
-	const stated = await Promise.all([...Pipelines.map(([pipeline]) => pipeline), ...Curators].map(async pipeline => {
+	const held = await describeLeads(unit);
 
-		const held = await service(createStore).lookup({
-			entry: pipeline.id,
-			shape: Pipe,
-			model: {
-				leads: {
-					id: {},
-					authority: {},
-					content: {},
-					"?resource": [unit] // !!! DSL
-				}
-			}
-		});
-
-		return (held?.leads ?? []).map(({ id, authority, content }): Statement => ({
+	return [...Pipelines.map(([pipeline]) => pipeline), ...Curators]
+		.flatMap(pipeline => held.filter(({ scanner }) => scanner === pipeline.id).map(({ id, authority, content }) => ({
 			pipeline,
 			id,
 			authority: authority ?? false,
 			fragment: JSON.parse(content) // trusted, as stated by the pipelines themselves
-		}));
-
-	}));
-
-	return [...stated.flat()].sort((x, y) => Number(y.authority)-Number(x.authority));
-
-}
-
-
-/**
- * Lists the units due for composition: those backed by a discovery lead and those still published.
- *
- * A published unit left with no lead is due as well, so that composing it reaps it.
- */
-async function pending(): Promise<readonly Reference[]> {
-
-	const store = service(createStore);
-
-	const stated = await Promise.all(Pipelines.map(([pipeline]) => store.lookup({
-		entry: pipeline.id,
-		shape: Pipe,
-		model: { leads: { resource: {}, stated: {} } }
-	})));
-
-	const published = await store.lookup({
-		entry: units.id,
-		shape: Catalogue,
-		model: { resources: { id: {} } }
-	});
-
-	const leads = await pipe(
-		(items(stated.flatMap(pipeline => pipeline?.leads ?? [])))
-		(group(({ resource }) => resource))
-		(toMap(([unit]) => unit, ([, own]) => own))
-	);
-
-	const candidates = unique([...leads.keys(), ...(published?.resources ?? []).map(({ id }) => id)]);
-
-	const due = await Promise.all(candidates.map(async unit =>
-		isDue(await lookupItem(unit), leads.get(unit) ?? []) ? [unit] : []
-	));
-
-	return due.flat();
-
-}
-
-/**
- * Restates a pipeline, so that its record follows the code, and deletes its scans past the retention period.
- */
-async function restated(pipeline: Pipe): Promise<void> {
-
-	const store = service(createStore);
-
-	await store.insert({ entry: pipeline.id, shape: Pipe, state: pipeline });
-
-	const held = await store.lookup({ entry: pipeline.id, shape: Pipe, model: { scans: { id: {}, started: {} } } });
-
-	await Promise.all((held?.scans ?? [])
-		.filter(({ started }) => Date.parse(started) < Date.now()-Retention)
-		.map(({ id }) => store.delete({ entry: id, shape: Scan }))
-	);
+		})))
+		.sort((x, y) => Number(y.authority)-Number(x.authority));
 
 }

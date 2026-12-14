@@ -18,12 +18,10 @@ import { getPartner } from "@ec2u/data-shared";
 import { type Unit, units } from "@ec2u/data-shared/units/index.js";
 import type { Optional } from "@grafctory/core";
 import { immutable } from "@grafctory/core/values";
-import { createStore } from "@grafctory/data-store";
-import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { type Fragment, Lead } from "@kxta/sync/item.js";
-import { getPipeId, getLeadId, type Pipe } from "../../../_2/index.js";
+import { type Fragment, getLeadId, insertLead, lookupLead, removeLead } from "@kxta/sync/item.js";
+import { getPipeId, type Pipe } from "../../../_2/index.js";
 import { translateUnit } from "./index.js";
 
 
@@ -64,7 +62,6 @@ export async function translation(
 	unit: Reference, university: Optional<Reference>, stated: Fragment<typeof Unit>
 ): Promise<void> {
 
-	const store = service(createStore);
 	const entry = getLeadId(TranslationPipe.id, unit);
 
 	const locale = university === undefined ? undefined : getPartner(university).locale;
@@ -78,14 +75,14 @@ export async function translation(
 			: stated.definition[locale]
 	};
 
-	const held = await store.lookup({ entry, shape: Lead, model: { content: {} } });
+	const held = await lookupLead(entry);
 	const kept: Optional<Fragment<typeof Unit>> = held === undefined ? undefined : JSON.parse(held.content); // ours
 
 	if ( locale === undefined || source.name === undefined && source.description === undefined ) {
 
 		if ( held !== undefined ) {
 
-			await store.delete({ entry, shape: Lead });
+			await removeLead(entry);
 
 			logger.info`withdrawn translation of <${unit}>`;
 
@@ -119,16 +116,11 @@ export async function translation(
 
 			};
 
-			await store.insert({
-				entry,
-				shape: Lead,
-				state: {
-					stated: new Date().toISOString(),
-					generated: true,
-					resource: unit,
-					scanner: TranslationPipe.id,
-					content: JSON.stringify(fragment)
-				}
+			await insertLead(entry, {
+				generated: true,
+				resource: unit,
+				scanner: TranslationPipe.id,
+				content: JSON.stringify(fragment)
 			});
 
 			logger.info`translated <${unit}>`;

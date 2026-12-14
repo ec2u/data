@@ -22,9 +22,8 @@
  * describe the same resource without coordinating, and each composed resource is tracked by an item, so it is composed
  * again only once one of its leads was stated or deleted.
  *
- * Any resource may act as a scanner: leads and scans link to it by IRI alone. To navigate from the scanner, its shape
- * declares read-only backlinks to its leads (`foreign`, `captive`, `forward: base.lead`) and scans (`foreign`,
- * `captive`, `forward: base.scan`).
+ * Any resource may act as a scanner: leads and scans link to it by IRI alone, and are listed from its identifier, so
+ * its shape needs no backlinks to them.
  *
  * @module
  */
@@ -32,19 +31,32 @@
 import { boolean } from "@grafctory/blue/boolean";
 import { integer } from "@grafctory/blue/number";
 import { reference } from "@grafctory/blue/reference";
-import { id, optional, required, resource, type ResourceShape } from "@grafctory/blue/resource";
+import { id, multiple, optional, required, resource, type ResourceShape } from "@grafctory/blue/resource";
 import { duration, iri, string, timestamp } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import type { Lazy, Optional } from "@grafctory/core";
+import { unique } from "@grafctory/core/arrays";
 import { base } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
 import { createStore } from "@grafctory/data-store";
+import { pipe } from "@grafctory/flow";
+import { items } from "@grafctory/flow/feeds";
+import { toMap } from "@grafctory/flow/sinks";
+import { group } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import { uuid } from "@kxta/core/uuid.js";
 import { randomUUID } from "node:crypto";
 import { fragment, outcome } from "./item.core.js";
 
+
+/**
+ * The time scans are kept for, so that a month of daily scans shows how a scanner went.
+ */
+const Retention = 30*24*60*60*1000; // ms
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * Bookkeeping record of a resource composed from the leads describing it.
@@ -308,37 +320,45 @@ export function Scan() {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Checks whether a resource is due for composition.
+ * Lists the resources due for composition.
  *
  * A resource is due if it has no item, if one of its leads was stated after the start of its last composition, or if
  * it has a different number of leads than its last composition read, as one of them was deleted.
  *
- * @param item The item of the resource, if any
- * @param leads The leads backing the existence of the resource
+ * @param scanners The identifiers of the scanners whose leads back the existence of the resources they describe
  *
- * @returns `true` if the resource is due for composition; `false` otherwise
+ * @returns A promise resolving to the identifiers of the resources due for composition
  */
-export function isDue(
-	item: Optional<Pick<Item, "composed" | "leads">>, leads: readonly Pick<Lead, "stated">[]
-): boolean {
+export async function listDue(scanners: readonly Reference[]): Promise<readonly Reference[]> {
 
-	return item === undefined
-		|| item.leads !== leads.length
-		|| leads.some(lead => Date.parse(lead.stated) > Date.parse(item.composed));
+	const listed = await service(createStore).lookup({
+		virtual: true, // records are listed by no stored directory
+		entry: base.records,
+		shape: Records,
+		model: {
+			leads: { resource: {}, stated: {}, "?scanner": scanners }, // !!! DSL
+			items: { resource: {}, composed: {}, leads: {} }
+		}
+	});
 
-}
+	const leads = await pipe(
+		(items(listed?.leads ?? []))
+		(group(({ resource }) => resource))
+		(toMap(([resource]) => resource, ([, own]) => own))
+	);
 
+	const kept = new Map((listed?.items ?? []).map(item => [item.resource, item]));
 
-/**
- * Retrieves the item of a resource.
- *
- * @param resource The identifier of the tracked resource
- *
- * @returns A promise resolving to the item of `resource`, if any
- */
-export async function lookupItem(resource: Reference): Promise<Optional<Pick<Item, "composed" | "leads">>> {
+	return unique([...leads.keys(), ...kept.keys()]).filter(resource => {
 
-	return service(createStore).lookup({ entry: getItemId(resource), shape: Item, model: { composed: {}, leads: {} } });
+		const item = kept.get(resource);
+		const own = leads.get(resource) ?? [];
+
+		return item === undefined
+			|| item.leads !== own.length
+			|| own.some(lead => Date.parse(lead.stated) > Date.parse(item.composed));
+
+	});
 
 }
 
@@ -370,7 +390,103 @@ export async function removeItem(resource: Reference): Promise<void> {
 
 
 /**
- * Records the start of a scan.
+ * Identifies a lead stated by a scanner.
+ *
+ * The same key always names the same lead of a scanner, so that a source re-read on a later run finds the leads it
+ * already stated, while equal keys used by different scanners never name the same lead.
+ *
+ * @param scanner The identifier of the scanner stating the lead
+ * @param key The key the scanner names the described resource with
+ *
+ * @returns The identifier of the lead stated by `scanner` under `key`
+ */
+export function getLeadId(scanner: Reference, key: string): Reference {
+
+	return `urn:uuid:${uuid(`${scanner} ${key}`)}`;
+
+}
+
+/**
+ * Lists the leads stated by a scanner.
+ *
+ * @param scanner The identifier of the scanner
+ *
+ * @returns A promise resolving to the leads `scanner` states, with the resources they describe
+ */
+export async function listLeads(scanner: Reference): Promise<readonly Pick<Lead, "id" | "resource">[]> {
+
+	const listed = await service(createStore).lookup({
+		virtual: true, // records are listed by no stored directory
+		entry: base.records,
+		shape: Records,
+		model: { leads: { id: {}, resource: {}, "?scanner": [scanner] } } // !!! DSL
+	});
+
+	return listed?.leads ?? [];
+
+}
+
+/**
+ * Lists the leads describing a resource.
+ *
+ * @param resource The identifier of the described resource
+ *
+ * @returns A promise resolving to the leads describing `resource`, with the scanners stating them
+ */
+export async function describeLeads(
+	resource: Reference
+): Promise<readonly Pick<Lead, "id" | "scanner" | "authority" | "content">[]> {
+
+	const listed = await service(createStore).lookup({
+		virtual: true, // records are listed by no stored directory
+		entry: base.records,
+		shape: Records,
+		model: { leads: { id: {}, scanner: {}, authority: {}, content: {}, "?resource": [resource] } } // !!! DSL
+	});
+
+	return listed?.leads ?? [];
+
+}
+
+/**
+ * Retrieves a lead.
+ *
+ * @param lead The identifier of the lead
+ *
+ * @returns A promise resolving to the resource `lead` describes and its content, if `lead` is stated
+ */
+export async function lookupLead(lead: Reference): Promise<Optional<Pick<Lead, "resource" | "content">>> {
+
+	return service(createStore).lookup({ entry: lead, shape: Lead, model: { resource: {}, content: {} } });
+
+}
+
+/**
+ * States a lead, stamped with the time it is stated.
+ *
+ * @param lead The identifier of the lead
+ * @param state The description of the lead
+ */
+export async function insertLead(lead: Reference, state: Omit<Lead, "id" | "stated">): Promise<void> {
+
+	await service(createStore).insert({ entry: lead, shape: Lead, state: { ...state, stated: new Date().toISOString() } });
+
+}
+
+/**
+ * Removes a lead.
+ *
+ * @param lead The identifier of the lead
+ */
+export async function removeLead(lead: Reference): Promise<void> {
+
+	await service(createStore).delete({ entry: lead, shape: Lead });
+
+}
+
+
+/**
+ * Records the start of a scan, deleting the scans of the same scanner past the retention period.
  *
  * @param scanner The identifier of the scanner running the scan
  *
@@ -378,13 +494,24 @@ export async function removeItem(resource: Reference): Promise<void> {
  */
 export async function openScan(scanner: Reference): Promise<Reference> {
 
+	const store = service(createStore);
+
+	const now = Date.now();
 	const scan = `urn:uuid:${randomUUID()}`;
 
-	await service(createStore).insert({
-		entry: scan,
-		shape: Scan,
-		state: { scanner, started: new Date().toISOString() }
+	const listed = await store.lookup({
+		virtual: true, // records are listed by no stored directory
+		entry: base.records,
+		shape: Records,
+		model: { scans: { id: {}, started: {}, "?scanner": [scanner] } } // !!! DSL
 	});
+
+	await Promise.all((listed?.scans ?? [])
+		.filter(({ started }) => Date.parse(started) < now-Retention)
+		.map(({ id }) => store.delete({ entry: id, shape: Scan }))
+	);
+
+	await store.insert({ entry: scan, shape: Scan, state: { scanner, started: new Date(now).toISOString() } });
 
 	return scan;
 
@@ -436,6 +563,27 @@ export async function closeScan(scan: Reference, status: NonNullable<Scan["statu
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * Listing of the leads, scans and items, never stored, so that they can be read together through virtual lookups.
+ */
+function Records() {
+	return resource({
+
+		name: "Sync Records",
+		description: "Leads, scans and items kept to track the resources composed from data sources."
+
+	}, {
+
+		id: id(),
+
+		leads: multiple(reference(Lead)),
+		scans: multiple(reference(Scan)),
+		items: multiple(reference(Item))
+
+	});
+}
+
 
 /**
  * Identifies the item of a resource, so that each composition replaces the record of the one before.

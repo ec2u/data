@@ -82,7 +82,7 @@ state; names, websites and parents only weigh in a score, as one site may descri
 Each pipeline owns the lifecycle of its leads. It names each lead from a key of its own, such as a national number or a
 page address, rewrites the lead when what the seed states changes, and deletes it once the seed no longer names the
 unit. The evidence it acts on is its own business, such as a complete listing or a page that is gone. The handler
-counts the leads of every unit it merges, so a deleted lead still leaves its unit due for attention.
+counts the leads of every unit it composes, so a deleted lead still leaves its unit due for attention.
 
 ### Web Discovery
 
@@ -121,7 +121,7 @@ Composition is the only process merging published units, and it calls no model:
 	university
 - **Generated flag**: a unit is flagged as generated when any fact it publishes comes from a lead the model produced
 - **Unpublished units**: a unit named in no English, or with no university to attach it to, is left unpublished and
-	logged until a later merge completes it
+	logged until a later composition completes it
 - **Validation**: a unit the shape rejects fails the call, as a rejection condemns every unit merged the same way
 
 ## Reaping

@@ -21,19 +21,25 @@ import { type Unit, units } from "@ec2u/data-shared/units/index.js";
 import { type Nullable, opt, type Optional } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
-import { createStore } from "@grafctory/data-store";
 import { fetch } from "@grafctory/data-url";
 import { type Feed, pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toSet } from "@grafctory/flow/sinks";
 import { chain, flat, fork, map, peek, tee } from "@grafctory/flow/tasks";
-import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { isSame } from "@kxta/mime-json/index.js";
-import { type Change, type Fragment, Lead } from "@kxta/sync/item.js";
-import { getLeadId, getPipeId, Pipe } from "../../../_2/index.js";
+import {
+	type Change,
+	type Fragment,
+	getLeadId,
+	insertLead,
+	listLeads,
+	lookupLead,
+	removeLead
+} from "@kxta/sync/item.js";
+import { getPipeId, Pipe } from "../../../_2/index.js";
 import { execute } from "../../../index.core.js";
 import { pinUnitId } from "../../tools/pin/index.js";
 
@@ -184,8 +190,6 @@ type Structure = {
  */
 export function RNSR(): Feed<Change> {
 
-	const store = service(createStore);
-
 	return pipe(
 		(items(DataURL))
 		(fetch())
@@ -216,13 +220,7 @@ export function RNSR(): Feed<Change> {
 				(toSet())
 			);
 
-			const stated = await store.lookup({
-				entry: RNSRPipeline,
-				shape: Pipe,
-				model: { leads: { id: {}, resource: {} } }
-			});
-
-			const leads = stated?.leads ?? [];
+			const leads = await listLeads(RNSRPipeline);
 			const unlisted = leads.filter(lead => !listed.has(lead.id));
 
 			if ( listed.size < leads.length*Quorum ) {
@@ -235,7 +233,7 @@ export function RNSR(): Feed<Change> {
 
 				await Promise.all(unlisted.map(async lead => {
 
-					await store.delete({ entry: lead.id, shape: Lead });
+					await removeLead(lead.id);
 
 					logger.info`withdrawn <${lead.id}> as <${lead.resource}>`;
 
@@ -254,14 +252,7 @@ export function RNSR(): Feed<Change> {
 		const entry = getLeadId(RNSRPipeline, structure.numero_national_de_structure);
 		const stated = fragment(structure, await parents(structure));
 
-		const stored = await store.lookup({
-			entry,
-			shape: Lead,
-			model: {
-				resource: {},
-				content: {}
-			}
-		});
+		const stored = await lookupLead(entry);
 
 		const unit = stored?.resource ?? await pinUnitId(poitiers.id, stated);
 
@@ -273,16 +264,11 @@ export function RNSR(): Feed<Change> {
 
 			logger.info`stated <${structure.numero_national_de_structure}> ${structure.libelle} as <${unit}>`;
 
-			await store.insert({
-				entry,
-				shape: Lead,
-				state: {
-					stated: new Date().toISOString(),
-					resource: unit,
-					scanner: RNSRPipeline,
-					authority: true,
-					content: JSON.stringify(stated)
-				}
+			await insertLead(entry, {
+				resource: unit,
+				scanner: RNSRPipeline,
+				authority: true,
+				content: JSON.stringify(stated)
 			});
 
 			return { resource: unit, change: stored === undefined ? "created" : "updated" };
@@ -293,11 +279,9 @@ export function RNSR(): Feed<Change> {
 
 	async function parents(structure: Structure): Promise<readonly Reference[]> {
 
-		const units = await Promise.all((structure.numero_de_structure_parent ?? []).map(parent => store.lookup({
-			entry: getLeadId(RNSRPipeline, parent),
-			shape: Lead,
-			model: { resource: {} }
-		})));
+		const units = await Promise.all((structure.numero_de_structure_parent ?? []).map(parent =>
+			lookupLead(getLeadId(RNSRPipeline, parent))
+		));
 
 		return units.flatMap(lead => lead === undefined ? [] : [lead.resource]);
 

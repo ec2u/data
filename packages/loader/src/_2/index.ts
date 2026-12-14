@@ -17,12 +17,10 @@
 import { base, Dataset, ec2u, Entity } from "@ec2u/data-shared";
 import { University } from "@ec2u/data-shared/universities/index.js";
 import { reference } from "@grafctory/blue/reference";
-import { multiple, nonempty, optional, resource } from "@grafctory/blue/resource";
+import { nonempty, optional, resource } from "@grafctory/blue/resource";
 import type { State } from "@grafctory/blue/value";
-import { base as core, resolve } from "@grafctory/core/resource";
+import { resolve } from "@grafctory/core/resource";
 import { Reference } from "@grafctory/qest/state";
-import { uuid } from "@kxta/core/uuid.js";
-import { Lead, Scan } from "@kxta/sync/item.js";
 
 
 /**
@@ -60,31 +58,6 @@ export function Pipe() {
 			name: "Target Datasets",
 			description: "Datasets publishing the resources the pipeline ingests."
 
-		}),
-
-
-		leads: multiple(reference(Lead), {
-
-			foreign: true,
-			captive: true,
-
-			forward: core.lead,
-
-			name: "Resource Leads",
-			description: "Partial descriptions of resources the pipeline states."
-
-		}),
-
-		scans: multiple(reference(Scan), {
-
-			foreign: true,
-			captive: true,
-
-			forward: core.scan,
-
-			name: "Lead Scans",
-			description: "Scans run by the pipeline over the retention period, each with its outcome."
-
 		})
 
 	});
@@ -103,22 +76,5 @@ export function Pipe() {
 export function getPipeId(code: string): Reference {
 
 	return resolve(base, `/pipes/${encodeURIComponent(code)}`);
-
-}
-
-/**
- * Identifies a lead stated by a pipe.
- *
- * The same key always names the same lead of a pipe, so that a source re-read on a later run finds the leads it
- * already stated, while equal keys used by different pipes never name the same lead.
- *
- * @param pipe The identifier of the pipe stating the lead
- * @param key The key the pipe names the described resource with
- *
- * @returns The identifier of the lead stated by `pipe` under `key`
- */
-export function getLeadId(pipe: Reference, key: string): Reference {
-
-	return `urn:uuid:${uuid(`${pipe} ${key}`)}`;
 
 }

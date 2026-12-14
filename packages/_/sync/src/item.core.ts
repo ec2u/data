@@ -18,7 +18,7 @@
  * Consistency rules of lead and scan records.
  *
  * Holds the validators of the lead and scan shapes, so that a record that contradicts itself is refused by the store
- * on insertion, rather than stored and later read back by a merge or a scheduler as a plausible record.
+ * on insertion, rather than stored and later read back by a composition or a scheduler as a plausible record.
  *
  * @module
  */
@@ -32,7 +32,7 @@ import type { Resource } from "@grafctory/qest/state";
  * Checks that the content of a lead serialises a fragment.
  *
  * A fragment is a partial description of a resource, so the content of a lead reads back as a JSON object: a
- * malformed text, an array or a scalar would fail every merge of the resource the lead describes. A lead with no
+ * malformed text, an array or a scalar would fail every composition of the resource the lead describes. A lead with no
  * content passes, leaving its absence to the shape.
  */
 export const fragment: Validator<Resource> = test(({ content }) =>
