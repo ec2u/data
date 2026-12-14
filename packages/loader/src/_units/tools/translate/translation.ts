@@ -14,23 +14,22 @@
  * limitations under the License.
  */
 
-import { getPartner } from "@ec2u/data-shared";
+import { getPartner, getPipelineId, type Pipeline } from "@ec2u/data-shared";
 import { type Unit, units } from "@ec2u/data-shared/units/index.js";
 import type { Optional } from "@grafctory/core";
 import { immutable } from "@grafctory/core/values";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { type Fragment, getLeadId, insertLead, lookupLead, removeLead } from "@kxta/sync/item.js";
-import { getPipeId, type Pipe } from "../../../_2/index.js";
 import { translateUnit } from "./index.js";
 
 
 /**
  * The translation pipeline, stating the English name and description of the units no source names in English.
  */
-export const TranslationPipe: Pipe = immutable({
+export const TranslationPipeline: Pipeline = immutable({
 
-	id: getPipeId("units-translation"),
+	id: getPipelineId("units-translation"),
 
 	label: "Units › Translation",
 
@@ -62,7 +61,7 @@ export async function translation(
 	unit: Reference, university: Optional<Reference>, stated: Fragment<typeof Unit>
 ): Promise<void> {
 
-	const entry = getLeadId(TranslationPipe.id, unit);
+	const entry = getLeadId(TranslationPipeline.id, unit);
 
 	const locale = university === undefined ? undefined : getPartner(university).locale;
 
@@ -98,7 +97,7 @@ export async function translation(
 
 	} else {
 
-		const translated = await translateUnit(locale, source, TranslationPipe.id);
+		const translated = await translateUnit(locale, source, TranslationPipeline.id);
 
 		if ( translated !== undefined ) {
 
@@ -119,7 +118,7 @@ export async function translation(
 			await insertLead(entry, {
 				generated: true,
 				resource: unit,
-				scanner: TranslationPipe.id,
+				scanner: TranslationPipeline.id,
 				content: JSON.stringify(fragment)
 			});
 

@@ -39,7 +39,7 @@ import {
 	lookupLead,
 	removeLead
 } from "@kxta/sync/item.js";
-import { getPipeId, Pipe } from "../../../_2/index.js";
+import { getPipelineId, Pipeline } from "@ec2u/data-shared";
 import { execute } from "../../../index.core.js";
 import { pinUnitId } from "../../tools/pin/index.js";
 
@@ -47,9 +47,9 @@ import { pinUnitId } from "../../tools/pin/index.js";
 /**
  * The RNSR pipeline, stating the research units of Poitiers University.
  */
-export const RNSRPipe: Pipe = immutable({
+export const RNSRPipeline: Pipeline = immutable({
 
-	id: getPipeId("units-poitiers-rnsr"),
+	id: getPipelineId("units-poitiers-rnsr"),
 
 	label: "Units › Poitiers › RNSR",
 
@@ -61,7 +61,7 @@ export const RNSRPipe: Pipe = immutable({
 /**
  * The identifier of the RNSR pipeline.
  */
-export const RNSRPipeline = RNSRPipe.id;
+export const RNSRPipelineId = RNSRPipeline.id;
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -216,11 +216,11 @@ export function RNSR(): Feed<Change> {
 
 			const listed = await pipe(
 				(items(structures))
-				(map(structure => getLeadId(RNSRPipeline, structure.numero_national_de_structure)))
+				(map(structure => getLeadId(RNSRPipelineId, structure.numero_national_de_structure)))
 				(toSet())
 			);
 
-			const leads = await listLeads(RNSRPipeline);
+			const leads = await listLeads(RNSRPipelineId);
 			const unlisted = leads.filter(lead => !listed.has(lead.id));
 
 			if ( listed.size < leads.length*Quorum ) {
@@ -249,7 +249,7 @@ export function RNSR(): Feed<Change> {
 
 	async function state(structure: Structure): Promise<Optional<Change>> {
 
-		const entry = getLeadId(RNSRPipeline, structure.numero_national_de_structure);
+		const entry = getLeadId(RNSRPipelineId, structure.numero_national_de_structure);
 		const stated = fragment(structure, await parents(structure));
 
 		const stored = await lookupLead(entry);
@@ -266,7 +266,7 @@ export function RNSR(): Feed<Change> {
 
 			await insertLead(entry, {
 				resource: unit,
-				scanner: RNSRPipeline,
+				scanner: RNSRPipelineId,
 				authority: true,
 				content: JSON.stringify(stated)
 			});
@@ -280,7 +280,7 @@ export function RNSR(): Feed<Change> {
 	async function parents(structure: Structure): Promise<readonly Reference[]> {
 
 		const units = await Promise.all((structure.numero_de_structure_parent ?? []).map(parent =>
-			lookupLead(getLeadId(RNSRPipeline, parent))
+			lookupLead(getLeadId(RNSRPipelineId, parent))
 		));
 
 		return units.flatMap(lead => lead === undefined ? [] : [lead.resource]);

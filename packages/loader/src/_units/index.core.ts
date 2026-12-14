@@ -52,7 +52,7 @@
  * @module
  */
 
-import { LabelLength } from "@ec2u/data-shared";
+import { LabelLength, Pipeline } from "@ec2u/data-shared";
 import { Unit, units } from "@ec2u/data-shared/units/index.js";
 import { opt, type Optional } from "@grafctory/core";
 import { clip } from "@grafctory/core/strings";
@@ -78,9 +78,8 @@ import {
 	removeItem,
 	removeLead
 } from "@kxta/sync/item.js";
-import { Pipe } from "../_2/index.js";
-import { RNSR, RNSRPipe } from "./pipes/poitiers/rnrs.js";
-import { translation, TranslationPipe } from "./tools/translate/translation.js";
+import { RNSR, RNSRPipeline } from "./pipes/poitiers/rnrs.js";
+import { translation, TranslationPipeline } from "./tools/translate/translation.js";
 
 
 /**
@@ -91,18 +90,18 @@ const Budget = 45*60*1000; // ms
 /**
  * The discovery pipelines, in the order they run, each with the feed of the changes it makes to its leads.
  */
-const Pipelines: readonly (readonly [Pipe, () => Feed<Change>])[] = [
+const Pipelines: readonly (readonly [Pipeline, () => Feed<Change>])[] = [
 
-	[RNSRPipe, RNSR]
+	[RNSRPipeline, RNSR]
 
 ];
 
 /**
  * The curation pipelines, stating the derived leads complementing the leads of discovery.
  */
-const Curators: readonly Pipe[] = [
+const Curators: readonly Pipeline[] = [
 
-	TranslationPipe
+	TranslationPipeline
 
 ];
 
@@ -119,7 +118,7 @@ const logger = log(import.meta.url);
  */
 type Statement = {
 
-	readonly pipeline: Pipe
+	readonly pipeline: Pipeline
 	readonly id: Reference
 	readonly authority: boolean
 	readonly fragment: Fragment<typeof Unit>
@@ -161,7 +160,7 @@ async function discover(deadline: AbortSignal): Promise<void> {
 /**
  * Runs a discovery pipeline unless the deadline is past.
  */
-async function attempt(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSignal): Promise<void> {
+async function attempt(pipeline: Pipeline, feed: () => Feed<Change>, deadline: AbortSignal): Promise<void> {
 
 	if ( deadline.aborted ) {
 
@@ -180,9 +179,9 @@ async function attempt(pipeline: Pipe, feed: () => Feed<Change>, deadline: Abort
  *
  * The changes a pipeline made before failing are left on its leads, and reach downstream through {@link listDue}.
  */
-async function drain(pipeline: Pipe, feed: () => Feed<Change>, deadline: AbortSignal): Promise<void> {
+async function drain(pipeline: Pipeline, feed: () => Feed<Change>, deadline: AbortSignal): Promise<void> {
 
-	await service(createStore).insert({ entry: pipeline.id, shape: Pipe, state: pipeline }); // follow the code
+	await service(createStore).insert({ entry: pipeline.id, shape: Pipeline, state: pipeline }); // follow the code
 
 	const scan = await openScan(pipeline.id);
 
@@ -229,7 +228,7 @@ async function settle(units: readonly Reference[], deadline: AbortSignal): Promi
 
 	const store = service(createStore);
 
-	await Promise.all(Curators.map(pipeline => store.insert({ entry: pipeline.id, shape: Pipe, state: pipeline })));
+	await Promise.all(Curators.map(pipeline => store.insert({ entry: pipeline.id, shape: Pipeline, state: pipeline })));
 
 	// cut off ahead of the stages, so that a unit in progress is composed whole
 
