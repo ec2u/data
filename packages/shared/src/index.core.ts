@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { geo, WGSPoint } from "@kxta/open/geo.js";
 import { dictionary } from "@grafctory/blue/dictionary";
 import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
 import { iri, markdown, text } from "@grafctory/blue/string";
@@ -27,6 +26,7 @@ import { createNamespace, resolve } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import type { Reference } from "@grafctory/qest/state";
+import { geo, WGSPoint } from "@kxta/open/geo.js";
 
 
 export const LabelLength = 100;
@@ -40,44 +40,52 @@ export const base = "https://data.ec2u.eu/"; // the EC2U Knowledge Hub id space
 
 export const ec2u = createNamespace(resolve(base, "terms#"), [
 
-	"Page",
-	"Resource",
 	"Dataset",
+	"Resource",
+
 	"University",
-	"Organization",
-	"Person",
 	"Unit",
-	"Taxonomy",
-	"Concept",
-	"Event",
-	"Document",
 	"Program",
 	"Course",
 	"Offering",
+	"Document",
+	"Event",
+
+	"Organization",
+	"Person",
+
+	"Taxonomy",
+	"Concept",
+	"Agent",
 
 	"generated",
 	"harvested",
+	"dataset",
+	"university",
+
+	"agent",
+	"target",
+
+	"inception",
+	"students",
+	"city",
+	"country",
+
+	"inProgram",
+	"term",
+	"year",
+
 	"version",
+
+	// !!! legacy pipelines
+
+	"Page",
+
 	"source",
 	"digest",
 	"fetched",
 	"crawled",
-	"embedding",
-
-	"year",
-	"term",
-	"inProgram",
-
-	"inception",
-	"students",
-
-	"city",
-	"country",
-
-	"dataset",
-	"resource",
-
-	"university"
+	"embedding"
 
 ]);
 

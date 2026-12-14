@@ -16,20 +16,18 @@
 
 export * from "./index.core.js"; // ;( ahead of the imports below, which reach back here through import cycles
 
+import { Agent } from "@ec2u/data-shared/agents/index.js";
 import { Organization } from "@ec2u/data-shared/organizations/index.js";
 import { Resource } from "@ec2u/data-shared/resources/index.js";
-import { University } from "@ec2u/data-shared/universities/index.js";
 import { EuroSciVocConcept } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
 import { dct } from "@ec2u/data-shared/vocabularies/dct.js";
 import { dictionary } from "@grafctory/blue/dictionary";
 import { reference } from "@grafctory/blue/reference";
-import { multiple, nonempty, optional, required, resource } from "@grafctory/blue/resource";
+import { multiple, optional, required, resource } from "@grafctory/blue/resource";
 import { date, markdown, text } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
-import { resolve } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
-import type { Reference } from "@grafctory/qest/state";
 import { base, EC2U, ec2u, Entity, licenses, rdfs } from "./index.core.js";
 
 
@@ -59,7 +57,6 @@ export const datasets = immutable({
 
 export type Datasets = State<typeof Datasets>;
 export type Dataset = State<typeof Dataset>;
-export type Pipeline = State<typeof Pipeline>
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -157,6 +154,20 @@ export function Dataset() {
 			`
 		}),
 
+
+		agents: multiple(reference(Agent), {
+
+			foreign: true,
+
+			forward: ec2u.agent,
+
+			name: "Source Agents",
+			description: dedent`
+				Automated processes feeding the dataset.
+			`
+
+		}),
+
 		resources: multiple(reference(Resource), {
 
 			foreign: true,
@@ -165,52 +176,7 @@ export function Dataset() {
 
 			description: "Resources published in the dataset."
 
-		})
-
-	});
-}
-
-export function Pipeline() {
-	return resource(Entity, {
-
-		space: ec2u,
-
-		name: "EC2U Pipeline",
-		description: "Ingestion pipeline feeding the datasets of the EC2U Knowledge Hub."
-
-	}, {
-
-		university: optional(reference(University), {
-
-			name: "Source University",
-			description: "EC2U university publishing the data source the pipeline ingests."
-
 		}),
 
-		datasets: nonempty(reference(Dataset), {
-
-			forward: ec2u.dataset,
-
-			name: "Target Datasets",
-			description: "Datasets publishing the resources the pipeline ingests."
-
-		})
-
 	});
-}
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * Identifies a pipeline.
- *
- * @param code The code naming the pipeline, unique among all pipelines whatever the dataset their leads describe
- *
- * @returns The identifier of the pipeline named `code`
- */
-export function getPipelineId(code: string): Reference {
-
-	return resolve(base, `/pipelines/${encodeURIComponent(code)}`);
-
 }

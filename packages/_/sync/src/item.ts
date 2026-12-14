@@ -25,6 +25,18 @@
  * Any resource may act as a scanner: leads and scans link to it by IRI alone, and are listed from its identifier, so
  * its shape needs no backlinks to them.
  *
+ * The model follows the W3C [PROV-O](https://www.w3.org/TR/prov-o/) provenance ontology in structure, though not in
+ * vocabulary, so its records map onto PROV terms where provenance has to be exchanged:
+ *
+ * - **Entities**: a {@link Lead} is a `prov:Entity` attributed to its scanner (`prov:wasAttributedTo`), and so is the
+ *   resource composed from the leads describing it
+ * - **Activities**: a {@link Scan} and the composition an {@link Item} records are each a `prov:Activity` associated
+ *   with the scanner or composer running it (`prov:wasAssociatedWith`), started at `prov:startedAtTime`
+ * - **Agents**: scanners and composers are `prov:SoftwareAgent` instances; a record standing for one also stands for
+ *   the `prov:Plan` it follows, so the code version that produced a lead is not recorded
+ * - **Origins**: a lead taken from a data source corresponds to `prov:hadPrimarySource`, and one derived from leads
+ *   already stored to `prov:wasDerivedFrom`; neither origin is recorded, only the scanner stating the lead
+ *
  * @module
  */
 
