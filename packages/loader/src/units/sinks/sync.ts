@@ -272,19 +272,25 @@ export function stated(university: Partner): Promise<ReadonlySet<string>> {
  */
 export function complete(university: Partner, pipeline: string): Task<Entry, Delta> {
 
-	return entries => pipe(
-		(items(entries))
-		(fork(analysis, entries => pipe(
+	return entries => {
+
+		const harvested = new Date().toISOString();
+
+		return pipe(
 			(items(entries))
-			(translate(university, pipeline))
-			(classify(pipeline))
-		)))
-		(map(staff))
-		(tee(
-			define(),
-			heads()
-		))
-	);
+			(fork(analysis, entries => pipe(
+				(items(entries))
+				(translate(university, pipeline))
+				(classify(pipeline))
+			)))
+			(map(staff))
+			(tee(
+				define(harvested),
+				heads()
+			))
+		);
+
+	};
 
 
 	/**
@@ -318,13 +324,13 @@ export function complete(university: Partner, pipeline: string): Task<Entry, Del
 		});
 	}
 
-	function define(): Task<Staffed, Delta> {
+	function define(harvested: string): Task<Staffed, Delta> {
 
 		return staffed => pipe(
 			(items(staffed))
 			(map(state))
 			(validate(Unit))
-			(map(unit => delta(unit.id, Unit, unit)))
+			(map(unit => delta(unit.id, Unit, { ...unit, harvested })))
 		);
 
 

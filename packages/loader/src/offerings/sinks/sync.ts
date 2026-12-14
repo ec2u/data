@@ -353,20 +353,26 @@ export async function stated(source: Reference): Promise<ReadonlySet<string>> {
  */
 export function complete(source: Reference, pipeline: string): Task<Entry, Delta> {
 
-	return entries => pipe(
-		(items(entries))
-		(fork(analysis, entries => pipe(
+	return entries => {
+
+		const harvested = new Date().toISOString();
+
+		return pipe(
 			(items(entries))
-			(translate(pipeline))
-			(classify(pipeline))
-		)))
-		(map(attach))
-		(tee(
-			define(),
-			providers(),
-			instructors()
-		))
-	);
+			(fork(analysis, entries => pipe(
+				(items(entries))
+				(translate(pipeline))
+				(classify(pipeline))
+			)))
+			(map(attach))
+			(tee(
+				define(harvested),
+				providers(),
+				instructors()
+			))
+		);
+
+	};
 
 
 	/**
@@ -401,7 +407,7 @@ export function complete(source: Reference, pipeline: string): Task<Entry, Delta
 
 	}
 
-	function define(): Task<Attached, Delta> {
+	function define(harvested: string): Task<Attached, Delta> {
 		return attached => pipe(
 			(items(attached))
 			(when(({ draft }) => draft.kind === "program",
@@ -409,13 +415,13 @@ export function complete(source: Reference, pipeline: string): Task<Entry, Delta
 					(items(programs))
 					(map(attached => state(source, attached)))
 					(validate(Program))
-					(map((program): Delta => delta(program.id, Program, program)))
+					(map((program): Delta => delta(program.id, Program, { ...program, harvested })))
 				),
 				courses => pipe(
 					(items(courses))
 					(map(attached => state(source, attached)))
 					(validate(Course))
-					(map((course): Delta => delta(course.id, Course, course)))
+					(map((course): Delta => delta(course.id, Course, { ...course, harvested })))
 				)
 			))
 		);
