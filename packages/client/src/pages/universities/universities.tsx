@@ -38,7 +38,6 @@ import { integer } from "@grafctory/tile/types/integer";
 import { year } from "@grafctory/tile/types/year";
 import { useEffect } from "preact/hooks";
 import { DatasetLinks } from "../../widgets/datasets/dataset.js";
-import { color } from "../../widgets/datasets/links.js";
 import { Size } from "../../widgets/datasets/size.js";
 import { Failure } from "../../widgets/failure.js";
 import { Page } from "../../widgets/page.js";
@@ -121,7 +120,7 @@ export function UniversitiesPage() {
 			.map(({ id, label, comment, depiction, country }) => <Card key={id} lines={5}
 
 				title={<Link href={id}>{label}</Link>}
-				badge={<Tag color={color(id)} look={"subtle"}>{country.label}</Tag>}
+				badge={<Tag look={"subtle"}>{country.label}</Tag>}
 				image={opt(depiction[0], src => <Image src={src}/>) ?? (comment && <Empty><universities.glyph/></Empty>)}
 
 			>{comment}</Card>)
