@@ -27,7 +27,7 @@ export const pipelines = immutable({
 
 	route: "/pipelines/",
 	label: "Pipelines",
-	glyph: Icon.Workflow
+	glyph: Icon.Cable
 
 });
 
