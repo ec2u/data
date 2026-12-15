@@ -32,7 +32,7 @@ export const TranslationPipeline: Pipeline = immutable({
 
 	id: getPipelineId("units-translation"),
 
-	label: "Units › Translation",
+	label: "Units / Translation",
 
 	dataset: pipelines.id,
 

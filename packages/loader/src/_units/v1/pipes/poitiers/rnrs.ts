@@ -51,7 +51,7 @@ export const RNSRPipeline: Pipeline = immutable({
 
 	id: getPipelineId("units-poitiers-rnsr"),
 
-	label: "Units › Poitiers › RNSR",
+	label: "Units / Poitiers / RNSR",
 
 	dataset: pipelines.id,
 	university: poitiers.id,
