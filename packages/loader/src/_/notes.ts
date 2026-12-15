@@ -26,6 +26,8 @@ import { getResource } from "@grafctory/gear/space";
 export type Notes = Required<Pick<Pipeline, "label" | "title" | "comment" | "description">>
 
 
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 /**
  * Reads the integration notes kept beside a pipeline module.
  *
@@ -75,6 +77,8 @@ export function parseNotes(text: string): Notes {
 
 }
 
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * Reads a value from a front matter block, its continuation lines joined by single spaces.
