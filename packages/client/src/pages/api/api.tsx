@@ -45,67 +45,37 @@ export function APIPage() {
 
 		{api.label}
 
-	</Path>} tray={<Stack space={"spacing075"}>
-
-		<p style={{
-
-			whiteSpace: "pre-line"
-
-		}}>
-
-			Reference documentation for{"\n"}
-			the REST/JSON-LD API exposed{"\n"}
-			by the hub and its data model.
-
-		</p>
-
-		<TOC name={"Contents"} entries={[
-			{ label: "API Endpoints", href: "#api-endpoints" },
-			{
-				label: "Data Model", href: "#data-model", entries: [
-					{ label: "Shapes", href: "#shapes" },
-					{ label: "Datatypes", href: "#datatypes" },
-					{ label: "Prefixes", href: "#prefixes" }
-				]
-			}
-		]}/>
-
-	</Stack>}>
+	</Path>} tray={<TOC name={"Contents"} entries={[
+		{ label: "Endpoints", href: "#endpoints" },
+		{ label: "Shapes", href: "#shapes" },
+		{ label: "Datatypes", href: "#datatypes" },
+		{ label: "Prefixes", href: "#prefixes" }
+	]}/>}>
 
 		<Stack space={"spacing200"}>
 
 			<Stack space={"spacing100"}>
-				<h2 id={"api-endpoints"}>API Endpoints</h2>
+				<h2 id={"endpoints"}>Endpoints</h2>
 				<p>Paths of the API resources, with their shapes.</p>
 				<APIEndpoints endpoints={endpoints} lexicon={lexicon}/>
 			</Stack>
 
 			<Stack space={"spacing100"}>
+				<h2 id={"shapes"}>Shapes</h2>
+				<p>Structures of the API resources, by inheritance.</p>
+				<APIShapes endpoints={endpoints} lexicon={lexicon}/>
+			</Stack>
 
-				<h2 id={"data-model"}>Data Model</h2>
+			<Stack space={"spacing100"}>
+				<h2 id={"datatypes"}>Datatypes</h2>
+				<p>Types of plain values, by kind.</p>
+				<APIDatatypes lexicon={lexicon}/>
+			</Stack>
 
-				<Stack space={"spacing200"}>
-
-					<Stack space={"spacing075"}>
-						<h3 id={"shapes"}>Shapes</h3>
-						<p>Structures of the API resources, by inheritance.</p>
-						<APIShapes endpoints={endpoints} lexicon={lexicon}/>
-					</Stack>
-
-					<Stack space={"spacing075"}>
-						<h3 id={"datatypes"}>Datatypes</h3>
-						<p>Types of plain values, by kind.</p>
-						<APIDatatypes lexicon={lexicon}/>
-					</Stack>
-
-					<Stack space={"spacing075"}>
-						<h3 id={"prefixes"}>Prefixes</h3>
-						<p>Abbreviations of IRIs, with their namespaces.</p>
-						<APIPrefixes lexicon={lexicon}/>
-					</Stack>
-
-				</Stack>
-
+			<Stack space={"spacing100"}>
+				<h2 id={"prefixes"}>Prefixes</h2>
+				<p>Abbreviations of IRIs, with their namespaces.</p>
+				<APIPrefixes lexicon={lexicon}/>
 			</Stack>
 
 		</Stack>
