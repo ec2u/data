@@ -16,13 +16,16 @@
 
 import { base, Dataset, ec2u, EC2U, licenses } from "@ec2u/data-shared";
 import { reference } from "@grafctory/blue/reference";
-import { multiple, nonempty, resource } from "@grafctory/blue/resource";
+import { dictionary } from "@grafctory/blue/dictionary";
+import { multiple, nonempty, optional, resource } from "@grafctory/blue/resource";
+import { markdown } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import { resolve } from "@grafctory/core/resource";
 import { immutable } from "@grafctory/core/values";
 import { Resource } from "../resources/index.js";
 import { dedent } from "@grafctory/core/strings";
 import type { Reference } from "@grafctory/qest/state";
+import { dct } from "../vocabularies/dct.js";
 
 
 export const pipelines = immutable({
@@ -67,6 +70,22 @@ export function Pipeline() {
 		`
 
 	}, {
+
+		description: optional(dictionary(markdown(), {
+
+			uniqueLang: true,
+			hasLanguage: ["en"]
+
+		}), {
+
+			forward: dct.description,
+
+			name: "Description",
+			description: dedent`
+				Integration notes of the pipeline, stating the sources it reads, how it reads them and their history.
+			`
+
+		}),
 
 		targets: nonempty(reference(Dataset), {
 

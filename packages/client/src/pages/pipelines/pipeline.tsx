@@ -52,7 +52,7 @@ export function PipelinePage() {
 			id: {},
 
 			label: {},
-			comment: {},
+			description: {},
 
 			university: { id: {}, altLabel: {} },
 			targets: { id: {}, label: {} }
@@ -113,11 +113,11 @@ export function PipelinePage() {
 		blank: () => <Empty look={"subtle"}><pipelines.glyph/></Empty>,
 		error: ({ state }) => <Failure problem={state}><Empty><pipelines.glyph/></Empty></Failure>,
 
-		ready: ({ state: { label, comment } }) => <>
+		ready: ({ state: { label, description } }) => <>
 
 			<Heading>{label}</Heading>
 
-			{opt(comment, text => <Markdown>{text}</Markdown>)}
+			{opt(description, text => <Markdown>{text}</Markdown>)}
 
 		</>
 

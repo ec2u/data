@@ -22,6 +22,7 @@ import { immutable } from "@grafctory/core/values";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { type Fragment, getLeadId, insertLead, lookupLead, removeLead } from "@kxta/sync/item.js";
+import { getNotes } from "../../../../_/notes.js";
 import { translateUnit } from "./index.js";
 
 
@@ -32,7 +33,8 @@ export const TranslationPipeline: Pipeline = immutable({
 
 	id: getPipelineId("units-translation"),
 
-	label: "Units / Translation",
+	label: "Units / EC2U / Translation",
+	...await getNotes(import.meta.url),
 
 	dataset: pipelines.id,
 

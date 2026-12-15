@@ -40,6 +40,7 @@ import {
 	removeLead
 } from "@kxta/sync/item.js";
 import { getPipelineId, Pipeline, pipelines } from "@ec2u/data-shared/pipelines/index.js";
+import { getNotes } from "../../../../_/notes.js";
 import { execute } from "../../../../index.core.js";
 import { pinUnitId } from "../../tools/pin/index.js";
 
@@ -52,6 +53,7 @@ export const RNSRPipeline: Pipeline = immutable({
 	id: getPipelineId("units-poitiers-rnsr"),
 
 	label: "Units / Poitiers / RNSR",
+	...await getNotes(import.meta.url),
 
 	dataset: pipelines.id,
 	university: poitiers.id,

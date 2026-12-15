@@ -1,14 +1,20 @@
 ---
 title: Units › Poitiers › RNSR
-summary: Discovery pipeline reading the RNSR register for the research units of Poitiers University
+summary: Lists the research units Université de Poitiers supervises, from the open data export of the French national
+  register of research structures (RNSR). Each unit is stated with its name and type in French, its acronym, website,
+  parent structures and broad EuroSciVoc fields.
 description: How the RNSR pipeline states the research structures Poitiers University supervises as leads on units.
 status: planned
 ---
 
+Lists the research units Université de Poitiers supervises, as the French national register of research structures
+(RNSR) records them: their names, types, acronyms, websites, parent structures and broad scientific fields. English
+names are left to the translation pipeline.
+
 # 2026-12-11 – RNSR Register
 
-Units are read from the JSON export of the French national register of research structures (RNSR), filtered to the
-structures Université de Poitiers is a supervising body (`tutelle`) of, with one unit fragment per structure.
+Units are read from the JSON export of the RNSR register, filtered to the structures Université de Poitiers is a
+supervising body (`tutelle`) of, with one unit fragment per structure.
 
 | Source                                                                   | Description                                      |
 |--------------------------------------------------------------------------|--------------------------------------------------|
