@@ -15,7 +15,7 @@
  */
 
 export { type Endpoints, getEndpointAnchor } from "./endpoints.core.js";
-export { getShapeName } from "./shapes.core.js";
+export { getShapeId, getShapeName } from "./shapes.core.js";
 
 export { APIEndpoints } from "./endpoints.js";
 export { APIShapes } from "./shapes.js";

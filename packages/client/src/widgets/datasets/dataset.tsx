@@ -17,7 +17,8 @@
 import { base, Dataset } from "@ec2u/data-shared";
 import { Pipelines, pipelines } from "@ec2u/data-shared/pipelines/index.js";
 import { Resources } from "@ec2u/data-shared/resources/index.js";
-import { getEndpointAnchor } from "@kxta/tile-api";
+import { lexicon } from "@ec2u/data-shared/vocabularies/index.js";
+import { type Endpoints, getShapeId } from "@kxta/tile-api";
 import { Markdown } from "@grafctory/clay-markdown";
 import { Button } from "@grafctory/clay-widgets/button";
 import { Empty } from "@grafctory/clay-widgets/empty";
@@ -127,8 +128,9 @@ export function DatasetLinks() {
 /**
  * Creates the introduction to the dataset listed by a catalogue.
  *
- * Shows what the dataset holds, the terms it is published under and links to the API endpoint serving its resources, at
- * the catalogue route carrying the `;meta` annex, where {@link DatasetLinks} leads back to the listed data.
+ * Shows what the dataset holds, the terms it is published under and the API endpoints serving it, each linked to the
+ * documentation of its shape, at the catalogue route carrying the `;meta` annex, where {@link DatasetLinks} leads back
+ * to the listed data.
  *
  * @param options The view configuration
  *
@@ -152,7 +154,7 @@ export function DatasetPage({
 	about: About
 
 	/**
-	 * The route of the API documentation, whose endpoints table the endpoint serving the dataset is linked to.
+	 * The route of the API documentation, under which the page documenting the shape each endpoint serves is linked.
 	 */
 	models: string
 
@@ -248,9 +250,9 @@ export function DatasetPage({
 				},
 
 				{
-					Endpoint: href in endpoints
-						? <Link href={`${models}#${getEndpointAnchor(href)}`}>{href}</Link>
-						: undefined
+					Endpoints: opt(served(href), routes => <ul>{routes.map(([route, shape]) => <li key={route}>{
+						opt(getShapeId(endpoints, lexicon, shape), id => <Link href={`${models}${id}`}>{route}</Link>) ?? route
+					}</li>)}</ul>)
 				}
 
 			]}</Infobox>
@@ -286,6 +288,23 @@ export function DatasetPage({
 
 }
 
+
+/**
+ * Lists the API endpoints serving a dataset: the catalogue route itself and the routes of the resources under it.
+ *
+ * @param route The route of the catalogue listing the resources of the dataset
+ *
+ * @returns The endpoints serving the dataset, each with the shape it serves, in API order, or `undefined` if none
+ */
+function served(route: string): Optional<readonly (readonly [string, Endpoints[string]])[]> {
+
+	const routes = Object.entries(endpoints).filter(([endpoint]) =>
+		endpoint === route || endpoint.startsWith(route) && /^[:*]/.test(endpoint.slice(route.length))
+	);
+
+	return routes.length > 0 ? routes : undefined;
+
+}
 
 /**
  * The model of the breakdown of a collection by university, counting its members for each university they are

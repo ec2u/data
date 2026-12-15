@@ -56,8 +56,8 @@ export const endpoints: Endpoints = {
 	"/pipelines/:code": Pipeline,
 
 	"/taxonomies/": Taxonomies,
-	"/taxonomies/:taxonomy": Taxonomy,
-	"/taxonomies/:taxonomy/*concept": Concept,
+	"/taxonomies/:code": Taxonomy,
+	"/taxonomies/:code/*path": Concept,
 
 	"/resources/": Resources
 
