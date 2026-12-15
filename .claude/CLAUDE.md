@@ -48,6 +48,11 @@ catalogue of pipelines shows, and the body as the description its own page shows
 Size the summary to fill the three lines of a catalogue card, about 250 to 300 characters, continued on lines indented
 by two spaces.
 
+Such a pipeline reads one source for good, and a new source gets a pipeline of its own, so its notes carry no version
+sections. They hold, in order, the intro, the sources table, the details of how the source is read, and a closing
+`# History` holding the change log alone, newest first. The version sections below apply to the legacy pipes, which
+replaced their sources over the years.
+
 ## Structure
 
 - **Front matter** — YAML with `title`, `summary`, `description`, and `status` (`active`, or `planned` for a source not

@@ -15,8 +15,6 @@ every translation is flagged as generated.
 > This pipeline uses a large language model (Google Gemini) to translate the texts it states. Its translations are
 > flagged as AI-generated content, as the [AI Content Notice](/about/legal/ai) explains.
 
-# 2026-12-11 – Unit Translation
-
 Units are read from the store as composed from the leads of the other pipelines, with no external source, and their
 local name and description are translated to English with a language model where no source states them in English.
 
@@ -32,5 +30,7 @@ translation and flagged as generated, so that composition merges the translation
 The lead is redone only when the local texts it was translated from change, and deleted once a source states the
 English texts itself or the unit has nothing left to translate. A translation that fails leaves the lead as it stands,
 to be tried again on a later run.
+
+# History
 
 - **2026-12-11** – initial integration

@@ -11,8 +11,6 @@ Lists the research units Université de Poitiers supervises, as the French natio
 (RNSR) records them: their names, types, acronyms, websites, parent structures and broad scientific fields. English
 names are left to the translation pipeline.
 
-# 2026-12-11 – RNSR Register
-
 Units are read from the JSON export of the RNSR register, filtered to the structures Université de Poitiers is a
 supervising body (`tutelle`) of, with one unit fragment per structure.
 
@@ -49,6 +47,8 @@ reaches every unit it affects on the next scan, with no version number to bump b
 
 Once a scan completes, the pipeline deletes its leads for the structures the export no longer lists, unless the export
 lists far fewer structures than before. It never removes a unit, which the reaper does once no lead backs it.
+
+# History
 
 - **2026-12-11** – websites offered on leads as follow-up pages
 - **2026-12-11** – units published by composition, with English names translated by curation
