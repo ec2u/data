@@ -22,11 +22,13 @@ import { type Unit, units } from "@ec2u/data-shared/units/index.js";
 import { type Nullable, opt } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
+import { createStore } from "@grafctory/data-store";
 import { fetch } from "@grafctory/data-url";
 import { type Feed, pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { toSet } from "@grafctory/flow/sinks";
+import { each, toSet } from "@grafctory/flow/sinks";
 import { chain, flat, fork, map, tee } from "@grafctory/flow/tasks";
+import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
@@ -131,7 +133,7 @@ const logger = log(import.meta.url);
 if ( import.meta.main ) {
 	await execute(() => pipe(
 		(items(RNSR()))
-		(toSet())
+		(each(logger.info))
 	));
 }
 
@@ -169,12 +171,13 @@ type Structure = {
 /**
  * Creates the discovery pipeline for the French national register of research structures (RNSR).
  *
- * Retrieves the export of the research structures Poitiers University supervises and keeps one claim per structure,
- * identified by its national structure number. Names and types are stated in French, as the register states
- * them; the acronym, the website and the register record are carried over. Scientific domains are stated as the
- * EuroSciVoc fields they span; a domain missing from the mapping is logged and left out. Parent structures are named
- * by the identifiers of their own claims, to be resolved once claims are grouped into items. An export that fails to
- * be retrieved or parsed fails the run, changing no claim at all.
+ * Stores the pipeline description as the code states it, then retrieves the export of the research structures
+ * Poitiers University supervises and keeps one claim per structure, identified by its national structure number.
+ * Names and types are stated in French, as the register states them; the acronym, the website and the register record
+ * are carried over. Scientific domains are stated as the EuroSciVoc fields they span; a domain missing from the
+ * mapping is logged and left out. Parent structures are named by the identifiers of their own claims, to be resolved
+ * once claims are grouped into items. An export that fails to be retrieved or parsed fails the run, changing no claim
+ * at all.
  *
  * @returns A feed of the identifiers of the claims stated for the first time, stated again with changed content, or
  * withdrawn as the register no longer lists their structure
@@ -182,7 +185,7 @@ type Structure = {
 export function RNSR(): Feed<Reference> {
 
 	return pipe(
-		(items(DataURL))
+		(items(metadata().then(() => DataURL)))
 		(fetch())
 		(flat((json<readonly Structure[]>())))
 		(tee(
@@ -191,6 +194,10 @@ export function RNSR(): Feed<Reference> {
 		))
 	);
 
+
+	async function metadata(): Promise<void> {
+		await service(createStore).insert({ entry: RNSRPipeline.id, shape: Pipeline, state: RNSRPipeline });
+	}
 
 	function insert(): Task<Structure, Reference> {
 		return fork(Concurrency, flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
