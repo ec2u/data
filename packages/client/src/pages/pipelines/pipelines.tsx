@@ -36,7 +36,6 @@ import { useTally } from "@grafctory/tile/tally";
 import { useEffect } from "preact/hooks";
 import { ec2u, TallyOptions } from "../../index.core.js";
 import { DatasetLinks } from "../../widgets/datasets/dataset.js";
-import { color } from "../../widgets/datasets/links.js";
 import { Size } from "../../widgets/datasets/size.js";
 import { Failure } from "../../widgets/failure.js";
 import { Feedback } from "../../widgets/feedback.js";
@@ -138,7 +137,7 @@ export function PipelinesPage() {
 			{state.map(({ id, label, comment, university }) => <Card key={id} lines={3}
 
 				title={<Link href={id}>{label}</Link>}
-				badge={<Tag color={color(university?.id)} look={"subtle"}>{university?.altLabel ?? "EC2U"}</Tag>}
+				badge={<Tag look={"subtle"}>{university?.altLabel ?? "EC2U"}</Tag>}
 				image={comment && <Empty><pipelines.glyph/></Empty>}
 
 			>{comment}</Card>)}
