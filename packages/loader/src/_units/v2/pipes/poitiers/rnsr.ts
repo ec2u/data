@@ -22,13 +22,11 @@ import { type Unit, units } from "@ec2u/data-shared/units/index.js";
 import { type Nullable, opt } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
-import { createStore } from "@grafctory/data-store";
 import { fetch } from "@grafctory/data-url";
 import { type Feed, pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { each, toSet } from "@grafctory/flow/sinks";
-import { chain, flat, fork, map, mix, tee } from "@grafctory/flow/tasks";
-import { service } from "@grafctory/gear";
+import { chain, flat, fork, map, tee } from "@grafctory/flow/tasks";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
@@ -171,8 +169,7 @@ type Structure = {
 /**
  * Creates the discovery pipeline for the French national register of research structures (RNSR).
  *
- * Runs two processes side by side. The first stores the pipeline description as the code states it. The second
- * retrieves the export of the research structures Poitiers University supervises and keeps one claim per structure,
+ * Retrieves the export of the research structures Poitiers University supervises and keeps one claim per structure,
  * identified by its national structure number. Names and types are stated in French, as the register states them; the
  * acronym, the website and the register record are carried over. Scientific domains are stated as the EuroSciVoc
  * fields they span; a domain missing from the mapping is logged and left out. Parent structures are named by the

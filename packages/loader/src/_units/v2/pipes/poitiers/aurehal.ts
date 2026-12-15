@@ -145,15 +145,14 @@ type Answer = {
 /**
  * Creates the discovery pipeline for auréHal, the directory of research structures of the French open archive HAL.
  *
- * Stores the pipeline description as the code states it, then walks the tree of valid structures under Poitiers
- * University level by level, down to the last one, and keeps one claim per structure, identified by its auréHal
- * identifier. Names are stated in French and, where auréHal follows them with a translation, in English; names and
- * acronyms are cleared of the trailing brackets naming Poitiers or repeating a unit code of the structure. The first
- * unit code is stated as identifier and the structure type as its French label, an unmapped type being logged and
- * left out. Parent structures within the tree are named by the identifiers of their own claims, to be resolved once
- * claims are grouped into items. Claims are never preferred, as the national register of research structures states
- * the same units where both list them. A page that fails to be retrieved or parsed fails the run, changing no claim
- * at all.
+ * Walks the tree of valid structures under Poitiers University level by level, down to the last one, and keeps one
+ * claim per structure, identified by its auréHal identifier. Names are stated in French and, where auréHal follows
+ * them with a translation, in English; names and acronyms are cleared of the trailing brackets naming Poitiers or
+ * repeating a unit code of the structure. The first unit code is stated as identifier and the structure type as its
+ * French label, an unmapped type being logged and left out. Parent structures within the tree are named by the
+ * identifiers of their own claims, to be resolved once claims are grouped into items. Claims are never preferred, as
+ * the national register of research structures states the same units where both list them. A page that fails to be
+ * retrieved or parsed fails the run, changing no claim at all.
  *
  * @returns A feed of the identifiers of the claims stated for the first time, stated again with changed content, or
  * withdrawn as auréHal no longer lists their structure
