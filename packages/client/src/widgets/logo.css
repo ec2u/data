@@ -46,30 +46,21 @@ ec2u-logo {
             block-size: 2.25cap;
         }
 
-        /*
-         * The mark follows the platform scheme unless one is pinned around it, where the pinned rules closing the
-         * sheet win by scope proximity alone, as their selectors weigh exactly the same as these platform rules.
-         */
-
-        @media (prefers-color-scheme: light) {
-            & svg {
-                & > g {
-                    transform: none;
-                }
-                & .outline {
-                    display: none;
-                }
-            }
+        & .flag {
+            stroke: light-dark(transparent, white);
+            stroke-width: 17.74px;
+            stroke-linejoin: round;
+            paint-order: stroke; /* the outline runs behind the flag, showing only outside it */
         }
 
+        /*
+         * The room for the outline follows the platform scheme unless one is pinned around the mark, where the pinned
+         * rules closing the sheet win by scope proximity alone, as their selectors weigh exactly the same as this one.
+         */
+
         @media (prefers-color-scheme: dark) {
-            & svg {
-                & > g {
-                    transform: var(--outlined);
-                }
-                & .outline {
-                    display: inline;
-                }
+            & svg > g {
+                transform: var(--outlined);
             }
         }
 
@@ -107,31 +98,21 @@ ec2u-logo {
 
 /*
  * A scheme pinned on an ancestor, as on the root by a theme switch or on an island, overrides the platform. Each pin
- * sets both the outline and the room it takes, so that where pins nest, the nearest one decides the whole mark.
+ * settles the room for the outline, so that where pins nest, the nearest one decides it.
  */
 
 @scope ([data-scheme="light"]) {
 
-    ec2u-logo > :first-child svg {
-        & > g {
-            transform: none;
-        }
-        & .outline {
-            display: none;
-        }
+    ec2u-logo > :first-child svg > g {
+        transform: none;
     }
 
 }
 
 @scope ([data-scheme="dark"]) {
 
-    ec2u-logo > :first-child svg {
-        & > g {
-            transform: var(--outlined);
-        }
-        & .outline {
-            display: inline;
-        }
+    ec2u-logo > :first-child svg > g {
+        transform: var(--outlined);
     }
 
 }
