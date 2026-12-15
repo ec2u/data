@@ -14,11 +14,15 @@
  * limitations under the License.
  */
 
-import { base, Dataset, EC2U, licenses, Pipeline } from "@ec2u/data-shared";
+import { base, Dataset, ec2u, EC2U, licenses } from "@ec2u/data-shared";
 import { reference } from "@grafctory/blue/reference";
-import { multiple, resource } from "@grafctory/blue/resource";
+import { multiple, nonempty, resource } from "@grafctory/blue/resource";
+import type { State } from "@grafctory/blue/value";
 import { resolve } from "@grafctory/core/resource";
 import { immutable } from "@grafctory/core/values";
+import { Resource } from "../resources/index.js";
+import { dedent } from "@grafctory/core/strings";
+import type { Reference } from "@grafctory/qest/state";
 
 
 export const pipelines = immutable({
@@ -45,6 +49,40 @@ export const pipelines = immutable({
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+export type Pipelines = State<typeof Pipelines>;
+export type Pipeline = State<typeof Pipeline>;
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+export function Pipeline() {
+	return resource(Resource, {
+
+		space: ec2u,
+		class: ec2u.Pipeline,
+
+		name: "EC2U Pipeline",
+		description: dedent`
+			Automated process feeding Knowledge Hub datasets, harvesting external sources or deriving from stored data.
+		`
+
+	}, {
+
+		targets: nonempty(reference(Dataset), {
+
+			forward: ec2u.target,
+			reverse: ec2u.pipeline,
+
+			name: "Target Datasets",
+			description: dedent`
+				Datasets the pipeline feeds.
+			`
+
+		})
+
+	});
+}
+
 export function Pipelines() {
 	return resource(Dataset, {
 
@@ -60,3 +98,16 @@ export function Pipelines() {
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * Identifies a pipeline.
+ *
+ * @param code The code naming the pipeline, unique among all pipelines whatever the datasets they target
+ *
+ * @returns The identifier of the pipeline named `code`
+ */
+export function getPipelineId(code: string): Reference {
+
+	return resolve(pipelines.id, encodeURIComponent(code));
+
+}
