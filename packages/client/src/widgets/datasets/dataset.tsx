@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import { Dataset } from "@ec2u/data-shared";
+import { base, Dataset } from "@ec2u/data-shared";
+import { Pipelines, pipelines } from "@ec2u/data-shared/pipelines/index.js";
 import { Resources } from "@ec2u/data-shared/resources/index.js";
 import { getEndpointAnchor } from "@kxta/tile-api";
 import { Markdown } from "@grafctory/clay-markdown";
@@ -24,15 +25,15 @@ import { Icon } from "@grafctory/clay-widgets/icon";
 import { Infobox } from "@grafctory/clay-widgets/infobox";
 import { Link } from "@grafctory/clay-widgets/link";
 import { useAnnex, useRoute, useRouter } from "@grafctory/clay/router";
-import { isNumber, isObject, isString, opt } from "@grafctory/core";
+import { isNumber, isObject, isOptional, isString, opt, type Optional } from "@grafctory/core";
+import { internalize } from "@grafctory/core/resource";
 import { details, summary } from "@grafctory/core/strings";
 import { useCollection } from "@grafctory/tile/collection";
-import { useCount } from "@grafctory/tile/count";
 import { useMembers } from "@grafctory/tile/members";
 import { useResource } from "@grafctory/tile/resource";
 import { date } from "@grafctory/tile/types/date";
 import { integer } from "@grafctory/tile/types/integer";
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useEffect } from "preact/hooks";
 import { endpoints } from "../../pages/api/_.js";
 import { Failure } from "../failure.js";
@@ -41,6 +42,11 @@ import { address, links } from "./links.js";
 
 
 const MetaAnnex = "meta";
+
+/**
+ * The route of the catalogue listing the pipelines, root-relative as the routes of the other catalogues.
+ */
+const PipelinesRoute = internalize(base, pipelines.id);
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -180,35 +186,26 @@ export function DatasetPage({
 
 	});
 
-	const resources = useCount(useCollection({
-
-		entry: href,
-		shape: Dataset,
-		field: "resources"
-
-	}));
-
-	const breakdown = useMembers(useCollection({
+	const resources = useMembers(useCollection({
 
 		entry: "/resources/",
 		shape: Resources,
 
 		scope: { "?dataset": [href] }
 
-	}), {
+	}), { model: BreakdownModel });
 
-		model: {
+	const feeders = useCollection({
 
-			"university=university": {
-				id: {},
-				altLabel: {}
-			},
+		entry: "/pipelines/",
+		shape: Pipelines,
+		field: "resources",
 
-			"size=count:": {}
-
-		}
+		scope: { "?targets": [href] }
 
 	});
+
+	const pipelines = useMembers(feeders, { model: BreakdownModel });
 
 
 	const title = resource({
@@ -221,16 +218,11 @@ export function DatasetPage({
 	});
 
 
-	const universities = breakdown({
-
-		ready: ({ state }) => [...state.filter(isUniversityRow)] // copy, as rows are shared
-			.sort((x, y) => x.university.altLabel.localeCompare(y.university.altLabel))
-			.map(({ university, size }) => ({
-				label: <Link href={href} query={{ university: university.id }}>{university.altLabel}</Link>,
-				value: integer.format(size)
-			}))
-
-	}) ?? [];
+	const breakdown = resources({
+		ready: ({ state: resources }) => pipelines({
+			ready: ({ state: pipelines }) => rows(resources, pipelines)
+		})
+	});
 
 
 	useEffect(() => router({ title }), [title]);
@@ -259,16 +251,7 @@ export function DatasetPage({
 					Endpoint: href in endpoints
 						? <Link href={`${models}#${getEndpointAnchor(href)}`}>{href}</Link>
 						: undefined
-				},
-
-				[
-					{
-						label: universities.length > 0 ? <strong>Resources</strong> : "Resources",
-						value: resources({ ready: ({ state }) => integer.format(state) })
-					},
-
-					...universities
-				]
+				}
 
 			]}</Infobox>
 
@@ -295,6 +278,8 @@ export function DatasetPage({
 
 			{opt(details(description), more => <Markdown>{more}</Markdown>)}
 
+			{opt(breakdown, rows => <Breakdown catalogue={href} rows={rows}/>)}
+
 		</>
 
 	})}</Page>;
@@ -303,11 +288,27 @@ export function DatasetPage({
 
 
 /**
- * A row of the breakdown of the resources of a dataset, counting the ones associated with a university.
+ * The model of the breakdown of a collection by university, counting its members for each university they are
+ * associated with, and for none.
  */
-type UniversityRow = {
+const BreakdownModel = {
 
-	readonly university: {
+	"university=university": {
+		id: {},
+		altLabel: {}
+	},
+
+	"size=count:": {}
+
+};
+
+/**
+ * A row of the breakdown of a collection by university, counting the members associated with the university it names,
+ * or with no university if it names none.
+ */
+type BreakdownRow = {
+
+	readonly university?: {
 		readonly id: string
 		readonly altLabel: string
 	}
@@ -317,18 +318,156 @@ type UniversityRow = {
 };
 
 /**
- * Checks if a value is a breakdown row naming the university it counts, as opposed to the one counting the resources
- * associated with no university.
+ * A row of the breakdown of a dataset, counting its resources and the pipelines feeding it for a university, or for
+ * no university if it names none.
  */
-function isUniversityRow(value: unknown): value is UniversityRow {
+type Row = {
+
+	readonly university?: BreakdownRow["university"]
+
+	readonly resources: number
+	readonly pipelines: number
+
+};
+
+
+/**
+ * Checks if a value is a row of the breakdown of a collection by university.
+ */
+function isBreakdownRow(value: unknown): value is BreakdownRow {
 	return isObject(value, {
 
-		university: university => isObject(university, {
+		university: university => isOptional(university, university => isObject(university, {
 			id: isString,
 			altLabel: isString
-		}),
+		})),
 
 		size: isNumber
 
 	});
 }
+
+/**
+ * Merges the breakdowns of the resources of a dataset and of the pipelines feeding it into rows by university, skipping
+ * any breakdown row of unexpected shape.
+ *
+ * @returns The row for no university, if either breakdown counts any member associated with none, followed by one row
+ *   for each university either breakdown names, sorted by university name
+ */
+function rows(resources: readonly unknown[], pipelines: readonly unknown[]): readonly Row[] {
+
+	const resourceRows = resources.filter(isBreakdownRow);
+	const pipelineRows = pipelines.filter(isBreakdownRow);
+
+	const universities = new Map([...resourceRows, ...pipelineRows].map(({ university }) => [university?.id, university]));
+
+	const size = (breakdown: readonly BreakdownRow[], id: Optional<string>) =>
+		breakdown.find(({ university }) => university?.id === id)?.size ?? 0;
+
+	return [...universities.entries()]
+
+		.map(([id, university]) => ({
+			university,
+			resources: size(resourceRows, id),
+			pipelines: size(pipelineRows, id)
+		}))
+
+		.sort((x, y) => x.university === undefined ? -1 : y.university === undefined ? 1
+			: x.university.altLabel.localeCompare(y.university.altLabel)
+		);
+
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * Tabulates the resources of a dataset and the pipelines feeding it by university, closing on their totals.
+ */
+function Breakdown({
+
+	catalogue,
+	rows
+
+}: {
+
+	/**
+	 * The route of the catalogue listing the resources of the dataset, which each resource count links to, narrowed on
+	 * the university of its row.
+	 */
+	catalogue: string
+
+	/**
+	 * The rows of the breakdown, in display order.
+	 */
+	rows: readonly Row[]
+
+}) {
+
+	const total = (key: "resources" | "pipelines") => rows.reduce((sum, row) => sum+row[key], 0);
+
+	const feeders = { targets: catalogue };
+
+	return <table>
+
+		<thead>
+			<tr>
+				<th>University</th>
+				<th style={Count}>Resources</th>
+				<th style={Count}>Pipelines</th>
+				<th/>
+			</tr>
+		</thead>
+
+		<tbody>{rows.map(({ university, resources, pipelines }) => {
+
+			const owner = { university: university?.id ?? "null" }; // the null option matches resources with no university
+
+			return <tr key={university?.id ?? ""}>
+				<td style={Label}>{university === undefined
+					? <Link href={"/"}>EC2U</Link>
+					: <Link href={university.id}>{university.altLabel}</Link>
+				}</td>
+				<td style={Count}>{count(resources, catalogue, owner)}</td>
+				<td style={Count}>{count(pipelines, PipelinesRoute, { ...owner, ...feeders })}</td>
+				<td/>
+			</tr>;
+
+		})}</tbody>
+
+		<tfoot>
+			<tr>
+				<th>Total</th>
+				<th style={Count}>{count(total("resources"), catalogue)}</th>
+				<th style={Count}>{count(total("pipelines"), PipelinesRoute, feeders)}</th>
+				<th/>
+			</tr>
+		</tfoot>
+
+	</table>;
+
+}
+
+/**
+ * Renders a count as a link to the catalogue listing what it counts.
+ *
+ * @param value The count to be rendered
+ * @param href The route of the catalogue
+ * @param query The criteria narrowing the catalogue to the members counted
+ *
+ * @returns A link to the catalogue narrowed by `query`, or the plain count if it is zero, as the catalogue would list
+ *   nothing
+ */
+function count(value: number, href: string, query?: { readonly [name: string]: string }): ComponentChildren {
+	return value === 0 ? integer.format(value) : <Link href={href} query={query}>{integer.format(value)}</Link>;
+}
+
+/**
+ * The style of a cell holding a university name, kept on a single line as header cells are.
+ */
+const Label: JSX.CSSProperties = { whiteSpace: "nowrap" };
+
+/**
+ * The style of a cell holding a count, aligned on its units digit so counts of different lengths line up.
+ */
+const Count: JSX.CSSProperties = { textAlign: "end" };
