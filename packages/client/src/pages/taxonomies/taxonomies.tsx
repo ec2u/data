@@ -21,7 +21,6 @@ import { Empty } from "@grafctory/clay-widgets/empty";
 import { Icon } from "@grafctory/clay-widgets/icon";
 import { Link } from "@grafctory/clay-widgets/link";
 import { Tag } from "@grafctory/clay-widgets/tag";
-import { Stack } from "@grafctory/clay-widgets/stack";
 import { useRoute, useRouter } from "@grafctory/clay/router";
 import { by, locale } from "@grafctory/core/order";
 import { Clear } from "@grafctory/tile-widgets/clear";
@@ -92,31 +91,14 @@ export function TaxonomiesPage() {
 
 		}, <DatasetLinks/>)}
 
-		tray={<Stack space={"spacing075"}>
+		tray={<Facets>
 
-			<p style={{
+			<Search name={"Title"} search={search}/>
 
-				whiteSpace: "pre-line"
+			<Tally name={"License"} collapsed tally={license}/>
+			<Tally name={"Publisher"} collapsed tally={publisher}/>
 
-			}}>
-
-				Reference definitions of the{"\n"}
-				concepts used to classify hub{"\n"}
-				resources, traced to their sources{"\n"}
-				and cross-linked to related terms.
-
-			</p>
-
-			<Facets>
-
-				<Search name={"Title"} search={search}/>
-
-				<Tally name={"License"} collapsed tally={license}/>
-				<Tally name={"Publisher"} collapsed tally={publisher}/>
-
-			</Facets>
-
-		</Stack>}
+		</Facets>}
 
 		meta={<Clear collection={collection}/>}
 

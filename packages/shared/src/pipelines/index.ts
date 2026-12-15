@@ -38,7 +38,9 @@ export const pipelines = immutable({
 
 	title: { en: "EC2U Data Pipelines" },
 	alternative: { en: "EC2U Pipelines" },
-	description: { en: "Automated processes feeding the datasets of the EC2U Knowledge Hub." },
+	description: {
+		en: "Automated processes feeding the hub datasets, with the sources they read, how they process them and their use of AI."
+	},
 
 	publisher: EC2U,
 

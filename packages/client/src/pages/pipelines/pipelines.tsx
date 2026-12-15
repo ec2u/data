@@ -21,7 +21,6 @@ import { Empty } from "@grafctory/clay-widgets/empty";
 import { Icon } from "@grafctory/clay-widgets/icon";
 import { Link } from "@grafctory/clay-widgets/link";
 import { More } from "@grafctory/clay-widgets/more";
-import { Stack } from "@grafctory/clay-widgets/stack";
 import { Tag } from "@grafctory/clay-widgets/tag";
 import { useRoute, useRouter } from "@grafctory/clay/router";
 import { Clear } from "@grafctory/tile-widgets/clear";
@@ -97,31 +96,14 @@ export function PipelinesPage() {
 
 		}, <DatasetLinks/>)}
 
-		tray={<Stack space={"spacing075"}>
+		tray={<Facets>
 
-			<p style={{
+			<Search name={"Name"} search={search}/>
 
-				whiteSpace: "pre-line"
+			<Tally name={"University"} tally={university}/>
+			<Tally name={"Datasets"} collapsed tally={targets}>{({ label }) => ec2u(label)}</Tally>
 
-			}}>
-
-				Automated processes that feed{"\n"}
-				the hub datasets: where their data{"\n"}
-				comes from, how they process it{"\n"}
-				and whether they rely on AI models.
-
-			</p>
-
-			<Facets>
-
-				<Search name={"Name"} search={search}/>
-
-				<Tally name={"University"} tally={university}/>
-				<Tally name={"Datasets"} collapsed tally={targets}>{({ label }) => ec2u(label)}</Tally>
-
-			</Facets>
-
-		</Stack>}
+		</Facets>}
 
 		more={<Feedback/>}
 

@@ -38,7 +38,9 @@ export const taxonomies = immutable({
 
 	title: { en: "EC2U Taxonomies" },
 	alternative: { en: "EC2U Taxonomies" },
-	description: { en: harvested("Standardised taxonomies for classifying resources by topic, level or type.") },
+	description: { en: harvested(
+		"Standardised taxonomies classifying hub resources by topic, level or type, with sourced, cross-linked concepts."
+	) },
 
 	publisher: EC2U,
 
