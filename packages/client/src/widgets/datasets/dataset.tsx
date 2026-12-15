@@ -23,7 +23,7 @@ import { Markdown } from "@grafctory/clay-markdown";
 import { Button } from "@grafctory/clay-widgets/button";
 import { Empty } from "@grafctory/clay-widgets/empty";
 import { Icon } from "@grafctory/clay-widgets/icon";
-import { Infobox } from "@grafctory/clay-widgets/infobox";
+import { Infobox, type InfoboxProperty } from "@grafctory/clay-widgets/infobox";
 import { Link } from "@grafctory/clay-widgets/link";
 import { useAnnex, useRoute, useRouter } from "@grafctory/clay/router";
 import { isNumber, isObject, isOptional, isString, opt, type Optional } from "@grafctory/core";
@@ -40,7 +40,6 @@ import { useEffect } from "preact/hooks";
 import { endpoints } from "../../pages/api/_.js";
 import { Failure } from "../failure.js";
 import { Page } from "../page.js";
-import { Counts } from "./counts.js";
 import { address, links } from "./links.js";
 
 
@@ -236,9 +235,7 @@ export function DatasetPage({
 
 		tray={resource({
 
-			ready: ({ state: { created, issued, modified } }) => <>
-
-				<Infobox>{[
+			ready: ({ state: { created, issued, modified } }) => <Infobox>{[
 
 				{
 					Created: opt(created, value => date.format(value)),
@@ -250,17 +247,17 @@ export function DatasetPage({
 					Endpoints: opt(served(href), routes => <ul>{routes.map(([route, shape]) => <li key={route}>{
 						opt(getShapeId(endpoints, lexicon, shape), id => <Link href={`${models}${id}`}>{route}</Link>) ?? route
 					}</li>)}</ul>)
-				}
+				},
+
+				resources({
+					ready: ({ state }) => breakdown("Resources", state, href, {})
+				}) ?? [],
+
+				pipelines({
+					ready: ({ state }) => breakdown("Pipelines", state, PipelinesRoute, { targets: href })
+				}) ?? []
 
 			]}</Infobox>
-
-				{resources({
-					ready: ({ state: resources }) => pipelines({
-						ready: ({ state: pipelines }) => <Breakdown catalogue={href} resources={resources} pipelines={pipelines}/>
-					})
-				})}
-
-			</>
 
 		})}
 
@@ -356,95 +353,48 @@ function isBreakdownRow(value: unknown): value is BreakdownRow {
 }
 
 /**
- * Sets the resources of a dataset and the pipelines feeding it side by side, by university.
+ * Lists the breakdown of a collection by university as an infobox section.
  *
- * Opens on the members associated with no university, if any, follows with each university, sorted by name, and closes
- * on the totals. Each university is linked to its page, and each count to the catalogue narrowed to what it counts.
+ * @param label The name of what the collection holds, heading the section
+ * @param rows The rows of the breakdown; rows of unexpected shape are skipped
+ * @param catalogue The route of the catalogue listing the members of the collection
+ * @param query The criteria narrowing the catalogue to the members of the collection
+ *
+ * @returns A section opening on the total count, followed by the count for no university, if any, and by the count
+ *   for each university, sorted by university name; each count links to the catalogue narrowed to the members it
+ *   counts
  */
-function Breakdown({
+function breakdown(
+	label: string, rows: readonly unknown[], catalogue: string, query: { readonly [name: string]: string }
+): readonly InfoboxProperty[] {
 
-	catalogue,
+	const counts = rows.filter(isBreakdownRow);
 
-	resources,
-	pipelines
+	return [
 
-}: {
+		{
+			label: <strong>{label}</strong>,
+			value: count(counts.reduce((total, { size }) => total+size, 0), catalogue, query)
+		},
 
-	/**
-	 * The route of the catalogue listing the resources of the dataset.
-	 */
-	catalogue: string
+		...[...counts] // copy, as rows are shared
 
-	/**
-	 * The breakdown of the resources of the dataset by university; rows of unexpected shape are skipped.
-	 */
-	resources: readonly unknown[]
+			.sort(by(({ university }) => university?.altLabel, locale())) // no university first, as locale() does
 
-	/**
-	 * The breakdown of the pipelines feeding the dataset by university; rows of unexpected shape are skipped.
-	 */
-	pipelines: readonly unknown[]
-
-}) {
-
-	const resourceRows = resources.filter(isBreakdownRow);
-	const pipelineRows = pipelines.filter(isBreakdownRow);
-
-	// one entry for each university, wrapped, as sort moves bare undefined elements last without asking the comparator
-
-	const universities = [...new Map([...resourceRows, ...pipelineRows].map(({ university }) =>
-		[university?.id, { university }]
-	)).values()].sort(by(({ university }) => university?.altLabel, locale())); // no university first, as locale() does
-
-	const feeders = { targets: catalogue };
-
-	return <Counts
-
-		label={"University"}
-		columns={["Resources", "Pipelines"]}
-
-		rows={universities.map(({ university }) => {
-
-			const owner = { university: university?.id ?? "null" }; // the null option matches members with no university
-
-			return {
-
-				key: university?.id ?? "",
+			.map(({ university, size }) => ({
 
 				label: university === undefined
 					? <Link href={"/"}>EC2U</Link>
 					: <Link href={university.id}>{university.altLabel}</Link>,
 
-				values: [
-					count(size(resourceRows, university?.id), catalogue, owner),
-					count(size(pipelineRows, university?.id), PipelinesRoute, { ...owner, ...feeders })
-				]
+				// the null option matches the members with no university
 
-			};
+				value: count(size, catalogue, { ...query, university: university?.id ?? "null" })
 
-		})}
+			}))
 
-		total={[
-			count(sum(resourceRows), catalogue, {}),
-			count(sum(pipelineRows), PipelinesRoute, feeders)
-		]}
+	];
 
-	/>;
-
-}
-
-/**
- * Looks up the count a breakdown states for a university, or for no university if `id` is `undefined`.
- */
-function size(rows: readonly BreakdownRow[], id: Optional<string>): number {
-	return rows.find(({ university }) => university?.id === id)?.size ?? 0;
-}
-
-/**
- * Sums the counts of a breakdown.
- */
-function sum(rows: readonly BreakdownRow[]): number {
-	return rows.reduce((total, { size }) => total+size, 0);
 }
 
 /**
