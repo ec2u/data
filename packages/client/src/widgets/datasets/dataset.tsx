@@ -26,8 +26,7 @@ import { Icon } from "@grafctory/clay-widgets/icon";
 import { Infobox, type InfoboxProperty } from "@grafctory/clay-widgets/infobox";
 import { Link } from "@grafctory/clay-widgets/link";
 import { useAnnex, useRoute, useRouter } from "@grafctory/clay/router";
-import { isNumber, isObject, isOptional, isString, opt, type Optional } from "@grafctory/core";
-import { by, locale } from "@grafctory/core/order";
+import { isNumber, opt, type Optional } from "@grafctory/core";
 import { internalize } from "@grafctory/core/resource";
 import { details, summary } from "@grafctory/core/strings";
 import { useCollection } from "@grafctory/tile/collection";
@@ -196,7 +195,7 @@ export function DatasetPage({
 
 		scope: { "?dataset": [href] }
 
-	}), { model: BreakdownModel });
+	}), { model: CountModel });
 
 	const feeders = useCollection({
 
@@ -208,7 +207,7 @@ export function DatasetPage({
 
 	});
 
-	const pipelines = useMembers(feeders, { model: BreakdownModel });
+	const pipelines = useMembers(feeders, { model: CountModel });
 
 
 	const title = resource({
@@ -249,15 +248,19 @@ export function DatasetPage({
 					}</li>)}</ul>)
 				},
 
-				resources({
-					ready: ({ state }) => breakdown("Resources", state, href, {})
-				}) ?? [],
+				[
 
-				// pipelines feed the other datasets, never their own
+					...resources({
+						ready: ({ state }) => count("Resources", state[0]?.size, href, {})
+					}) ?? [],
 
-				href === PipelinesRoute ? [] : pipelines({
-					ready: ({ state }) => breakdown("Pipelines", state, PipelinesRoute, { targets: href })
-				}) ?? []
+					// pipelines feed the other datasets, never their own
+
+					...href === PipelinesRoute ? [] : pipelines({
+						ready: ({ state }) => count("Pipelines", state[0]?.size, PipelinesRoute, { targets: href })
+					}) ?? []
+
+				]
 
 			]}</Infobox>
 
@@ -309,94 +312,36 @@ function served(route: string): Optional<readonly (readonly [string, Endpoints[s
 }
 
 /**
- * The model of the breakdown of a collection by university, counting its members for each university they are
- * associated with, and for none.
+ * The model counting the members of a collection.
  */
-const BreakdownModel = {
-
-	"university=university": {
-		id: {},
-		altLabel: {}
-	},
+const CountModel = {
 
 	"size=count:": {}
 
 };
 
 /**
- * A row of the breakdown of a collection by university, counting the members associated with the university it names,
- * or with no university if it names none.
- */
-type BreakdownRow = {
-
-	readonly university?: {
-		readonly id: string
-		readonly altLabel: string
-	}
-
-	readonly size: number
-
-};
-
-/**
- * Checks if a value is a row of the breakdown of a collection by university.
- */
-function isBreakdownRow(value: unknown): value is BreakdownRow {
-	return isObject(value, {
-
-		university: university => isOptional(university, university => isObject(university, {
-			id: isString,
-			altLabel: isString
-		})),
-
-		size: isNumber
-
-	});
-}
-
-/**
- * Lists the breakdown of a collection by university as an infobox section.
+ * Lists the size of a collection as an infobox entry.
  *
- * @param label The name of what the collection holds, heading the section
- * @param rows The rows of the breakdown; rows of unexpected shape are skipped
+ * @param label The name of what the collection holds, labelling the entry
+ * @param size The number of members of the collection; a value other than a number counts as none
  * @param catalogue The route of the catalogue listing the members of the collection
  * @param query The criteria narrowing the catalogue to the members of the collection
  *
- * @returns A section opening on the total count, followed by the count for no university, if any, and by the count
- *   for each university, sorted by university name; each label links to the catalogue narrowed to the members it
- *   counts
+ * @returns An entry stating the number of members, labelled with a link to the catalogue narrowed to them, or no entry
+ *   if the collection is empty or its size unknown
  */
-function breakdown(
-	label: string, rows: readonly unknown[], catalogue: string, query: { readonly [name: string]: string }
+function count(
+	label: string, size: unknown, catalogue: string, query: { readonly [name: string]: string }
 ): readonly InfoboxProperty[] {
 
-	const counts = rows.filter(isBreakdownRow);
+	return !isNumber(size) || size === 0 ? [] : [{
 
-	return [
+		// an explicit empty query opens the catalogue unfiltered, rather than as the reader last narrowed it (tile#23)
 
-		{
-			// an explicit empty query opens the catalogue unfiltered, rather than as the reader last narrowed it (tile#23)
+		label: <Link href={Object.keys(query).length === 0 ? `${catalogue}?` : catalogue} query={query}>{label}</Link>,
+		value: integer.format(size)
 
-			label: <strong><Link href={Object.keys(query).length === 0 ? `${catalogue}?` : catalogue} query={query}>{label}</Link></strong>,
-			value: integer.format(counts.reduce((total, { size }) => total+size, 0))
-		},
-
-		...[...counts] // copy, as rows are shared
-
-			.sort(by(({ university }) => university?.altLabel, locale())) // no university first, as locale() does
-
-			.map(({ university, size }) => ({
-
-				// the null option matches the members with no university
-
-				label: <Link href={catalogue} query={{ ...query, university: university?.id ?? "null" }}>
-					{university?.altLabel ?? "EC2U"}
-				</Link>,
-
-				value: integer.format(size)
-
-			}))
-
-	];
+	}];
 
 }
