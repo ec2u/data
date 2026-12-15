@@ -20,7 +20,7 @@ import { Empty } from "@grafctory/clay-widgets/empty";
 import { Icon } from "@grafctory/clay-widgets/icon";
 import { Link } from "@grafctory/clay-widgets/link";
 import { Stack } from "@grafctory/clay-widgets/stack";
-import { TOC } from "@grafctory/clay-widgets/toc";
+import { TOC, type TOCEntry } from "@grafctory/clay-widgets/toc";
 import { useRoute, useRouter } from "@grafctory/clay/router";
 import { isNumber, isObject, isOptional, isString, opt } from "@grafctory/core";
 import { internalize } from "@grafctory/core/resource";
@@ -58,22 +58,25 @@ export const datasets = immutable({
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-const resources = immutable({
+const resources = immutable<readonly TOCEntry[]>([
 
-	"Learn More": {
-		"About the Hub": "/about/",
-		"API & Data Model": "/api/",
-		"Taxonomies": "/taxonomies/",
-		"Pipelines": "/pipelines/"
+	{
+		label: "Learn More", href: "/about/", entries: [
+			{ label: "API & Data Model", href: "/api/" },
+			{ label: "Taxonomies", href: "/taxonomies/" },
+			{ label: "Pipelines", href: "/pipelines/" }
+		]
 	},
 
-	"Get Involved": {
-		"Publishers": "/about/community/#publishers",
-		"Webmasters": "/about/community/#webmasters",
-		"Developers": "/about/community/#developers"
+	{
+		label: "Get Involved", href: "/about/community/", entries: [
+			{ label: "Publishers", href: "/about/community/#publishers" },
+			{ label: "Webmasters", href: "/about/community/#webmasters" },
+			{ label: "Developers", href: "/about/community/#developers" }
+		]
 	}
 
-});
+]);
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

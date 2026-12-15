@@ -17,7 +17,8 @@ text. Every resource links back to the page it came from, which remains the auth
 
 # Learn More
 
-The reference pages document the content of each dataset and the structure of its data models.
+The pages below document how the data is built: the models structuring it, the taxonomies classifying it and the
+pipelines producing it.
 
 - [API & Data Model](/api/) — the resource types of each dataset and the properties the API returns for them
 - [Taxonomies](/taxonomies/) — the shared topics, levels and types that classify resources across datasets

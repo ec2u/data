@@ -339,10 +339,11 @@ the output of `vite build` too, not on the dev server alone, as production build
 
 ## Home and About Links
 
-The `resources` link groups on the home page (`packages/client/src/pages/index.tsx`) and the matching `Get Involved`
-and `References` sections of the about page (`packages/client/src/assets/about/index.md`) list the same pages, in the
-same order and under the same labels; the home `About the Hub` entry, pointing at the about page itself, is the only
-exception. Update both in the same change whenever a link is added, moved or renamed in either.
+The `resources` link groups on the home page (`packages/client/src/pages/index.tsx`) and the matching `Learn More`
+and `Get Involved` sections of the about page (`packages/client/src/assets/about/index.md`) list the same pages, in the
+same order and under the same labels. Each home group label links to the page its section introduces: `Learn More` to
+the about page, `Get Involved` to the community page. Update both in the same change whenever a link is added, moved or
+renamed in either.
 
 ## Feedback
 
