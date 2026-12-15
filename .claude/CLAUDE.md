@@ -374,10 +374,10 @@ state is dropped; within a group, fields keep the order below.
 <!-- the layout is a fenced block on purpose: the markdown formatter leaves it alone, keeping its columns aligned -->
 
 ```text
-                University    Unit          Program       Course        Document      Event
---------------  ------------  ------------  ------------  ------------  ------------  ------------
-Context         Country       University    University    University    University    University
-                City          Short         Code          Code          Code
+                University    Unit          Program       Course        Document      Event         Pipeline
+--------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------
+Context         Country       University    University    University    University    University    University
+                City          Short         Code          Code          Code                        Datasets
                               Code
 
 Classification                Type                                      Type          Topics
@@ -406,7 +406,8 @@ Links           Web           Web           Web           Web           Web     
 Datasets        <counts>
 ```
 
-- **Context** identifies the resource: the owning university first, then its short name and code.
+- **Context** identifies the resource: the owning university first, then its short name and code; a pipeline adds
+  the datasets it feeds, which with its university make up the coordinates it works at.
 - **Classification** holds filter links leading to the catalogue narrowed on the value and on the owning university,
 	never plain links to the term: the tray answers "what else is like this".
 - **Time**, **Attributes** and **People** keep dates, measurable or enumerated properties, and responsible parties

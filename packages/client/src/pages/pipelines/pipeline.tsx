@@ -26,10 +26,11 @@ import { Link } from "@grafctory/clay-widgets/link";
 import { Path } from "@grafctory/clay-widgets/path";
 import { useRoute, useRouter } from "@grafctory/clay/router";
 import { opt } from "@grafctory/core";
+import { by, locale } from "@grafctory/core/order";
 import { useResource } from "@grafctory/tile/resource";
 import { useEffect } from "preact/hooks";
+import { ec2u } from "../../index.core.js";
 import { DatasetLink } from "../../widgets/datasets/dataset.js";
-import { links } from "../../widgets/datasets/links.js";
 import { Failure } from "../../widgets/failure.js";
 import { Feedback } from "../../widgets/feedback.js";
 import { Page } from "../../widgets/page.js";
@@ -89,10 +90,16 @@ export function PipelinePage() {
 
 		tray={resource({
 
-			ready: ({ state: { university } }) => <Infobox>{[
+			ready: ({ state: { university, targets } }) => <Infobox>{[
 
 				{
-					University: opt(university, value => <Link href={value.id}>{value.altLabel}</Link>)
+					University: opt(university, value => <Link href={value.id}>{value.altLabel}</Link>),
+					Datasets: <ul>{[...targets] // copy, as targets are shared
+						.sort(by(({ label }) => label, locale()))
+						.map(({ id, label }) => <li key={id}>
+							<Link href={id} query={opt(university, ({ id }) => ({ university: id }))}>{ec2u(label)}</Link>
+						</li>)
+					}</ul>
 				}
 
 			]}</Infobox>
@@ -106,17 +113,11 @@ export function PipelinePage() {
 		blank: () => <Empty look={"subtle"}><pipelines.glyph/></Empty>,
 		error: ({ state }) => <Failure problem={state}><Empty><pipelines.glyph/></Empty></Failure>,
 
-		ready: ({ state: { label, comment, targets } }) => <>
+		ready: ({ state: { label, comment } }) => <>
 
 			<Heading>{label}</Heading>
 
 			{opt(comment, text => <Markdown>{text}</Markdown>)}
-
-			<Infobox wrap>{{
-
-				Targets: links(targets)
-
-			}}</Infobox>
 
 		</>
 
