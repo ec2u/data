@@ -1,5 +1,5 @@
 ---
-title: Events › Linz › University
+title: Events / Linz / University
 summary: Integration status for Linz events
 description: Integration status for the Linz university events dataset.
 status: active

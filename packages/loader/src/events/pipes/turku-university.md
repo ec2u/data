@@ -1,5 +1,5 @@
 ---
-title: Events › Turku › University
+title: Events / Turku / University
 summary: Integration status for Turku events
 description: Integration status for the Turku university events dataset, current and superseded source versions.
 status: active

@@ -1,5 +1,5 @@
 ---
-title: Events › Jena › University
+title: Events / Jena / University
 summary: Integration status for Jena events
 description: Integration status for the Jena university events dataset, current and superseded source versions.
 status: active

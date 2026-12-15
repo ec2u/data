@@ -1,5 +1,5 @@
 ---
-title: Universities › Wikidata
+title: Universities / Wikidata
 summary: Integration status for the Wikidata enrichment of the EC2U universities
 description: Integration status for the Wikidata enrichment of the EC2U universities, not yet integrated.
 status: planned

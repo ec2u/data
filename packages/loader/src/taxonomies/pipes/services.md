@@ -1,5 +1,5 @@
 ---
-title: Taxonomies › Services
+title: Taxonomies / Services
 summary: Integration status for the EC2U service type taxonomy
 description: Integration status for the EC2U service type taxonomy, current and superseded source versions.
 status: active

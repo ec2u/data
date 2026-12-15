@@ -1,5 +1,5 @@
 ---
-title: Offerings › Pavia › Doctorates
+title: Offerings / Pavia / Doctorates
 summary: Integration status for the Pavia University doctoral programs
 description: Integration status for the doctoral programs listed by the Pavia University doctoral school.
 status: active

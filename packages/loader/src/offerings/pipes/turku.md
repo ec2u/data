@@ -1,5 +1,5 @@
 ---
-title: Offerings › Turku
+title: Offerings / Turku
 summary: Integration status for the University of Turku programs and courses
 description: Integration status for the degree programs and courses of the University of Turku, all sources planned.
 status: planned

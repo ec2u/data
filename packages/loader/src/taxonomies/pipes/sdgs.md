@@ -1,5 +1,5 @@
 ---
-title: Taxonomies › SDGs
+title: Taxonomies / SDGs
 summary: Integration status for the UN Sustainable Development Goals taxonomy
 description: Integration status for the UN Sustainable Development Goals taxonomy, current and superseded source versions.
 status: active

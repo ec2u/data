@@ -1,5 +1,5 @@
 ---
-title: Taxonomies › ISCED 2011
+title: Taxonomies / ISCED 2011
 summary: Integration status for the ISCED 2011 education level taxonomy
 description: Integration status for the ISCED 2011 education level taxonomy, current and superseded source versions.
 status: active

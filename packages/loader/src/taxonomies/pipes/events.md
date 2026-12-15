@@ -1,5 +1,5 @@
 ---
-title: Taxonomies › Events
+title: Taxonomies / Events
 summary: Integration status for the EC2U event type taxonomy
 description: Integration status for the EC2U event type taxonomy, current and superseded source versions.
 status: active

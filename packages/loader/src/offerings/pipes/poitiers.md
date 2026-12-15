@@ -1,5 +1,5 @@
 ---
-title: Offerings › Poitiers
+title: Offerings / Poitiers
 summary: Integration status for the Poitiers University programs
 description: Integration status for the degree programs of the University of Poitiers, current and planned sources.
 status: active

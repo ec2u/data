@@ -1,5 +1,5 @@
 ---
-title: Taxonomies › EuroSciVoc
+title: Taxonomies / EuroSciVoc
 summary: Integration status for the European Science Vocabulary
 description: Integration status for the EuroSciVoc field of science taxonomy, current and superseded source versions.
 status: active

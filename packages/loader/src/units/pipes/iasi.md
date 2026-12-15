@@ -1,5 +1,5 @@
 ---
-title: Units › Iași
+title: Units / Iași
 summary: Integration status for the Iași University research units
 description: Integration status for the research units listed by Iași University, current and superseded source versions.
 status: active

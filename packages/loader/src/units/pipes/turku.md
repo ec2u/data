@@ -1,5 +1,5 @@
 ---
-title: Units › Turku
+title: Units / Turku
 summary: Integration status for the Turku University research units
 description: Integration status for the research units listed by Turku University, current and superseded source versions.
 status: active

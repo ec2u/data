@@ -22,7 +22,7 @@ describe("parseNotes()", () => {
 
 	const notes = [
 		"---",
-		"title: Units › Poitiers › RNSR",
+		"title: Units / Poitiers / RNSR",
 		"summary: Discovery pipeline reading the RNSR register",
 		"status: planned",
 		"---",
@@ -34,6 +34,13 @@ describe("parseNotes()", () => {
 		"[rnsr]: https://example.org/?a=1",
 		""
 	].join("\n");
+
+	it("should take the label and the title from the title", () => {
+		expect(parseNotes(notes)).toMatchObject({
+			label: "Units / Poitiers / RNSR",
+			title: { en: "Units / Poitiers / RNSR" }
+		});
+	});
 
 	it("should take the comment from the summary", () => {
 		expect(parseNotes(notes).comment).toEqual({ en: "Discovery pipeline reading the RNSR register" });
@@ -47,19 +54,21 @@ describe("parseNotes()", () => {
 	});
 
 	it("should keep colons within values", () => {
-		expect(parseNotes("---\nsummary: Reads: the register\n---\nBody").comment)
+		expect(parseNotes("---\ntitle: T\nsummary: Reads: the register\n---\nBody").comment)
 			.toEqual({ en: "Reads: the register" });
 	});
 
 	it("should join a summary continued on indented lines", () => {
-		const notes = "---\nsummary: Reads the register\n  of research units\n\tof Poitiers\nstatus: active\n---\nBody";
+		const notes = "---\ntitle: T\nsummary: Reads the register\n  of research units\n\tof Poitiers\nstatus: active\n---\nBody";
 
 		expect(parseNotes(notes).comment)
 			.toEqual({ en: "Reads the register of research units of Poitiers" });
 	});
 
 	it("should accept CRLF line endings", () => {
-		expect(parseNotes("---\r\nsummary: Summary\r\n---\r\nBody\r\n")).toEqual({
+		expect(parseNotes("---\r\ntitle: Title\r\nsummary: Summary\r\n---\r\nBody\r\n")).toEqual({
+			label: "Title",
+			title: { en: "Title" },
 			comment: { en: "Summary" },
 			description: { en: "Body" }
 		});
@@ -67,6 +76,10 @@ describe("parseNotes()", () => {
 
 	it("should reject notes with no front matter", () => {
 		expect(() => parseNotes("# Notes\n\nBody")).toThrow();
+	});
+
+	it("should reject notes with no title", () => {
+		expect(() => parseNotes("---\nsummary: Summary\n---\nBody")).toThrow();
 	});
 
 	it("should reject notes with no summary", () => {

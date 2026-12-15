@@ -1,5 +1,5 @@
 ---
-title: Taxonomies › Organizations
+title: Taxonomies / Organizations
 summary: Integration status for the EC2U organization type taxonomy
 description: Integration status for the EC2U organization type taxonomy, current and superseded source versions.
 status: active

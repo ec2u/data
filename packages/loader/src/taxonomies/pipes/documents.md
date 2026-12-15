@@ -1,5 +1,5 @@
 ---
-title: Taxonomies › Documents
+title: Taxonomies / Documents
 summary: Integration status for the EC2U document type taxonomy
 description: Integration status for the EC2U document type taxonomy, current and superseded source versions.
 status: active

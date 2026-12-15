@@ -1,5 +1,5 @@
 ---
-title: Documents › Linz
+title: Documents / Linz
 summary: Integration status for the Linz University institutional documents
 description: Integration status for the institutional documents shared by Linz University, current and superseded source versions.
 status: active

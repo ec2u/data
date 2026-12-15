@@ -1,5 +1,5 @@
 ---
-title: Offerings › Salamanca
+title: Offerings / Salamanca
 summary: Integration status for the Salamanca University programs and courses
 description: Integration status for the degree programs and courses listed by the University of Salamanca.
 status: active

@@ -1,5 +1,5 @@
 ---
-title: Offerings › Jena
+title: Offerings / Jena
 summary: Integration status for the Jena University degree programs
 description: Integration status for the degree programs listed by the University of Jena study programme catalogue.
 status: active

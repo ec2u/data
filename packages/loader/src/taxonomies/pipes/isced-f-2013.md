@@ -1,5 +1,5 @@
 ---
-title: Taxonomies › ISCED-F 2013
+title: Taxonomies / ISCED-F 2013
 summary: Integration status for the ISCED-F 2013 field of education taxonomy
 description: Integration status for the ISCED-F 2013 field of education taxonomy, current and superseded source versions.
 status: active

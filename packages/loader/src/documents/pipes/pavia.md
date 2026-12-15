@@ -1,5 +1,5 @@
 ---
-title: Documents › Pavia
+title: Documents / Pavia
 summary: Integration status for the Pavia University institutional documents
 description: Integration status for the institutional documents shared by Pavia University, current and superseded source versions.
 status: active

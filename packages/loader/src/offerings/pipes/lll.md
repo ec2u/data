@@ -1,5 +1,5 @@
 ---
-title: Offerings › LLL
+title: Offerings / LLL
 summary: Integration status for the cross-alliance lifelong learning courses
 description: Integration status for the cross-alliance Lifelong Learning (LLL) course offerings dataset.
 status: active

@@ -1,5 +1,5 @@
 ---
-title: Units › EC2U › Translation
+title: Units / EC2U / Translation
 summary: Translates to English the names and descriptions of the units of every EC2U university that their sources state
   only in the local language. A large language model writes the translations, which are kept beside the local texts and
   flagged as AI-generated.

@@ -1,5 +1,5 @@
 ---
-title: Units › Poitiers › RNSR
+title: Units / Poitiers / RNSR
 summary: Lists the research units Université de Poitiers supervises, from the open data export of the French national
   register of research structures (RNSR). Each unit is stated with its name and type in French, its acronym, website,
   parent structures and broad EuroSciVoc fields.

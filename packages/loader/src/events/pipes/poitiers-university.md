@@ -1,5 +1,5 @@
 ---
-title: Events › Poitiers › University
+title: Events / Poitiers / University
 summary: Integration status for Poitiers events
 description: Integration status for the Poitiers university events dataset, current and superseded source versions.
 status: active

@@ -1,5 +1,5 @@
 ---
-title: Units › Jena
+title: Units / Jena
 summary: Integration status for the Jena University research units
 description: Integration status for the research units listed by Jena University, current and superseded source versions.
 status: active

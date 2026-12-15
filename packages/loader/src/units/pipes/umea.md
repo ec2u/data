@@ -1,5 +1,5 @@
 ---
-title: Units › Umeå
+title: Units / Umeå
 summary: Integration status for the Umeå University research units
 description: Integration status for the research units of Umeå University, current and superseded source versions.
 status: active

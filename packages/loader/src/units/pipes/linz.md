@@ -1,5 +1,5 @@
 ---
-title: Units › Linz
+title: Units / Linz
 summary: Integration status for the Linz University research units
 description: Integration status for the research units listed by Linz University, current and superseded source versions.
 status: active

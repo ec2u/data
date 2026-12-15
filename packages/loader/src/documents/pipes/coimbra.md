@@ -1,5 +1,5 @@
 ---
-title: Documents › Coimbra
+title: Documents / Coimbra
 summary: Integration status for the Coimbra University institutional documents
 description: Integration status for the institutional documents shared by Coimbra University, current and superseded source versions.
 status: active

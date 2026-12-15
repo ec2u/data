@@ -1,5 +1,5 @@
 ---
-title: Events › Salamanca › University
+title: Events / Salamanca / University
 summary: Integration status for Salamanca events
 description: Integration status for the Salamanca university events dataset, current and superseded source versions.
 status: active

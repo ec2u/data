@@ -1,5 +1,5 @@
 ---
-title: Offerings › Pavia
+title: Offerings / Pavia
 summary: Integration status for the Pavia University programs and courses
 description: Integration status for the degree programs and courses Pavia University offers through ESSE3 and UGov.
 status: active

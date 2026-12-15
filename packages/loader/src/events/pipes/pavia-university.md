@@ -1,5 +1,5 @@
 ---
-title: Events › Pavia › University
+title: Events / Pavia / University
 summary: Integration status for Pavia events
 description: Integration status for the Pavia university events dataset, current and superseded source versions.
 status: active

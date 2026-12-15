@@ -1,5 +1,5 @@
 ---
-title: Documents › Turku
+title: Documents / Turku
 summary: Integration status for the Turku University institutional documents
 description: Integration status for the institutional documents shared by Turku University, current and superseded source versions.
 status: active

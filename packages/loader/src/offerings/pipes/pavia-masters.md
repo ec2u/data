@@ -1,5 +1,5 @@
 ---
-title: Offerings › Pavia › Masters
+title: Offerings / Pavia / Masters
 summary: Integration status for the Pavia University first and second level masters
 description: Integration status for the first and second level university masters listed by Pavia University.
 status: active

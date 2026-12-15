@@ -18,7 +18,7 @@ import { base, Dataset, ec2u, EC2U, licenses } from "@ec2u/data-shared";
 import { reference } from "@grafctory/blue/reference";
 import { dictionary } from "@grafctory/blue/dictionary";
 import { multiple, nonempty, optional, resource } from "@grafctory/blue/resource";
-import { markdown } from "@grafctory/blue/string";
+import { markdown, text } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import { resolve } from "@grafctory/core/resource";
 import { immutable } from "@grafctory/core/values";
@@ -70,6 +70,22 @@ export function Pipeline() {
 		`
 
 	}, {
+
+		title: optional(dictionary(text(), {
+
+			uniqueLang: true,
+			hasLanguage: ["en"]
+
+		}), {
+
+			forward: dct.title,
+
+			name: "Title",
+			description: dedent`
+				Name of the pipeline, stating the dataset it feeds, the university it serves and the source it reads.
+			`
+
+		}),
 
 		description: optional(dictionary(markdown(), {
 

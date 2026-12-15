@@ -1,5 +1,5 @@
 ---
-title: Units › Coimbra
+title: Units / Coimbra
 summary: Integration status for the Coimbra University research units
 description: Integration status for the research units of Coimbra University, current and superseded source versions.
 status: active

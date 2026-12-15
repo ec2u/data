@@ -1,5 +1,5 @@
 ---
-title: Events › Coimbra › University
+title: Events / Coimbra / University
 summary: Integration status for Coimbra events
 description: Integration status for the Coimbra university events dataset.
 status: active

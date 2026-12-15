@@ -1,5 +1,5 @@
 ---
-title: Offerings › Linz
+title: Offerings / Linz
 summary: Integration status for the Linz University programs and courses
 description: Integration status for the degree programs and courses listed by Linz University.
 status: active

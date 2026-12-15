@@ -1,5 +1,5 @@
 ---
-title: Units › Poitiers › University
+title: Units / Poitiers / University
 summary: Discovery agent crawling the university directories for the research units of Poitiers University
 description: How a discovery agent would crawl four Poitiers University directories to state leads on units.
 status: planned

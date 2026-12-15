@@ -43,17 +43,19 @@ own, together with the source-specific readers it alone uses, carries its notes 
 status record for that source and must read as a brief standalone document.
 
 A pipeline the store records reads its notes through `getNotes(import.meta.url)` (`packages/loader/src/_/notes.ts`)
-and publishes them on the hub: the front matter `summary` as the comment the catalogue of pipelines shows, the body as
-the description its own page shows. Write both for readers of the hub. Size the summary to fill the three lines of a
-catalogue card, about 250 to 300 characters, continued on lines indented by two spaces.
+and publishes them on the hub: the front matter `title` as its label and title, the `summary` as the comment the
+catalogue of pipelines shows, and the body as the description its own page shows. Write them for readers of the hub.
+Size the summary to fill the three lines of a catalogue card, about 250 to 300 characters, continued on lines indented
+by two spaces.
 
 ## Structure
 
 - **Front matter** — YAML with `title`, `summary`, `description`, and `status` (`active`, or `planned` for a source not
-	yet integrated). The `title` is a breadcrumb following the pipe name segments, `Dataset › University › Source`
-	(e.g. `Events › Turku › University`, `Events › Iași › University › 360`, `Units › Poitiers › RNSR`), with `EC2U` as
-	the university of a pipeline serving none (`Units › EC2U › Translation`). The title lives in the front matter, not
-	in a heading. Do not duplicate the university or dataset (already in the title) or a version date (already the
+	yet integrated). The `title` names the pipeline by its coordinates, `Dataset / University / Source` (e.g.
+	`Events / Turku / University`, `Events / Iași / University / 360`, `Units / Poitiers / RNSR`), with `EC2U` as the
+	university of a pipeline serving none (`Units / EC2U / Translation`); it is not a breadcrumb, so it never uses `›`.
+	A pipeline the store records publishes it as its label and title. The title lives in the front matter, not in a
+	heading. Do not duplicate the university or dataset (already in the title) or a version date (already the
 	newest version section) as separate keys.
 - **Intro** — two or three sentences with no heading, written for readers of the hub: what the source contributes to
 	its dataset and how. Scope and goals shared by every source of a dataset belong to the dataset description, not

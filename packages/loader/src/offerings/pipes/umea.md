@@ -1,5 +1,5 @@
 ---
-title: Offerings › Umeå
+title: Offerings / Umeå
 summary: Integration status for the Umeå University programs and courses
 description: Integration status for the Umeå University programs and courses, current and superseded source versions.
 status: active

@@ -1,5 +1,5 @@
 ---
-title: Documents › Umeå
+title: Documents / Umeå
 summary: Integration status for the Umeå University institutional documents
 description: Integration status for the institutional documents shared by Umeå University, current and superseded source versions.
 status: active

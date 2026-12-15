@@ -1,5 +1,5 @@
 ---
-title: Offerings › Pavia › Training
+title: Offerings / Pavia / Training
 summary: Integration status for the Pavia University advanced training courses
 description: Integration status for the advanced training courses (corsi di perfezionamento) listed by Pavia University.
 status: active

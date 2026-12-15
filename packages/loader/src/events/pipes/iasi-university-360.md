@@ -1,5 +1,5 @@
 ---
-title: Events › Iași › University › 360
+title: Events / Iași / University / 360
 summary: Integration status for Iași events
 description: Integration status for the Iași university events dataset, current and superseded source versions.
 status: active

@@ -1,5 +1,5 @@
 ---
-title: Events › Umeå › University
+title: Events / Umeå / University
 summary: Integration status for Umeå events
 description: Integration status for the Umeå university events dataset.
 status: active

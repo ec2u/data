@@ -1,5 +1,5 @@
 ---
-title: Offerings › Coimbra
+title: Offerings / Coimbra
 summary: Integration status for the Coimbra University programs and courses
 description: Integration status for the degree programs and courses listed by the University of Coimbra.
 status: active

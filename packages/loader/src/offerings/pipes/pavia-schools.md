@@ -1,5 +1,5 @@
 ---
-title: Offerings › Pavia › Specialisation Schools
+title: Offerings / Pavia / Specialisation Schools
 summary: Integration status for the Pavia University medical specialisation schools
 description: Integration status for the medical specialisation schools listed by Pavia University.
 status: active

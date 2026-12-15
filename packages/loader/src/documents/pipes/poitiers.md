@@ -1,5 +1,5 @@
 ---
-title: Documents › Poitiers
+title: Documents / Poitiers
 summary: Integration status for the Poitiers University institutional documents
 description: Integration status for the institutional documents shared by Poitiers University, current and superseded source versions.
 status: active

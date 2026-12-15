@@ -1,5 +1,5 @@
 ---
-title: Units › Salamanca
+title: Units / Salamanca
 summary: Integration status for the Salamanca University research units
 description: Integration status for the research units of Salamanca University, current and superseded source versions.
 status: active

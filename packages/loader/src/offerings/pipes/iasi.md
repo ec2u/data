@@ -1,5 +1,5 @@
 ---
-title: Offerings › Iași
+title: Offerings / Iași
 summary: Integration status for the Alexandru Ioan Cuza University of Iași programs and courses
 description: Integration status for the degree programs and courses of the Alexandru Ioan Cuza University of Iași, all sources planned.
 status: planned

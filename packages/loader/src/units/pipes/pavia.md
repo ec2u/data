@@ -1,5 +1,5 @@
 ---
-title: Units › Pavia
+title: Units / Pavia
 summary: Integration status for the Pavia University research units
 description: Integration status for the research units of Pavia University, current and superseded source versions.
 status: active

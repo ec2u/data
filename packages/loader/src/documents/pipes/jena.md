@@ -1,5 +1,5 @@
 ---
-title: Documents › Jena
+title: Documents / Jena
 summary: Integration status for the Jena University institutional documents
 description: Integration status for the institutional documents shared by Jena University, current and superseded source versions.
 status: active

@@ -33,7 +33,6 @@ export const TranslationPipeline: Pipeline = immutable({
 
 	id: getPipelineId("units-translation"),
 
-	label: "Units / EC2U / Translation",
 	...await getNotes(import.meta.url),
 
 	dataset: pipelines.id,

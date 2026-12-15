@@ -1,5 +1,5 @@
 ---
-title: Taxonomies › Stakeholders
+title: Taxonomies / Stakeholders
 summary: Integration status for the EC2U stakeholder type taxonomy
 description: Integration status for the EC2U stakeholder type taxonomy, current and superseded source versions.
 status: active

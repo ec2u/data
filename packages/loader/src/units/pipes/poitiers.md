@@ -1,5 +1,5 @@
 ---
-title: Units › Poitiers
+title: Units / Poitiers
 summary: Integration status for the Poitiers University research units
 description: Integration status for the research units of Poitiers University, current and superseded source versions.
 status: active
