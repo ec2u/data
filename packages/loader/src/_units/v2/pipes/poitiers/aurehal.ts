@@ -20,13 +20,11 @@ import { type Unit, units } from "@ec2u/data-shared/units/index.js";
 import { opt } from "@grafctory/core";
 import { multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
-import { createStore } from "@grafctory/data-store";
 import { fetch } from "@grafctory/data-url";
 import { type Feed, pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { each, toArray, toSet } from "@grafctory/flow/sinks";
 import { chain, flat, fork, map, tee } from "@grafctory/flow/tasks";
-import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
@@ -163,27 +161,84 @@ type Answer = {
 export function AureHAL(): Feed<Reference> {
 
 	return pipe(
-		(items(metadata().then(() => tree([Root], new Set([Root])))))
-		(flat(map((structures: readonly Structure[]) => pipe(
-			(items(structures))
-			(tee(
-				insert(new Set(structures.map(({ docid }) => docid))),
-				remove()
-			))
-		))))
+		(gather())
+		(tee(
+			insert(),
+			remove()
+		))
 	);
 
 
-	async function metadata(): Promise<void> {
-		await service(createStore).insert({ entry: AureHALPipeline.id, shape: Pipeline, state: AureHALPipeline });
+	function gather(): Feed<Structure> {
+
+		return pipe(
+			(items(tree([Root], new Set([Root]))))
+			(flat(map((structures: readonly Structure[]) => {
+
+				const scanned = new Set(structures.map(({ docid }) => docid));
+
+				return structures.map(({ parentDocid_i = [], ...structure }) => ({
+					...structure,
+					parentDocid_i: parentDocid_i.filter(parent => scanned.has(parent))
+				}));
+
+			})))
+		);
+
+
+		async function tree(parents: readonly string[], known: ReadonlySet<string>): Promise<readonly Structure[]> {
+
+			if ( parents.length === 0 ) {
+
+				return [];
+
+			} else {
+
+				const children = (await level(parents, 0)).filter(({ docid }) => !known.has(docid));
+				const docids = children.map(({ docid }) => docid);
+
+				return [...children, ...await tree(docids, new Set([...known, ...docids]))];
+
+			}
+
+		}
+
+		async function level(parents: readonly string[], start: number): Promise<readonly Structure[]> {
+
+			const structures = await pipe(
+				(items(query(parents, start)))
+				(fetch())
+				(json<Answer>())
+				(flat(map(({ response }: Answer) => response.docs)))
+				(toArray())
+			);
+
+			return structures.length < Rows
+				? structures
+				: [...structures, ...await level(parents, start+Rows)];
+
+		}
+
+		function query(parents: readonly string[], start: number): string {
+			return `${DataURL}?${new URLSearchParams({
+				q: `parentDocid_i:(${parents.join(" OR ")})`,
+				fq: "valid_s:VALID",
+				fl: "docid,name_s,acronym_s,url_s,type_s,code_s,parentDocid_i",
+				sort: "docid asc",
+				rows: String(Rows),
+				start: String(start),
+				wt: "json"
+			})}`;
+		}
+
 	}
 
-	function insert(scanned: ReadonlySet<string>): Task<Structure, Reference> {
+	function insert(): Task<Structure, Reference> {
 		return fork(Concurrency, flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
 
-			const claim = getClaimId(structure.docid);
+			const claim = getItemClaimId(AureHALPipeline.id, structure.docid);
 
-			const stated = fragment(structure, scanned);
+			const stated = fragment(structure);
 			const stored = await lookupClaim(claim);
 
 			if ( matches(stated, opt(stored?.fragment, JSON.parse)) ) {
@@ -204,6 +259,91 @@ export function AureHAL(): Feed<Reference> {
 			}
 
 		})));
+
+
+		function fragment({
+
+			docid,
+
+			name_s,
+			acronym_s,
+
+			url_s,
+			type_s,
+
+			code_s = [],
+			parentDocid_i = []
+
+		}: Structure): Fragment<typeof Unit> {
+
+			const [local = name_s, english] = name_s.split(" = ");
+
+			const parents = parentDocid_i.map(parent => getItemClaimId(AureHALPipeline.id, parent));
+
+
+			return immutable({
+
+				identifier: code_s[0]?.trim(),
+				isDefinedBy: link(`${PageURL}${docid}`, "browsable"),
+
+				prefLabel: {
+					[poitiers.locale]: clean(local, code_s),
+					...opt(english, label => ({ en: clean(label, code_s) }))
+				},
+
+				altLabel: opt(acronym_s, acronym => clean(acronym, code_s)),
+
+				homepage: multiple(opt(url_s, url => link(url, "browsable"))),
+
+				type: opt(type_s, kind),
+
+				unitOf: parents.length === 0 ? undefined : nonempty(parents)
+
+			});
+
+		}
+
+		function clean(label: string, codes: readonly string[]): string {
+
+			const stripped = label.trim().replace(Prefix, "");
+			const bracket = stripped.match(Bracket);
+
+			return bracket !== null && redundant(bracket[1] ?? "", codes)
+				? clean(stripped.slice(0, bracket.index), codes)
+				: stripped;
+
+		}
+
+		function redundant(bracket: string, codes: readonly string[]): boolean {
+
+			const compacted = new Set(codes.map(compact));
+
+			return Poitiers.test(bracket.trim()) || bracket.split(",").every(code => compacted.has(compact(code)));
+
+		}
+
+		function compact(code: string): string {
+			return code.replace(/\s+/gu, "").toUpperCase();
+		}
+
+		function kind(type: string): Fragment<typeof Unit>["type"] {
+
+			const label = Types[type];
+
+			if ( label === undefined ) {
+
+				logger.warning`unmapped structure type <${type}>`;
+
+				return undefined;
+
+			} else {
+
+				return { [poitiers.locale]: label };
+
+			}
+
+		}
+
 	}
 
 	function remove(): Task<Structure, Reference> {
@@ -211,7 +351,7 @@ export function AureHAL(): Feed<Reference> {
 
 			const listed = await pipe(
 				(items(structures))
-				(map(({ docid }) => getClaimId(docid)))
+				(map(structure => getItemClaimId(AureHALPipeline.id, structure.docid)))
 				(toSet())
 			);
 
@@ -242,141 +382,4 @@ export function AureHAL(): Feed<Reference> {
 		});
 	}
 
-
-	async function tree(parents: readonly string[], known: ReadonlySet<string>): Promise<readonly Structure[]> {
-
-		if ( parents.length === 0 ) {
-
-			return [];
-
-		} else {
-
-			const children = (await level(parents, 0)).filter(({ docid }) => !known.has(docid));
-			const docids = children.map(({ docid }) => docid);
-
-			return [...children, ...await tree(docids, new Set([...known, ...docids]))];
-
-		}
-
-	}
-
-	async function level(parents: readonly string[], start: number): Promise<readonly Structure[]> {
-
-		const structures = await pipe(
-			(items(query(parents, start)))
-			(fetch())
-			(json<Answer>())
-			(flat(map(({ response }: Answer) => response.docs)))
-			(toArray())
-		);
-
-		return structures.length < Rows
-			? structures
-			: [...structures, ...await level(parents, start+Rows)];
-
-	}
-
-	function query(parents: readonly string[], start: number): string {
-		return `${DataURL}?${new URLSearchParams({
-			q: `parentDocid_i:(${parents.join(" OR ")})`,
-			fq: "valid_s:VALID",
-			fl: "docid,name_s,acronym_s,url_s,type_s,code_s,parentDocid_i",
-			sort: "docid asc",
-			rows: String(Rows),
-			start: String(start),
-			wt: "json"
-		})}`;
-	}
-
-
-	function fragment({
-
-		docid,
-
-		name_s,
-		acronym_s,
-
-		url_s,
-		type_s,
-
-		code_s = [],
-		parentDocid_i = []
-
-	}: Structure, scanned: ReadonlySet<string>): Fragment<typeof Unit> {
-
-		const [local = name_s, english] = name_s.split(" = ");
-
-		const parents = parentDocid_i.filter(parent => scanned.has(parent)).map(getClaimId);
-
-
-		return immutable({
-
-			identifier: code_s[0]?.trim(),
-			isDefinedBy: link(`${PageURL}${docid}`, "browsable"),
-
-			prefLabel: {
-				[poitiers.locale]: clean(local, code_s),
-				...opt(english, label => ({ en: clean(label, code_s) }))
-			},
-
-			altLabel: opt(acronym_s, acronym => clean(acronym, code_s)),
-
-			homepage: multiple(opt(url_s, url => link(url, "browsable"))),
-
-			type: opt(type_s, kind),
-
-			unitOf: parents.length === 0 ? undefined : nonempty(parents)
-
-		});
-
-	}
-
-	function clean(label: string, codes: readonly string[]): string {
-
-		const stripped = label.trim().replace(Prefix, "");
-		const bracket = stripped.match(Bracket);
-
-		return bracket !== null && redundant(bracket[1] ?? "", codes)
-			? clean(stripped.slice(0, bracket.index), codes)
-			: stripped;
-
-	}
-
-	function redundant(bracket: string, codes: readonly string[]): boolean {
-
-		const compacted = new Set(codes.map(compact));
-
-		return Poitiers.test(bracket.trim()) || bracket.split(",").every(code => compacted.has(compact(code)));
-
-	}
-
-	function compact(code: string): string {
-		return code.replace(/\s+/gu, "").toUpperCase();
-	}
-
-	function kind(type: string): Fragment<typeof Unit>["type"] {
-
-		const label = Types[type];
-
-		if ( label === undefined ) {
-
-			logger.warning`unmapped structure type <${type}>`;
-
-			return undefined;
-
-		} else {
-
-			return { [poitiers.locale]: label };
-
-		}
-
-	}
-
-}
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-function getClaimId(docid: string): Reference {
-	return getItemClaimId(AureHALPipeline.id, docid);
 }

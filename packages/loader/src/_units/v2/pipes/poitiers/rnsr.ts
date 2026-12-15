@@ -27,7 +27,7 @@ import { fetch } from "@grafctory/data-url";
 import { type Feed, pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { each, toSet } from "@grafctory/flow/sinks";
-import { chain, flat, fork, map, tee } from "@grafctory/flow/tasks";
+import { chain, flat, fork, map, mix, tee } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
@@ -47,12 +47,12 @@ export const RNSRPipeline: Pipeline = immutable({
 
 	id: getPipelineId("units-poitiers-rnsr"),
 
-	...await getNotes(import.meta.url),
-
 	dataset: pipelines.id,
 	university: poitiers.id,
 
-	targets: [units.id]
+	targets: [units.id],
+
+	...await getNotes(import.meta.url),
 
 });
 
@@ -171,13 +171,13 @@ type Structure = {
 /**
  * Creates the discovery pipeline for the French national register of research structures (RNSR).
  *
- * Stores the pipeline description as the code states it, then retrieves the export of the research structures
- * Poitiers University supervises and keeps one claim per structure, identified by its national structure number.
- * Names and types are stated in French, as the register states them; the acronym, the website and the register record
- * are carried over. Scientific domains are stated as the EuroSciVoc fields they span; a domain missing from the
- * mapping is logged and left out. Parent structures are named by the identifiers of their own claims, to be resolved
- * once claims are grouped into items. An export that fails to be retrieved or parsed fails the run, changing no claim
- * at all.
+ * Runs two processes side by side. The first stores the pipeline description as the code states it. The second
+ * retrieves the export of the research structures Poitiers University supervises and keeps one claim per structure,
+ * identified by its national structure number. Names and types are stated in French, as the register states them; the
+ * acronym, the website and the register record are carried over. Scientific domains are stated as the EuroSciVoc
+ * fields they span; a domain missing from the mapping is logged and left out. Parent structures are named by the
+ * identifiers of their own claims, to be resolved once claims are grouped into items. An export that fails to be
+ * retrieved or parsed fails the run, changing no claim at all.
  *
  * @returns A feed of the identifiers of the claims stated for the first time, stated again with changed content, or
  * withdrawn as the register no longer lists their structure
@@ -185,9 +185,7 @@ type Structure = {
 export function RNSR(): Feed<Reference> {
 
 	return pipe(
-		(items(metadata().then(() => DataURL)))
-		(fetch())
-		(flat((json<readonly Structure[]>())))
+		(gather())
 		(tee(
 			insert(),
 			remove()
@@ -195,11 +193,16 @@ export function RNSR(): Feed<Reference> {
 	);
 
 
-	async function metadata(): Promise<void> {
-		await service(createStore).insert({ entry: RNSRPipeline.id, shape: Pipeline, state: RNSRPipeline });
+	function gather(): Feed<Structure> {
+		return pipe(
+			(items(DataURL))
+			(fetch())
+			(flat((json<readonly Structure[]>())))
+		);
 	}
 
 	function insert(): Task<Structure, Reference> {
+
 		return fork(Concurrency, flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
 
 			const claim = getItemClaimId(RNSRPipeline.id, structure.numero_national_de_structure);
@@ -225,6 +228,71 @@ export function RNSR(): Feed<Reference> {
 			}
 
 		})));
+
+
+		function fragment({
+
+			numero_national_de_structure,
+
+			libelle,
+			sigle,
+
+			site_web,
+			fiche_rnsr,
+
+			type_de_structure,
+			domaine_scientifique,
+
+			numero_de_structure_parent
+
+		}: Structure): Fragment<typeof Unit> {
+
+			const parents = (numero_de_structure_parent ?? []).map(parent => getItemClaimId(RNSRPipeline.id, parent));
+
+
+			return immutable({
+
+				identifier: numero_national_de_structure,
+				isDefinedBy: opt(fiche_rnsr ?? undefined, fiche => link(fiche, "browsable")),
+
+				prefLabel: { [poitiers.locale]: libelle },
+				altLabel: sigle ?? undefined,
+
+				homepage: multiple(opt(site_web ?? undefined, site => link(site, "browsable"))),
+
+				type: opt(type_de_structure ?? undefined, type => ({ [poitiers.locale]: type })),
+				subject: (domaine_scientifique ?? []).flatMap(subjects),
+
+				unitOf: parents.length === 0 ? undefined : nonempty(parents)
+
+				// !!! only the IRI of each head is kept and the name is dropped, so no person record can be created for it
+
+				// hasHead: (nom_du_responsable ?? []).flatMap((familyName, index) => opt(forenames[index], givenName =>
+				// 	[getPersonId(poitiers.id, familyName.trim(), givenName.trim())], []
+				// ))
+
+			});
+
+		}
+
+		function subjects(domain: string): readonly string[] {
+
+			const fields = Domains[domain];
+
+			if ( fields === undefined ) {
+
+				logger.warning`unmapped scientific domain <${domain}>`;
+
+				return [];
+
+			} else {
+
+				return fields.map(field => getConceptId(euroscivoc, field));
+
+			}
+
+		}
+
 	}
 
 	function remove(): Task<Structure, Reference> {
@@ -261,70 +329,6 @@ export function RNSR(): Feed<Reference> {
 			}
 
 		});
-	}
-
-
-	function fragment({
-
-		numero_national_de_structure,
-
-		libelle,
-		sigle,
-
-		site_web,
-		fiche_rnsr,
-
-		type_de_structure,
-		domaine_scientifique,
-
-		numero_de_structure_parent
-
-	}: Structure): Fragment<typeof Unit> {
-
-		const parents = (numero_de_structure_parent ?? []).map(parent => getItemClaimId(RNSRPipeline.id, parent));
-
-
-		return immutable({
-
-			identifier: numero_national_de_structure,
-			isDefinedBy: opt(fiche_rnsr ?? undefined, fiche => link(fiche, "browsable")),
-
-			prefLabel: { [poitiers.locale]: libelle },
-			altLabel: sigle ?? undefined,
-
-			homepage: multiple(opt(site_web ?? undefined, site => link(site, "browsable"))),
-
-			type: opt(type_de_structure ?? undefined, type => ({ [poitiers.locale]: type })),
-			subject: (domaine_scientifique ?? []).flatMap(subjects),
-
-			unitOf: parents.length === 0 ? undefined : nonempty(parents)
-
-			// !!! only the IRI of each head is kept and the name is dropped, so no person record can be created for it
-
-			// hasHead: (nom_du_responsable ?? []).flatMap((familyName, index) => opt(forenames[index], givenName =>
-			// 	[getPersonId(poitiers.id, familyName.trim(), givenName.trim())], []
-			// ))
-
-		});
-
-	}
-
-	function subjects(domain: string): readonly string[] {
-
-		const fields = Domains[domain];
-
-		if ( fields === undefined ) {
-
-			logger.warning`unmapped scientific domain <${domain}>`;
-
-			return [];
-
-		} else {
-
-			return fields.map(field => getConceptId(euroscivoc, field));
-
-		}
-
 	}
 
 }
