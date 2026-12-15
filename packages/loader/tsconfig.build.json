@@ -19,6 +19,9 @@
   ],
   "references": [
     {
+      "path": "../_/blue/tsconfig.build.json"
+    },
+    {
       "path": "../_/core/tsconfig.build.json"
     },
     {

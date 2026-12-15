@@ -18,11 +18,23 @@ import { boolean } from "@grafctory/blue/boolean";
 import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
 import { string, timestamp } from "@grafctory/blue/string";
+import type { State } from "@grafctory/blue/value";
+import { base } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
+import type { Reference } from "@grafctory/qest/state";
+import * as uuid from "uuid";
 
+
+export type Item = State<typeof Item>
+export type ItemClaim = State<typeof ItemClaim>
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 export function Item() {
 	return resource({
+
+		class: base.Item,
 
 		name: "Composed Item",
 		description: dedent`
@@ -48,6 +60,8 @@ export function Item() {
 
 export function ItemClaim() {
 	return resource({
+
+		class: base.ItemClaim,
 
 		name: "Item Claim",
 		description: dedent`
@@ -116,4 +130,19 @@ export function ItemClaim() {
 		})
 
 	});
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+export function getItemId(): Reference {
+
+	return `urn:uuid:${uuid.v4()}`;
+
+}
+
+export function getItemClaimId(source: Reference, key: string): Reference {
+
+	return `urn:uuid:${uuid.v3(`${source} ${key}`, uuid.v3.URL)}`;
+
 }
