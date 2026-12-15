@@ -29,7 +29,7 @@ import { dedent } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import { base, EC2U, ec2u, Entity, licenses, rdfs } from "./index.core.js";
 import { pipelines } from "./pipelines/index.js";
-import { Reference } from "@grafctory/qest/state";
+import type { Reference } from "@grafctory/qest/state";
 import { resolve } from "@grafctory/core/resource";
 import { University } from "./universities/index.js";
 
@@ -60,6 +60,7 @@ export const datasets = immutable({
 
 export type Datasets = State<typeof Datasets>;
 export type Dataset = State<typeof Dataset>;
+export type Pipeline = State<typeof Pipeline>
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
