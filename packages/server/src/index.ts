@@ -29,6 +29,7 @@ import { courses } from "./courses/index.js";
 import { documents } from "./documents/index.js";
 import { events } from "./events/index.js";
 import { execute } from "./index.core.js";
+import { pipelines } from "./pipelines/index.js";
 import { programs } from "./programs/index.js";
 import { resources } from "./resources/index.js";
 import { taxonomies } from "./taxonomies/index.js";
@@ -57,6 +58,7 @@ await execute(() => server(service(createStore), {
 		.use("/courses/", courses())
 		.use("/documents/", documents())
 		.use("/events/", events())
+		.use("/pipelines/", pipelines())
 
 		.use("/resources/", resources())
 		.use("/taxonomies/", taxonomies())

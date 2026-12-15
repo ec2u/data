@@ -18,6 +18,7 @@ import { Datasets } from "@ec2u/data-shared";
 import { Course, Courses } from "@ec2u/data-shared/courses/index.js";
 import { Document, Documents } from "@ec2u/data-shared/documents/index.js";
 import { Event, Events } from "@ec2u/data-shared/events/index.js";
+import { Pipeline, Pipelines } from "@ec2u/data-shared/pipelines/index.js";
 import { Program, Programs } from "@ec2u/data-shared/programs/index.js";
 import { Resources } from "@ec2u/data-shared/resources/index.js";
 import { Concept, Taxonomies, Taxonomy } from "@ec2u/data-shared/taxonomies/index.js";
@@ -50,6 +51,9 @@ export const endpoints: Endpoints = {
 
 	"/events/": Events,
 	"/events/:code": Event,
+
+	"/pipelines/": Pipelines,
+	"/pipelines/:code": Pipeline,
 
 	"/taxonomies/": Taxonomies,
 	"/taxonomies/:taxonomy": Taxonomy,

@@ -30,6 +30,7 @@ import { Courses, courses } from "./pages/courses/index.js";
 import { Documents, documents } from "./pages/documents/index.js";
 import { Events, events } from "./pages/events/index.js";
 import { Datasets, datasets } from "./pages/index.js";
+import { Pipelines, pipelines } from "./pages/pipelines/index.js";
 import { Programs, programs } from "./pages/programs/index.js";
 import { Taxonomies, taxonomies } from "./pages/taxonomies/index.js";
 import { Units, units } from "./pages/units/index.js";
@@ -74,10 +75,12 @@ function Hub() {
 						[courses.route]: <Courses/>,
 						[documents.route]: <Documents/>,
 						[events.route]: <Events/>,
-						[taxonomies.route]: <Taxonomies/>,
 
-						[api.route]: <API/>,
 						[about.route]: <About/>,
+						[api.route]: <API/>,
+						[taxonomies.route]: <Taxonomies/>,
+						[pipelines.route]: <Pipelines/>,
+
 						[unknown.route]: <Unknown/>
 
 					}}</Routes>

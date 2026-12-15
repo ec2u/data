@@ -63,7 +63,8 @@ const resources = immutable({
 	"Learn More": {
 		"About the Hub": "/about/",
 		"API & Data Model": "/api/",
-		"Taxonomies": "/taxonomies/"
+		"Taxonomies": "/taxonomies/",
+		"Pipelines": "/pipelines/"
 	},
 
 	"Get Involved": {

@@ -21,6 +21,7 @@ The reference pages document the content of each dataset and the structure of it
 
 - [API & Data Model](/api/) — the resource types of each dataset and the properties the API returns for them
 - [Taxonomies](/taxonomies/) — the shared topics, levels and types that classify resources across datasets
+- [Pipelines](/pipelines/) — the automated processes feeding each dataset, and the sources they draw on
 
 # Get Involved
 

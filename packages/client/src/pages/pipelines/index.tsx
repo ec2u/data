@@ -13,3 +13,36 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+import { Icon } from "@grafctory/clay-widgets/icon";
+import { Routes } from "@grafctory/clay/router";
+import { immutable } from "@grafctory/core/values";
+import { DatasetPage } from "../../widgets/datasets/dataset.js";
+import { api } from "../api/index.js";
+import { PipelinePage } from "./pipeline.js";
+import { PipelinesPage } from "./pipelines.js";
+
+
+export const pipelines = immutable({
+
+	route: "/pipelines/",
+	label: "Pipelines",
+	glyph: Icon.Workflow
+
+});
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+export function Pipelines() {
+
+	return <Routes>{{
+
+		"/;meta": <DatasetPage about={pipelines} models={api.route}/>,
+
+		"/": <PipelinesPage/>,
+		"/:pipeline": <PipelinePage/>
+
+	}}</Routes>;
+
+}
