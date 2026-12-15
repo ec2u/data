@@ -1,40 +1,34 @@
 ---
 title: Units / Poitiers / University
-summary: Discovery agent crawling the university directories for the research units of Poitiers University
-description: How a discovery agent would crawl four Poitiers University directories to state leads on units.
+summary: Would find the units of Université de Poitiers that the national register of research structures leaves out
+  by reading the university's own websites: research institutes and their laboratories, technological platforms and
+  faculty departments, each with the description the university publishes.
+description: Where the Poitiers units found on the university websites would come from and what they would add.
 status: planned
 ---
 
-# 2026-12-11 – Directory Crawl
+Would find the units of Université de Poitiers on the university's own websites, adding those the national register
+of research structures (RNSR) leaves out. The websites also describe laboratories the register lists only by name, so
+the hub could show what each of them works on.
 
-Units would be found by navigating four directories on the university sites, each with a scope of its own, and stating a
-lead for each page judged to describe a unit. The crawl would add the federative institutes, laboratory pages,
-departments and technological platforms RNSR does not state, while its laboratory leads join the units RNSR names.
+| Source                                                  | Description                               |
+|---------------------------------------------------------|-------------------------------------------|
+| [univ-poitiers.fr/…/les-laboratoires/][ifr]             | Research institutes and laboratories [fr] |
+| [univ-poitiers.fr/en/…/research-institutes/][ifr-en]    | Research institutes and laboratories [en] |
+| https://www.univ-poitiers.fr/fiches-structures/         | Structures directory [fr]                 |
+| https://sha.univ-poitiers.fr/departements/              | SHA faculty departments [fr]              |
+| [univ-poitiers.fr/…/plateformes-technologiques/][pf]    | Technological platforms [fr]              |
+| [univ-poitiers.fr/en/…/technological-platforms/][pf-en] | Technological platforms [en]              |
 
-| Source                                                  | Description                               | Notes                             |
-|---------------------------------------------------------|-------------------------------------------|-----------------------------------|
-| [univ-poitiers.fr/…/les-laboratoires/][ifr]             | Research institutes and laboratories [fr] | 5 IFR, then 37 laboratories       |
-| [univ-poitiers.fr/en/…/research-institutes/][ifr-en]    | Research institutes and laboratories [en] |                                   |
-| https://www.univ-poitiers.fr/fiches-structures/         | Structures directory [fr]                 | research units among ~360 entries |
-| https://sha.univ-poitiers.fr/departements/              | SHA faculty departments [fr]              | 8+ departments                    |
-| [univ-poitiers.fr/…/plateformes-technologiques/][pf]    | Technological platforms [fr]              | 5 of 16 announced platforms       |
-| [univ-poitiers.fr/en/…/technological-platforms/][pf-en] | Technological platforms [en]              |                                   |
+The websites add research institutes grouping several laboratories, technological platforms and faculty departments,
+none of which the register records. Laboratories found on the websites are matched to those of the register, so each
+laboratory appears once, with the institute it belongs to.
 
-Each seed names its leads from a key of its own and hints at a parent where its structure states one:
+Coverage of the websites is uneven. The structures directory mixes research units with administrative services, so
+only the units are taken from it. Only the humanities and arts faculty (SHA) publishes a list of its departments, and
+the platform pages do not yet present every platform the university announces.
 
-- **IFR listing**: a two-step crawl, from the listing to each IFR page, which lists its member laboratories; IFR are
-	keyed by page slug and laboratories by host, each laboratory hinting at its IFR as parent. The laboratory sites on
-	`<acronym>.labo.univ-poitiers.fr` give the descriptions RNSR lacks
-- **Structures directory**: a paged listing (`/page/<N>/`) where research units sit among administrative services, so
-	only pages judged to describe a unit yield leads, keyed by `fiches-structures/<slug>`, with no parent hint
-- **SHA departments**: the only department directory found, keyed by department page and hinting at the SHA faculty;
-	whether other faculties publish one is open with the local coordinator
-- **Platforms**: keyed by page slug, with no parent hint; one platform page is on an external host, and the full list of
-	platforms is requested from the local coordinator
-
-IFR pages name laboratories by acronym and site rather than by RNSR number, so pinning has to match them to RNSR leads
-on acronym or website host. Whether the few research units among some 360 entries of the structures directory justify
-judging every page is still open. SHA departments hint at a faculty no seed states, so their parent is not linked yet.
+# History
 
 - **2026-12-11** – initial survey
 
