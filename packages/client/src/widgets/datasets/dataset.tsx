@@ -361,7 +361,7 @@ function isBreakdownRow(value: unknown): value is BreakdownRow {
  * @param query The criteria narrowing the catalogue to the members of the collection
  *
  * @returns A section opening on the total count, followed by the count for no university, if any, and by the count
- *   for each university, sorted by university name; each count links to the catalogue narrowed to the members it
+ *   for each university, sorted by university name; each label links to the catalogue narrowed to the members it
  *   counts
  */
 function breakdown(
@@ -373,8 +373,10 @@ function breakdown(
 	return [
 
 		{
-			label: <strong>{label}</strong>,
-			value: count(counts.reduce((total, { size }) => total+size, 0), catalogue, query)
+			// an explicit empty query opens the catalogue unfiltered, rather than as the reader last narrowed it (tile#23)
+
+			label: <strong><Link href={Object.keys(query).length === 0 ? `${catalogue}?` : catalogue} query={query}>{label}</Link></strong>,
+			value: integer.format(counts.reduce((total, { size }) => total+size, 0))
 		},
 
 		...[...counts] // copy, as rows are shared
@@ -383,30 +385,16 @@ function breakdown(
 
 			.map(({ university, size }) => ({
 
-				label: university === undefined
-					? <Link href={"/"}>EC2U</Link>
-					: <Link href={university.id}>{university.altLabel}</Link>,
-
 				// the null option matches the members with no university
 
-				value: count(size, catalogue, { ...query, university: university?.id ?? "null" })
+				label: <Link href={catalogue} query={{ ...query, university: university?.id ?? "null" }}>
+					{university?.altLabel ?? "EC2U"}
+				</Link>,
+
+				value: integer.format(size)
 
 			}))
 
 	];
 
-}
-
-/**
- * Renders a count as a link to the catalogue listing what it counts.
- *
- * @param value The count to be rendered
- * @param href The route of the catalogue
- * @param query The criteria narrowing the catalogue to the members counted
- *
- * @returns A link to the catalogue narrowed by `query`, or the plain count if it is zero, as the catalogue would list
- *   nothing
- */
-function count(value: number, href: string, query: { readonly [name: string]: string }): ComponentChildren {
-	return value === 0 ? integer.format(value) : <Link href={href} query={query}>{integer.format(value)}</Link>;
 }
