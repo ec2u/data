@@ -23,6 +23,7 @@ ec2u-logo {
 
     --navy: light-dark(#283169, oklch(from #283169 0.8 0.08 h)); /* the navy of the wordmark, lifted on dark */
     --gap: .85cap; /* the room on either side of the bar */
+    --outlined: translate(8px, 8px) scale(.9018); /* shrinks the mark within its box, making room for the outline */
 
     display: flex;
     align-items: center;
@@ -40,7 +41,7 @@ ec2u-logo {
         margin-block: calc(.5lh - 1.125cap);
         margin-inline-end: var(--gap);
 
-        & img:not([active]) {
+        & svg {
             display: block;
             block-size: 2.25cap;
         }
@@ -51,14 +52,24 @@ ec2u-logo {
          */
 
         @media (prefers-color-scheme: light) {
-            & img.negative:not([active]) {
-                display: none;
+            & svg {
+                & > g {
+                    transform: none;
+                }
+                & .outline {
+                    display: none;
+                }
             }
         }
 
         @media (prefers-color-scheme: dark) {
-            & img.positive:not([active]) {
-                display: none;
+            & svg {
+                & > g {
+                    transform: var(--outlined);
+                }
+                & .outline {
+                    display: inline;
+                }
             }
         }
 
@@ -96,29 +107,31 @@ ec2u-logo {
 
 /*
  * A scheme pinned on an ancestor, as on the root by a theme switch or on an island, overrides the platform. Each pin
- * shows one version and hides the other, so that where pins nest, the nearest one decides both images.
+ * sets both the outline and the room it takes, so that where pins nest, the nearest one decides the whole mark.
  */
 
 @scope ([data-scheme="light"]) {
 
-    ec2u-logo > :first-child img.positive:not([active]) {
-        display: block;
-    }
-
-    ec2u-logo > :first-child img.negative:not([active]) {
-        display: none;
+    ec2u-logo > :first-child svg {
+        & > g {
+            transform: none;
+        }
+        & .outline {
+            display: none;
+        }
     }
 
 }
 
 @scope ([data-scheme="dark"]) {
 
-    ec2u-logo > :first-child img.positive:not([active]) {
-        display: none;
-    }
-
-    ec2u-logo > :first-child img.negative:not([active]) {
-        display: block;
+    ec2u-logo > :first-child svg {
+        & > g {
+            transform: var(--outlined);
+        }
+        & .outline {
+            display: inline;
+        }
     }
 
 }
