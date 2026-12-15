@@ -122,7 +122,7 @@ export function UnitsPage() {
 			{state.map(({ id, label, comment, university }) => <Card key={id} lines={3}
 
 				title={<Link href={id}>{label}</Link>}
-				badge={<Tag color={color(university?.id)} look={"subtle"}>{university?.altLabel ?? "EC2U Alliance"}</Tag>}
+				badge={<Tag color={color(university?.id)} look={"subtle"}>{university?.altLabel ?? "EC2U"}</Tag>}
 				image={comment && <Empty><units.glyph/></Empty>}
 
 			>{comment}</Card>)}

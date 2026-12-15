@@ -21,6 +21,7 @@ import { Empty } from "@grafctory/clay-widgets/empty";
 import { Icon } from "@grafctory/clay-widgets/icon";
 import { Link } from "@grafctory/clay-widgets/link";
 import { More } from "@grafctory/clay-widgets/more";
+import { Stack } from "@grafctory/clay-widgets/stack";
 import { Tag } from "@grafctory/clay-widgets/tag";
 import { useRoute, useRouter } from "@grafctory/clay/router";
 import { Clear } from "@grafctory/tile-widgets/clear";
@@ -33,7 +34,7 @@ import { useQuery } from "@grafctory/tile/query";
 import { useSearch } from "@grafctory/tile/search";
 import { useTally } from "@grafctory/tile/tally";
 import { useEffect } from "preact/hooks";
-import { TallyOptions } from "../../index.core.js";
+import { ec2u, TallyOptions } from "../../index.core.js";
 import { DatasetLinks } from "../../widgets/datasets/dataset.js";
 import { color } from "../../widgets/datasets/links.js";
 import { Size } from "../../widgets/datasets/size.js";
@@ -97,14 +98,31 @@ export function PipelinesPage() {
 
 		}, <DatasetLinks/>)}
 
-		tray={<Facets>
+		tray={<Stack space={"spacing075"}>
 
-			<Search name={"Name"} search={search}/>
+			<p style={{
 
-			<Tally name={"University"} tally={university}/>
-			<Tally name={"Target"} collapsed tally={targets}/>
+				whiteSpace: "pre-line"
 
-		</Facets>}
+			}}>
+
+				Automated processes that feed{"\n"}
+				the hub datasets: where their data{"\n"}
+				comes from, how they process it{"\n"}
+				and whether they rely on AI models.
+
+			</p>
+
+			<Facets>
+
+				<Search name={"Name"} search={search}/>
+
+				<Tally name={"University"} tally={university}/>
+				<Tally name={"Datasets"} collapsed tally={targets}>{({ label }) => ec2u(label)}</Tally>
+
+			</Facets>
+
+		</Stack>}
 
 		more={<Feedback/>}
 
@@ -120,7 +138,7 @@ export function PipelinesPage() {
 			{state.map(({ id, label, comment, university }) => <Card key={id} lines={3}
 
 				title={<Link href={id}>{label}</Link>}
-				badge={<Tag color={color(university?.id)} look={"subtle"}>{university?.altLabel ?? "EC2U Alliance"}</Tag>}
+				badge={<Tag color={color(university?.id)} look={"subtle"}>{university?.altLabel ?? "EC2U"}</Tag>}
 				image={comment && <Empty><pipelines.glyph/></Empty>}
 
 			>{comment}</Card>)}
