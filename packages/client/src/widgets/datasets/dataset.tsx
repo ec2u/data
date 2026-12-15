@@ -27,6 +27,7 @@ import { Infobox } from "@grafctory/clay-widgets/infobox";
 import { Link } from "@grafctory/clay-widgets/link";
 import { useAnnex, useRoute, useRouter } from "@grafctory/clay/router";
 import { isNumber, isObject, isOptional, isString, opt, type Optional } from "@grafctory/core";
+import { by, locale } from "@grafctory/core/order";
 import { internalize } from "@grafctory/core/resource";
 import { details, summary } from "@grafctory/core/strings";
 import { useCollection } from "@grafctory/tile/collection";
@@ -34,11 +35,12 @@ import { useMembers } from "@grafctory/tile/members";
 import { useResource } from "@grafctory/tile/resource";
 import { date } from "@grafctory/tile/types/date";
 import { integer } from "@grafctory/tile/types/integer";
-import type { ComponentChildren, JSX } from "preact";
+import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { endpoints } from "../../pages/api/_.js";
 import { Failure } from "../failure.js";
 import { Page } from "../page.js";
+import { Counts } from "./counts.js";
 import { address, links } from "./links.js";
 
 
@@ -220,13 +222,6 @@ export function DatasetPage({
 	});
 
 
-	const breakdown = resources({
-		ready: ({ state: resources }) => pipelines({
-			ready: ({ state: pipelines }) => rows(resources, pipelines)
-		})
-	});
-
-
 	useEffect(() => router({ title }), [title]);
 
 
@@ -241,7 +236,9 @@ export function DatasetPage({
 
 		tray={resource({
 
-			ready: ({ state: { created, issued, modified } }) => <Infobox>{[
+			ready: ({ state: { created, issued, modified } }) => <>
+
+				<Infobox>{[
 
 				{
 					Created: opt(created, value => date.format(value)),
@@ -256,6 +253,14 @@ export function DatasetPage({
 				}
 
 			]}</Infobox>
+
+				{resources({
+					ready: ({ state: resources }) => pipelines({
+						ready: ({ state: pipelines }) => <Breakdown catalogue={href} resources={resources} pipelines={pipelines}/>
+					})
+				})}
+
+			</>
 
 		})}
 
@@ -279,8 +284,6 @@ export function DatasetPage({
 			}}</Infobox>
 
 			{opt(details(description), more => <Markdown>{more}</Markdown>)}
-
-			{opt(breakdown, rows => <Breakdown catalogue={href} rows={rows}/>)}
 
 		</>
 
@@ -337,20 +340,6 @@ type BreakdownRow = {
 };
 
 /**
- * A row of the breakdown of a dataset, counting its resources and the pipelines feeding it for a university, or for
- * no university if it names none.
- */
-type Row = {
-
-	readonly university?: BreakdownRow["university"]
-
-	readonly resources: number
-	readonly pipelines: number
-
-};
-
-
-/**
  * Checks if a value is a row of the breakdown of a collection by university.
  */
 function isBreakdownRow(value: unknown): value is BreakdownRow {
@@ -367,104 +356,95 @@ function isBreakdownRow(value: unknown): value is BreakdownRow {
 }
 
 /**
- * Merges the breakdowns of the resources of a dataset and of the pipelines feeding it into rows by university, skipping
- * any breakdown row of unexpected shape.
+ * Sets the resources of a dataset and the pipelines feeding it side by side, by university.
  *
- * @returns The row for no university, if either breakdown counts any member associated with none, followed by one row
- *   for each university either breakdown names, sorted by university name
- */
-function rows(resources: readonly unknown[], pipelines: readonly unknown[]): readonly Row[] {
-
-	const resourceRows = resources.filter(isBreakdownRow);
-	const pipelineRows = pipelines.filter(isBreakdownRow);
-
-	const universities = new Map([...resourceRows, ...pipelineRows].map(({ university }) => [university?.id, university]));
-
-	const size = (breakdown: readonly BreakdownRow[], id: Optional<string>) =>
-		breakdown.find(({ university }) => university?.id === id)?.size ?? 0;
-
-	return [...universities.entries()]
-
-		.map(([id, university]) => ({
-			university,
-			resources: size(resourceRows, id),
-			pipelines: size(pipelineRows, id)
-		}))
-
-		.sort((x, y) => x.university === undefined ? -1 : y.university === undefined ? 1
-			: x.university.altLabel.localeCompare(y.university.altLabel)
-		);
-
-}
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * Tabulates the resources of a dataset and the pipelines feeding it by university, closing on their totals.
+ * Opens on the members associated with no university, if any, follows with each university, sorted by name, and closes
+ * on the totals. Each university is linked to its page, and each count to the catalogue narrowed to what it counts.
  */
 function Breakdown({
 
 	catalogue,
-	rows
+
+	resources,
+	pipelines
 
 }: {
 
 	/**
-	 * The route of the catalogue listing the resources of the dataset, which each resource count links to, narrowed on
-	 * the university of its row.
+	 * The route of the catalogue listing the resources of the dataset.
 	 */
 	catalogue: string
 
 	/**
-	 * The rows of the breakdown, in display order.
+	 * The breakdown of the resources of the dataset by university; rows of unexpected shape are skipped.
 	 */
-	rows: readonly Row[]
+	resources: readonly unknown[]
+
+	/**
+	 * The breakdown of the pipelines feeding the dataset by university; rows of unexpected shape are skipped.
+	 */
+	pipelines: readonly unknown[]
 
 }) {
 
-	const total = (key: "resources" | "pipelines") => rows.reduce((sum, row) => sum+row[key], 0);
+	const resourceRows = resources.filter(isBreakdownRow);
+	const pipelineRows = pipelines.filter(isBreakdownRow);
+
+	// one entry for each university, wrapped, as sort moves bare undefined elements last without asking the comparator
+
+	const universities = [...new Map([...resourceRows, ...pipelineRows].map(({ university }) =>
+		[university?.id, { university }]
+	)).values()].sort(by(({ university }) => university?.altLabel, locale())); // no university first, as locale() does
 
 	const feeders = { targets: catalogue };
 
-	return <table>
+	return <Counts
 
-		<thead>
-			<tr>
-				<th>University</th>
-				<th style={Count}>Resources</th>
-				<th style={Count}>Pipelines</th>
-				<th/>
-			</tr>
-		</thead>
+		label={"University"}
+		columns={["Resources", "Pipelines"]}
 
-		<tbody>{rows.map(({ university, resources, pipelines }) => {
+		rows={universities.map(({ university }) => {
 
-			const owner = { university: university?.id ?? "null" }; // the null option matches resources with no university
+			const owner = { university: university?.id ?? "null" }; // the null option matches members with no university
 
-			return <tr key={university?.id ?? ""}>
-				<td style={Label}>{university === undefined
+			return {
+
+				key: university?.id ?? "",
+
+				label: university === undefined
 					? <Link href={"/"}>EC2U</Link>
-					: <Link href={university.id}>{university.altLabel}</Link>
-				}</td>
-				<td style={Count}>{count(resources, catalogue, owner)}</td>
-				<td style={Count}>{count(pipelines, PipelinesRoute, { ...owner, ...feeders })}</td>
-				<td/>
-			</tr>;
+					: <Link href={university.id}>{university.altLabel}</Link>,
 
-		})}</tbody>
+				values: [
+					count(size(resourceRows, university?.id), catalogue, owner),
+					count(size(pipelineRows, university?.id), PipelinesRoute, { ...owner, ...feeders })
+				]
 
-		<tfoot>
-			<tr>
-				<th>Total</th>
-				<th style={Count}>{count(total("resources"), catalogue)}</th>
-				<th style={Count}>{count(total("pipelines"), PipelinesRoute, feeders)}</th>
-				<th/>
-			</tr>
-		</tfoot>
+			};
 
-	</table>;
+		})}
 
+		total={[
+			count(sum(resourceRows), catalogue, {}),
+			count(sum(pipelineRows), PipelinesRoute, feeders)
+		]}
+
+	/>;
+
+}
+
+/**
+ * Looks up the count a breakdown states for a university, or for no university if `id` is `undefined`.
+ */
+function size(rows: readonly BreakdownRow[], id: Optional<string>): number {
+	return rows.find(({ university }) => university?.id === id)?.size ?? 0;
+}
+
+/**
+ * Sums the counts of a breakdown.
+ */
+function sum(rows: readonly BreakdownRow[]): number {
+	return rows.reduce((total, { size }) => total+size, 0);
 }
 
 /**
@@ -477,16 +457,6 @@ function Breakdown({
  * @returns A link to the catalogue narrowed by `query`, or the plain count if it is zero, as the catalogue would list
  *   nothing
  */
-function count(value: number, href: string, query?: { readonly [name: string]: string }): ComponentChildren {
+function count(value: number, href: string, query: { readonly [name: string]: string }): ComponentChildren {
 	return value === 0 ? integer.format(value) : <Link href={href} query={query}>{integer.format(value)}</Link>;
 }
-
-/**
- * The style of a cell holding a university name, kept on a single line as header cells are.
- */
-const Label: JSX.CSSProperties = { whiteSpace: "nowrap" };
-
-/**
- * The style of a cell holding a count, aligned on its units digit so counts of different lengths line up.
- */
-const Count: JSX.CSSProperties = { textAlign: "end" };

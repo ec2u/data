@@ -1,0 +1,69 @@
+/*
+ * Copyright © 2020-2026 EC2U Alliance
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*
+ * A count grid reads as one more section of the infobox it follows: the same rule above it, the same tight rows and
+ * the same label colour for its headings, so a sidebar shows counts by several measures without a table of its own
+ * look. Counts line up on their units digit, in figures of equal width, so counts of different lengths compare at a
+ * glance down a column.
+ */
+
+ec2u-counts {
+
+    display: block;
+
+    padding-top: var(--skin--spacing-075);
+    border-top-style: var(--skin--border-style);
+
+    & > table {
+
+        /* The skin sets tables as scrolling blocks with ruled, padded cells, which the grid undoes to read as a list. */
+
+        display: table;
+        width: auto;
+        margin: 0;
+
+        & th,
+        & td {
+            padding: var(--skin--spacing-010) 0;
+            border-bottom-style: none;
+            white-space: nowrap;
+            font-weight: inherit;
+        }
+
+        /* Counts stand apart from the labels and from one another as infobox values stand apart from their labels. */
+
+        & :is(th, td):not(:first-child) {
+            padding-inline-start: var(--skin--spacing-100);
+            text-align: end;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Column headings are guidance rather than data, so they take the label colour infobox labels take. */
+
+        & > thead th {
+            color: var(--skin--color-label);
+        }
+
+        /* The total closes the grid in the strong weight, telling it apart from the counts it sums. */
+
+        & > tfoot :is(th, td) {
+            font-weight: var(--skin--font-weight-strong);
+        }
+
+    }
+
+}
