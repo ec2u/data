@@ -53,7 +53,7 @@ export async function lookupClaim(entry: Reference): Promise<Optional<ItemClaim>
 
 }
 
-export async function insertClaim(entry: Reference, state: ItemClaim): Promise<void> {
+export async function insertClaim(entry: Reference, state: Omit<ItemClaim, "id" | "asserted">): Promise<void> {
 
 	await service(createStore).insert({
 		entry,
