@@ -253,7 +253,9 @@ export function DatasetPage({
 					ready: ({ state }) => breakdown("Resources", state, href, {})
 				}) ?? [],
 
-				pipelines({
+				// pipelines feed the other datasets, never their own
+
+				href === PipelinesRoute ? [] : pipelines({
 					ready: ({ state }) => breakdown("Pipelines", state, PipelinesRoute, { targets: href })
 				}) ?? []
 
