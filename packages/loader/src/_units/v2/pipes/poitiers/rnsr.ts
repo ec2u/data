@@ -30,7 +30,7 @@ import { chain, flat, fork, map, tee } from "@grafctory/flow/tasks";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { isSame } from "@kxta/mime-json/index.js";
+import { matches } from "@kxta/mime-json/index.js";
 import type { Fragment } from "@kxta/sync/item.js";
 import { getNotes } from "../../../../_/notes.js";
 import { execute } from "../../../../index.core.js";
@@ -200,7 +200,7 @@ export function RNSR(): Feed<Reference> {
 			const stated = fragment(structure);
 			const stored = await lookupClaim(claim);
 
-			if ( isSame(stated, opt(stored?.fragment, JSON.parse)) ) {
+			if ( matches(stated, opt(stored?.fragment, JSON.parse)) ) {
 
 				return [];
 

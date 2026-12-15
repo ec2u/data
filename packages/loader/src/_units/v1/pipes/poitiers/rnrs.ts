@@ -29,7 +29,7 @@ import { chain, flat, fork, map, peek, tee } from "@grafctory/flow/tasks";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { isSame } from "@kxta/mime-json/index.js";
+import { matches } from "@kxta/mime-json/index.js";
 import {
 	type Change,
 	type Fragment,
@@ -259,7 +259,7 @@ export function RNSR(): Feed<Change> {
 
 		const unit = stored?.resource ?? await pinUnitId(poitiers.id, stated);
 
-		if ( isSame(stated, opt(stored?.content, JSON.parse)) ) {
+		if ( matches(stated, opt(stored?.content, JSON.parse)) ) {
 
 			return undefined;
 

@@ -21,15 +21,15 @@ import { digest } from "@grafctory/mime-json";
 /**
  * Checks whether two JSON values have the same content.
  *
- * Tells whether a value about to be stated again differs from the one stated last, either of them possibly missing.
- * Values match whenever their {@link digest} does: object members may come in any order, array items may not.
+ * Detects whether a value about to be stated again has changed since it was last stated. Values match when their
+ * {@link digest} does: object members may come in any order, while array items must keep theirs.
  *
  * @param x The first value, if any
  * @param y The second value, if any
  *
- * @returns true if both values are missing, or both are present with the same content; false otherwise
+ * @returns `true` if both values are missing, or both are present with the same content; `false` otherwise
  */
-export function isSame(x: Optional<Value>, y: Optional<Value>): boolean {
+export function matches(x: Optional<Value>, y: Optional<Value>): boolean {
 
 	return opt(x, digest) === opt(y, digest);
 

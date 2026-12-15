@@ -15,26 +15,26 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { isSame } from "./index.js";
+import { matches } from "./index.js";
 
 
-describe("isSame()", () => {
+describe("matches()", () => {
 
 	describe("with missing values", () => {
 
 		it("should match two missing values", async () => {
-			expect(isSame(undefined, undefined)).toBeTruthy();
+			expect(matches(undefined, undefined)).toBeTruthy();
 		});
 
 		it.each([
 			["first", undefined, { name: "unit" }],
 			["second", { name: "unit" }, undefined]
 		])("should not match a value missing as %s against a present one", async (_, x, y) => {
-			expect(isSame(x, y)).toBeFalsy();
+			expect(matches(x, y)).toBeFalsy();
 		});
 
 		it("should not match null against a missing value", async () => {
-			expect(isSame(null, undefined)).toBeFalsy();
+			expect(matches(null, undefined)).toBeFalsy();
 		});
 
 	});
@@ -47,7 +47,7 @@ describe("isSame()", () => {
 			["numbers", 1, 1],
 			["strings", "unit", "unit"]
 		])("should match equal %s", async (_, x, y) => {
-			expect(isSame(x, y)).toBeTruthy();
+			expect(matches(x, y)).toBeTruthy();
 		});
 
 		it.each([
@@ -56,27 +56,27 @@ describe("isSame()", () => {
 			["strings", "unit", "team"],
 			["types", 1, "1"]
 		])("should not match different %s", async (_, x, y) => {
-			expect(isSame(x, y)).toBeFalsy();
+			expect(matches(x, y)).toBeFalsy();
 		});
 
 		it("should match objects whatever the order of their members", async () => {
-			expect(isSame(
+			expect(matches(
 				{ name: "unit", code: 1, parent: { name: "team", code: 2 } },
 				{ parent: { code: 2, name: "team" }, code: 1, name: "unit" }
 			)).toBeTruthy();
 		});
 
 		it("should not match objects with different members", async () => {
-			expect(isSame({ name: "unit", code: 1 }, { name: "unit", code: 2 })).toBeFalsy();
-			expect(isSame({ name: "unit" }, { name: "unit", code: 1 })).toBeFalsy();
+			expect(matches({ name: "unit", code: 1 }, { name: "unit", code: 2 })).toBeFalsy();
+			expect(matches({ name: "unit" }, { name: "unit", code: 1 })).toBeFalsy();
 		});
 
 		it("should match arrays with the same items in the same order", async () => {
-			expect(isSame([1, "unit", { code: 1 }], [1, "unit", { code: 1 }])).toBeTruthy();
+			expect(matches([1, "unit", { code: 1 }], [1, "unit", { code: 1 }])).toBeTruthy();
 		});
 
 		it("should not match arrays with the same items in a different order", async () => {
-			expect(isSame([1, 2, 3], [3, 2, 1])).toBeFalsy();
+			expect(matches([1, 2, 3], [3, 2, 1])).toBeFalsy();
 		});
 
 	});
@@ -87,7 +87,7 @@ describe("isSame()", () => {
 			["negative zero and zero", -0, 0],
 			["non-finite numbers and null", Number.NaN, null]
 		])("should match %s", async (_, x, y) => {
-			expect(isSame(x, y)).toBeTruthy();
+			expect(matches(x, y)).toBeTruthy();
 		});
 
 	});
