@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { getPipelineId, Pipeline } from "@ec2u/data-shared";
 import { poitiers } from "@ec2u/data-shared/index.core.js";
 import { euroscivoc } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
 import { getConceptId } from "@ec2u/data-shared/taxonomies/index.js";
@@ -39,8 +40,8 @@ import {
 	lookupLead,
 	removeLead
 } from "@kxta/sync/item.js";
-import { Pipeline, pipelines, getPipelineId } from "@ec2u/data-shared/pipelines/index.js";
-import { execute } from "../../../index.core.js";
+import { pipelines } from "@ec2u/data-shared/pipelines/index.js";
+import { execute } from "../../../../index.core.js";
 import { pinUnitId } from "../../tools/pin/index.js";
 
 

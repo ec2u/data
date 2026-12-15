@@ -52,8 +52,7 @@
  * @module
  */
 
-import { LabelLength } from "@ec2u/data-shared";
-import { Pipeline } from "@ec2u/data-shared/pipelines/index.js";
+import { LabelLength, Pipeline } from "@ec2u/data-shared";
 import { Unit, units } from "@ec2u/data-shared/units/index.js";
 import { opt, type Optional } from "@grafctory/core";
 import { clip } from "@grafctory/core/strings";

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import { getPartner } from "@ec2u/data-shared";
-import { type Pipeline, pipelines, getPipelineId } from "@ec2u/data-shared/pipelines/index.js";
+import { getPartner, getPipelineId, Pipeline } from "@ec2u/data-shared";
+import { pipelines } from "@ec2u/data-shared/pipelines/index.js";
 import { type Unit, units } from "@ec2u/data-shared/units/index.js";
 import type { Optional } from "@grafctory/core";
 import { immutable } from "@grafctory/core/values";

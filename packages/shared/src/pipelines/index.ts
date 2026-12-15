@@ -14,15 +14,12 @@
  * limitations under the License.
  */
 
-import { base, Dataset, EC2U, ec2u, licenses } from "@ec2u/data-shared";
-import { Resource } from "@ec2u/data-shared/resources/index.js";
+import { base, Dataset, EC2U, licenses, Pipeline } from "@ec2u/data-shared";
 import { reference } from "@grafctory/blue/reference";
-import { multiple, nonempty, required, resource } from "@grafctory/blue/resource";
+import { multiple, resource } from "@grafctory/blue/resource";
 import type { State } from "@grafctory/blue/value";
 import { resolve } from "@grafctory/core/resource";
-import { dedent } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
-import type { Reference } from "@grafctory/qest/state";
 
 
 export const pipelines = immutable({
@@ -67,48 +64,5 @@ export function Pipelines() {
 	});
 }
 
-export function Pipeline() {
-	return resource(Resource, {
-
-		space: ec2u,
-		class: ec2u.Pipeline,
-
-		name: "EC2U Pipeline",
-		description: dedent`
-			Automated process feeding Knowledge Hub datasets, harvesting external sources or deriving from stored data.
-		`
-
-	}, {
-
-		dataset: required(reference(resource(Dataset, { hasValue: [pipelines.id] }))),
-
-		targets: nonempty(reference(Dataset), {
-
-			forward: ec2u.target,
-			reverse: ec2u.pipeline,
-
-			name: "Target Datasets",
-			description: dedent`
-				Datasets the pipeline feeds.
-			`
-
-		})
-
-	});
-}
-
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * Identifies a pipeline.
- *
- * @param code The code naming the pipeline, unique among all pipelines whatever the datasets they target
- *
- * @returns The identifier of the pipeline named `code`
- */
-export function getPipelineId(code: string): Reference {
-
-	return resolve(pipelines.id, encodeURIComponent(code));
-
-}

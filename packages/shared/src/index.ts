@@ -16,19 +16,22 @@
 
 export * from "./index.core.js"; // ;( ahead of the imports below, which reach back here through import cycles
 
-import { Pipeline } from "@ec2u/data-shared/pipelines/index.js";
 import { Organization } from "@ec2u/data-shared/organizations/index.js";
 import { Resource } from "@ec2u/data-shared/resources/index.js";
 import { EuroSciVocConcept } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
 import { dct } from "@ec2u/data-shared/vocabularies/dct.js";
 import { dictionary } from "@grafctory/blue/dictionary";
 import { reference } from "@grafctory/blue/reference";
-import { multiple, optional, required, resource } from "@grafctory/blue/resource";
+import { multiple, nonempty, optional, required, resource } from "@grafctory/blue/resource";
 import { date, markdown, text } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import { dedent } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
 import { base, EC2U, ec2u, Entity, licenses, rdfs } from "./index.core.js";
+import { pipelines } from "./pipelines/index.js";
+import { Reference } from "@grafctory/qest/state";
+import { resolve } from "@grafctory/core/resource";
+import { University } from "./universities/index.js";
 
 
 export const datasets = immutable({
@@ -111,6 +114,7 @@ export function Dataset() {
 			description: "Account of the content of the dataset."
 		}),
 
+
 		created: optional(date, {
 			description: "Date of creation of the dataset."
 		}),
@@ -122,6 +126,7 @@ export function Dataset() {
 		modified: optional(date, {
 			description: "Date of the latest modification of the dataset."
 		}),
+
 
 		publisher: optional(reference(Organization), {
 			description: "Organization responsible for making the dataset available."
@@ -145,6 +150,7 @@ export function Dataset() {
 		}), {
 			description: "Statement of who may access the dataset and under which conditions."
 		}),
+
 
 		subject: multiple(reference(EuroSciVocConcept), {
 			description: dedent`
@@ -179,4 +185,51 @@ export function Dataset() {
 		}),
 
 	});
+}
+
+
+export function Pipeline() {
+	return resource(Entity, {
+
+		space: ec2u,
+		class: ec2u.Pipeline,
+
+		name: "EC2U Pipeline",
+		description: dedent`
+			Automated process feeding Knowledge Hub datasets, harvesting external sources or deriving from stored data.
+		`
+
+	}, {
+
+		university: optional(reference(University)),
+
+		targets: nonempty(reference(Dataset), {
+
+			forward: ec2u.target,
+			reverse: ec2u.pipeline,
+
+			name: "Target Datasets",
+			description: dedent`
+				Datasets the pipeline feeds.
+			`
+
+		})
+
+	});
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * Identifies a pipeline.
+ *
+ * @param code The code naming the pipeline, unique among all pipelines whatever the datasets they target
+ *
+ * @returns The identifier of the pipeline named `code`
+ */
+export function getPipelineId(code: string): Reference {
+
+	return resolve(pipelines.id, encodeURIComponent(code));
+
 }
