@@ -5,6 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `pipe-designer`      | Design and review of source ingestion pipes under `packages/loader`           |
 | `deployment-manager` | Google Cloud and GraphDB resources of each environment, grants, current state |
 | `legal-keeper`       | Rules, required content and open questions of the legal notices of the hub    |
+| `notes-keeper`       | Audience, structure and upkeep of the integration notes beside each pipe      |
 | `hub-tester`         | Hub pages, parity scripts and store checks for cross-browser testing          |
 
 `deployment-manager` lives in a private repository and is linked here, gitignored; never commit deployment details
@@ -36,80 +37,12 @@ names code reads are exempt: IAM grants, not hidden names, keep secrets closed.
 
 # Data Source Integration Notes
 
-Each pipe carries a standalone integration-notes Markdown file alongside it (for example,
-`packages/loader/src/events/pipes/turku-university.md` next to `turku-university.ts`). A pipe kept in a folder of its
-own, together with the source-specific readers it alone uses, carries its notes as `index.md` next to its `index.ts`
-(for example, `packages/loader/src/<dataset>/pipes/<source>/index.md`). The file is the authoritative, non-technical
-status record for that source and must read as a brief standalone document.
+Each pipe carries a standalone integration-notes Markdown file beside it, written for EC2U coordinators: where the
+data comes from and how good its coverage is, never a summary of the code. `notes-keeper` holds the audience,
+structure, formatting and maintenance rules.
 
-A pipeline the store records reads its notes through `getNotes(import.meta.url)` (`packages/loader/src/_/notes.ts`)
-and publishes them on the hub: the front matter `title` as its label and title, the `summary` as the comment the
-catalogue of pipelines shows, and the body as the description its own page shows. Write them for readers of the hub.
-Size the summary to fill the three lines of a catalogue card, about 250 to 300 characters, continued on lines indented
-by two spaces.
-
-Such a pipeline reads one source for good, and a new source gets a pipeline of its own, so its notes carry no version
-sections. They hold, in order, the intro, the sources table, the details of how the source is read, and a closing
-`# History` holding the change log alone, newest first. The version sections below apply to the legacy pipes, which
-replaced their sources over the years.
-
-## Structure
-
-- **Front matter** — YAML with `title`, `summary`, `description`, and `status` (`active`, or `planned` for a source not
-	yet integrated). The `title` names the pipeline by its coordinates, `Dataset / University / Source` (e.g.
-	`Events / Turku / University`, `Events / Iași / University / 360`, `Units / Poitiers / RNSR`), with `EC2U` as the
-	university of a pipeline serving none (`Units / EC2U / Translation`); it is not a breadcrumb, so it never uses `›`.
-	A pipeline the store records publishes it as its label and title. The title lives in the front matter, not in a
-	heading. Do not duplicate the university or dataset (already in the title) or a version date (already the
-	newest version section) as separate keys.
-- **Intro** — two or three sentences with no heading, written for readers of the hub: what the source contributes to
-	its dataset and how. Scope and goals shared by every source of a dataset belong to the dataset description, not
-	here.
-- **Language models** — a pipeline calling a language model, to extract, translate, classify or list, closes its
-	intro with an `> [!IMPORTANT]` alert naming the model, what it does with it and that its output is flagged as
-	AI-generated content, linking the AI Content Notice (`/about/legal/ai`). Add the alert in the same change that
-	brings a model into a pipeline, and drop it in the one that takes the last model out.
-- **One section per major version**, newest first, headed `# <YYYY-MM-DD> – <name>` where the date is the version's
-	start, so the superseded versions trail below as the history of the source. A new **major** version means the source
-	was completely changed; **minor** reworks (tweaking the source set, adjusting the data model) and **patches** (bug
-	fixes) stay as change-log entries within the current version. Each section is self-contained and holds, in order:
-	- a one-line description of the integration approach (no `Integration` heading);
-	- a sources table (no `Sources` heading), **one row per URL**, with columns:
-		- `Source` — the full URL **inline** (no reference links);
-		- `Description` — the source name followed by a lowercase ISO language tag in brackets, e.g.
-			`General university events [de]`, `International Office [en]`;
-		- `Notes` — optional, included only when a row needs an extra remark;
-		a pipeline reading no external source, as one curating stored data, states what it reads in prose instead;
-	- the details of the approach;
-	- a change log: a plain bullet list (no heading), newest first, each `- **<YYYY-MM-DD>** – <change>`, ending with an
-		`initial integration` entry dated to the version's start.
-- Record what a maintainer must respect to re-derive the crawl: the endpoints and selectors the pipe depends on, and the
-	quirks that forced them (a form post where a page renders nothing of its own, a pager stating fragments rather than
-	addresses, a card linking its event more than once).
-- Use en dashes (`–`) as the date/label separator; ISO dates and list bullets keep hyphens; no em dashes.
-- Inline source URLs make some table rows exceed 120 columns; that is accepted for these reports. Run the IDE formatter
-	(`mcp__idea__reformat_file`) after editing rather than hand-aligning.
-- Preserve the whole source URL. Show it inline when it has no query string. When a URL has a query string (regardless
-	of length) or is otherwise overly long, use a Markdown **reference-style link**: a shortened display label (host +
-	path + `…`) as the link text and the complete, unaltered URL in a `[id]: <full-url>` definition collected at the
-	bottom of the file. Only the displayed label is shortened, never the actual URL.
-- Do not keep sample payloads, pending/TODO sections (track those as issues), or a separate `Legacy` block (superseded
-	versions are their own sections). A retired alternative source that never had its own version may be
-	noted as a struck-through entry under a short trailing `## Notes`.
-
-## Maintenance
-
-- Keep the relevant `.md` up to date after every change that affects how a source is harvested (source URLs, selectors,
-	mapped fields, known issues).
-- Keep the consolidated summary in sync: the **Knowledge Hub - Status** page on Confluence
-	(https://ec2u.atlassian.net/wiki/x/b4FKF, space *Infrastructure*, page id `340427119`), a dataset × university
-	integration matrix.
-- Confluence is reachable through the Atlassian Rovo MCP connector (read/write page scopes; available from the desktop
-	app). Fetch and update pages with the `mcp__claude_ai_Atlassian_Rovo__*` tools, using cloud id
-	`d5be8c79-ba10-4633-b4c5-f9ccaae17563`.
-
-**Commit checklist**: when a commit changes how a source is harvested, update that source's integration-notes `.md` and
-the Confluence **Knowledge Hub - Status** page in the same change before committing.
+**Commit checklist**: when a commit changes a source, its scope or its coverage, update the integration notes of that
+source and the Confluence **Knowledge Hub - Status** page in the same change before committing.
 
 # Internationalisation
 

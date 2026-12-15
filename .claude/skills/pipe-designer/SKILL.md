@@ -21,7 +21,7 @@ unit of commit, what an interrupted run leaves behind and what a refused retract
 
 - Use concise, neutral and technical tone
 - Name the requirement or invariant a finding breaks, citing `file_path:line_number`
-- Follow the project `CLAUDE.md` for integration notes, store probes and stalled pipe diagnosis
+- Follow `notes-keeper` for integration notes and the project `CLAUDE.md` for store probes and stalled pipe diagnosis
 
 # Source Classes
 
@@ -387,7 +387,7 @@ Both branches close on one sink, and how that sink commits is the only place the
 4. **Define Staleness**: write the single predicate judging an entry of the kind from its own state
 5. **Wire the Branches**: skip inside `insert`, census and floor inside `remove`, both closing on one sink
 6. **Probe the Pipe**: run the probe and fix the cleaning of the site until no page reads differently minutes apart
-7. **Document the Source**: write the integration notes as the project `CLAUDE.md` prescribes
+7. **Document the Source**: write the integration notes as `notes-keeper` prescribes
 8. **Deploy and Probe Again**: once a deployed run has kept its copies, probe against them and fix what differs
 
 ## For a Pipe Change
