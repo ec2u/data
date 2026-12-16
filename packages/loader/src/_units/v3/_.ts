@@ -64,21 +64,30 @@ export function Take() {
 		}),
 
 
-		recorded: optional(timestamp, {
+		recorded: required(timestamp, {
 
 			name: "Recording Time",
 			description: dedent`
-				UTC timestamp at which the take was recorded; absent from a retracted take.
+				UTC timestamp at which the take was recorded.
+			`
+
+		}),
+
+		combined: optional(timestamp, {
+
+			name: "Combination Time",
+			description: dedent`
+				UTC timestamp at which the take was combined into its target; absent until then.
 			`
 
 		}),
 
 
-		fragment: required(string, {
+		fragment: optional(string, {
 
 			name: "Resource Fragment",
 			description: dedent`
-				Partial description the take states for its resource, serialised as JSON.
+				Partial description the take states for its resource, serialised as JSON; absent from a retracted take.
 			`
 
 		}),
