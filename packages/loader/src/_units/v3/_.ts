@@ -58,7 +58,7 @@ export function Take() {
 
 			name: "AI-Generated Take",
 			description: dedent`
-				Whether the take was wholly or partially produced by AI tools.
+				Whether the take must be flagged to readers as wholly or partially AI-generated.
 			`
 
 		}),
