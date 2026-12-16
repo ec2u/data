@@ -356,6 +356,7 @@ function dry(store: Store): Store {
 		lookup: (request, scope) => store.lookup(request, scope),
 		create: async ({ entry }) => entry,
 		update: async ({ entry }) => entry,
+		mutate: async ({ entry }) => entry,
 		delete: async ({ entry }) => entry,
 		insert: async ({ entry }) => entry,
 		remove: async ({ entry }) => entry

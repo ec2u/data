@@ -117,8 +117,8 @@ export type ShapeMember = {
 	 * The types of the member values, one for each alternative the member admits, with the restrictions each states:
 	 * the shape of linked or embedded resources, `Dictionary` for localised text, the name of the shorthand plain
 	 * values were defined with, as `email` or `url`, else the local name of their datatype, or the value kind where no
-	 * datatype is stated; `iri` for the identifier and class members. Only the shapes among them are linked to their
-	 * own documentation pages.
+	 * datatype is stated; `iri` for the identifier and class members, and for links to any resource. Shapes are linked
+	 * to their own documentation pages, other types to the models index entry documenting their datatype, if any.
 	 */
 	readonly types: readonly ShapeType[]
 
@@ -477,7 +477,8 @@ function mapped(iri: Optional<string>): Optional<string> {
 function typed(endpoints: Endpoints, lexicon: Lexicon, lazy: Lazy<Shape>): readonly ShapeType[] {
 	return branches(lazy).map((shape): ShapeType => {
 
-		const link = shape.kind === "reference" ? linked(endpoints, lexicon, shape.target)
+		const link = shape.kind === "reference"
+			? opt(shape.target, target => linked(endpoints, lexicon, target)) ?? datatyped("iri")
 			: shape.kind === "resource" ? linked(endpoints, lexicon, shape)
 				: datatyped(plain(shape));
 
@@ -530,7 +531,7 @@ function restrictions(
 			: { [key]: value };
 	}
 
-	return shape.kind === "reference" ? restrictions(endpoints, lexicon, eager(shape.target))
+	return shape.kind === "reference" ? opt(shape.target, target => restrictions(endpoints, lexicon, eager(target))) ?? {}
 
 		: shape.kind === "resource" ? {
 				...fresh("template", shape.pattern),

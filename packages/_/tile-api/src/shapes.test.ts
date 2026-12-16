@@ -397,6 +397,15 @@ describe("getOwnMembers()", () => {
 
 	});
 
+	it("lists links to any resource re-pointed at a target", async () => {
+
+		const Open = resource({}, { link: optional(reference()) });
+
+		expect(getOwnMembers(resource(Open, {}, { link: optional(reference()) }))).toEqual({});
+		expect(Object.keys(getOwnMembers(resource(Open, {}, { link: optional(reference(Target)) })))).toEqual(["link"]);
+
+	});
+
 	it("leaves out members restated with a different description alone", async () => {
 
 		const Child = resource(Parent, {}, { label: required(string(), { description: "A restated description." }) });

@@ -37,7 +37,7 @@ describe("Unit", () => {
 		function valid(type: unknown): boolean {
 			return validate({ id: getUnitId(university, key), type }, {
 				shape: Unit,
-				model: { id: {}, type: { "*": {} } }
+				scope: { id: {}, type: { "*": {} } }
 			})({
 				value: () => true,
 				trace: () => false
