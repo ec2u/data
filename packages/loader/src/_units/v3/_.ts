@@ -73,11 +73,11 @@ export function Take() {
 
 		}),
 
-		combined: optional(timestamp, {
+		composed: optional(timestamp, {
 
-			name: "Combination Time",
+			name: "Composition Time",
 			description: dedent`
-				UTC timestamp at which the take was combined into its target resource; absent until then.
+				UTC timestamp at which the take was composed into its target resource; absent until then.
 			`
 
 		}),
