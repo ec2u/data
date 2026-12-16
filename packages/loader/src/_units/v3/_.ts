@@ -18,9 +18,12 @@ import { boolean } from "@grafctory/blue/boolean";
 import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
 import { string, timestamp } from "@grafctory/blue/string";
-import type { State } from "@grafctory/blue/value";
+import type { Delta, Draft, State } from "@grafctory/blue/value";
+import { opt, type Optional } from "@grafctory/core";
 import { base } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
+import { createStore } from "@grafctory/data-store";
+import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import * as uuid from "uuid";
 
@@ -138,5 +141,65 @@ export function Take() {
 export function getTakeId(source: Reference, key: string): Reference {
 
 	return `urn:uuid:${uuid.v3(`${source} ${key}`, uuid.v3.URL)}`;
+
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * Reads the fragment stored for a take, absent if the take was retracted.
+ *
+ * @returns A promise resolving to the stored state of `take`, or to `undefined` if it was never recorded
+ */
+export async function lookupTake(take: Reference): Promise<Optional<Pick<Take, "fragment">>> {
+
+	return service(createStore).lookup({
+		entry: take,
+		shape: Take,
+		model: { fragment: {} }
+	});
+
+}
+
+/**
+ * Reads the takes of a pipeline still stating a fragment, leaving out those already retracted.
+ */
+export async function listTakes(source: Reference): Promise<readonly Reference[]> {
+
+	return opt(await service(createStore).lookup({
+		virtual: true,
+		entry: `urn:uuid:${crypto.randomUUID()}`,
+		shape: resource({ takes: multiple(reference(Take)) }),
+		model: { takes: { id: {}, fragment: {}, "?source": [source] } } // !!! DSL
+	}), ({ takes = [] }) => takes.flatMap(({ id, fragment }) => fragment === undefined ? [] : [id]), []);
+
+	// !!! leave retracted takes out in the query, once it can match a missing fragment (grafctory/qest#26)
+
+}
+
+/**
+ * Records a take for the first time, stamping its recording time.
+ */
+export async function insertTake(take: Reference, state: Omit<Draft<typeof Take>, "id" | "recorded">): Promise<void> {
+
+	await service(createStore).insert({
+		entry: take,
+		shape: Take,
+		state: { ...state, id: take, recorded: new Date().toISOString() }
+	});
+
+}
+
+/**
+ * Changes the members of a take stated in `state`, stamping its recording time and keeping the others as stored.
+ */
+export async function mutateTake(take: Reference, state: Omit<Delta<typeof Take>, "id" | "recorded">): Promise<void> {
+
+	await service(createStore).mutate({
+		entry: take,
+		shape: Take,
+		state: { ...state, recorded: new Date().toISOString() }
+	});
 
 }
