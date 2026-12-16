@@ -73,11 +73,12 @@ export function Take() {
 
 		}),
 
+
 		fragment: required(string, {
 
-			name: "Take Content",
+			name: "Resource Fragment",
 			description: dedent`
-				Facts the take states about its resource, serialised as JSON.
+				Partial description the take states for its resource, serialised as JSON.
 			`
 
 		}),
@@ -93,9 +94,9 @@ export function Take() {
 
 		embedding: optional(string, {
 
-			name: "Content Embedding",
+			name: "Resource Embedding",
 			description: dedent`
-				Embedding of the take content in a semantic space, in compressed textual form.
+				Semantic embedding the take states for its resource, in compressed textual form.
 			`
 
 		}),
@@ -112,7 +113,7 @@ export function Take() {
 
 		target: optional(reference, {
 
-			name: "Described Resource",
+			name: "Target Resource",
 			description: dedent`
 				Resource the take is a partial view of; absent from a take not yet attributed to a resource.
 			`
