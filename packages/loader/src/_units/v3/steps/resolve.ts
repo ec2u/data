@@ -159,10 +159,10 @@ export async function resolve(): Promise<readonly Reference[]> {
 
 	}, Promise.resolve<Progress>({ assignments: [], index }));
 
-	await Promise.all(assignments.map(([take, target]) => service(createStore).update({
-		entry: take.id,
+	await Promise.all(assignments.map(([{ id }, target]) => service(createStore).mutate({
+		entry: id,
 		shape: Take,
-		state: { ...take, target }
+		state: { target }
 	})));
 
 	return [...new Set(assignments.map(([, target]) => target))];

@@ -183,10 +183,10 @@ async function mark(backing: readonly Take[]): Promise<void> {
 
 	const composed = new Date().toISOString();
 
-	await Promise.all(backing.map(take => service(createStore).update({
-		entry: take.id,
+	await Promise.all(backing.map(({ id }) => service(createStore).mutate({
+		entry: id,
 		shape: Take,
-		state: { ...take, composed }
+		state: { composed }
 	})));
 
 }
