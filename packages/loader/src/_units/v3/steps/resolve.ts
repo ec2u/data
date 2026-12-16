@@ -280,6 +280,8 @@ function known({ fragment, identity, embedding }: Omit<Take, "target">, target: 
  */
 function rank(take: Take, index: readonly Known[]): readonly Match[] {
 
+	// !!! rank on the store (grafctory/qest#40)
+
 	const embedding = opt(take.embedding, decompress);
 
 	const matches = embedding === undefined ? [] : index
