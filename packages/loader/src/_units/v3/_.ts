@@ -77,7 +77,7 @@ export function Take() {
 
 			name: "Combination Time",
 			description: dedent`
-				UTC timestamp at which the take was combined into its target; absent until then.
+				UTC timestamp at which the take was combined into its target resource; absent until then.
 			`
 
 		}),
@@ -87,7 +87,7 @@ export function Take() {
 
 			name: "Resource Fragment",
 			description: dedent`
-				Partial description the take states for its resource, serialised as JSON; absent from a retracted take.
+				Partial description the take states for its target resource, as JSON; absent from a retracted take.
 			`
 
 		}),
@@ -96,7 +96,7 @@ export function Take() {
 
 			name: "Resource Identity",
 			description: dedent`
-				Normalised identifiers the take states for its resource.
+				Normalised identifiers the take states for its target resource.
 			`
 
 		}),
@@ -105,7 +105,7 @@ export function Take() {
 
 			name: "Resource Embedding",
 			description: dedent`
-				Semantic embedding the take states for its resource, in compressed textual form.
+				Semantic embedding the take states for its target resource, in compressed textual form.
 			`
 
 		}),
@@ -124,7 +124,7 @@ export function Take() {
 
 			name: "Target Resource",
 			description: dedent`
-				Resource the take is a partial view of; absent from a take not yet attributed to a resource.
+				Resource the take is a partial view of; absent until the take is attributed.
 			`
 
 		})
