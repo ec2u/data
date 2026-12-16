@@ -1,0 +1,20 @@
+{
+  "private": true,
+  "name": "@kxta/llms",
+  "description": "Incubated language model utilities",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./*.js": {
+      "@ec2u/source": "./src/*.ts",
+      "default": "./lib/*.js"
+    }
+  },
+  "dependencies": {
+    "@grafctory/core": "^0.15.0",
+    "@grafctory/llms": "^0.10.0"
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json"
+  }
+}
