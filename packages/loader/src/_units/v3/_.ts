@@ -37,7 +37,7 @@ export function Take() {
 
 		name: "Resource Take",
 		description: dedent`
-			Partial view of a resource, recorded by a single pipeline at a given time.
+			Partial view of a resource, as recorded by a single pipeline.
 		`
 
 	}, {
@@ -49,7 +49,7 @@ export function Take() {
 
 			name: "Preferred Take",
 			description: dedent`
-				Whether the take is preferred over the other takes attributed to the same resource.
+				Whether the take is preferred over the other takes attributed to the same target resource.
 			`
 
 		}),
@@ -77,7 +77,7 @@ export function Take() {
 
 			name: "Take Content",
 			description: dedent`
-				Partial view of the resource, serialised as JSON.
+				Facts the take states about its resource, serialised as JSON.
 			`
 
 		}),
@@ -85,18 +85,18 @@ export function Take() {
 
 		source: required(reference, {
 
-			name: "Producing Pipeline",
+			name: "Recording Pipeline",
 			description: dedent`
-				Pipeline producing the take.
+				Pipeline that recorded the take.
 			`
 
 		}),
 
 		target: optional(reference, {
 
-			name: "Target Resource",
+			name: "Described Resource",
 			description: dedent`
-				Resource the take is a partial view of, common to all the takes describing it.
+				Resource the take is a partial view of; absent from a take not yet attributed to a resource.
 			`
 
 		})
