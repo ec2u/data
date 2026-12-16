@@ -16,7 +16,7 @@
 
 import { boolean } from "@grafctory/blue/boolean";
 import { reference } from "@grafctory/blue/reference";
-import { id, optional, required, resource } from "@grafctory/blue/resource";
+import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
 import { string, timestamp } from "@grafctory/blue/string";
 import type { State } from "@grafctory/blue/value";
 import { base } from "@grafctory/core/resource";
@@ -78,6 +78,24 @@ export function Take() {
 			name: "Take Content",
 			description: dedent`
 				Facts the take states about its resource, serialised as JSON.
+			`
+
+		}),
+
+		identity: multiple(string, {
+
+			name: "Resource Identity",
+			description: dedent`
+				Normalised identifiers the take states for its resource.
+			`
+
+		}),
+
+		embedding: optional(string, {
+
+			name: "Content Embedding",
+			description: dedent`
+				Embedding of the take content in a semantic space, in compressed textual form.
 			`
 
 		}),
