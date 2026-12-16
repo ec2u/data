@@ -489,7 +489,7 @@ export function getOwnMembers(shape: Lazy<ResourceShape>): Members {
 		const b = eager(y);
 
 		return a === b || (
-			a.kind === "reference" && b.kind === "reference" ? eager(a.target) === eager(b.target)
+			a.kind === "reference" && b.kind === "reference" ? opt(a.target, target => eager(target)) === opt(b.target, target => eager(target))
 				: a.kind === "union" && b.kind === "union" ? a.branches.length === b.branches.length
 					&& a.branches.every((branch, index) => opt(b.branches[index], peer => same(branch, peer)) ?? false)
 					: a.kind !== "resource" && b.kind !== "resource" && alike(a, b)
@@ -644,7 +644,7 @@ function targets(lazy: Lazy<Shape>): readonly ResourceShape[] {
 	const shape = eager(lazy);
 
 	return shape.kind === "union" ? shape.branches.flatMap(targets)
-		: shape.kind === "reference" ? [eager(shape.target)]
+		: shape.kind === "reference" ? opt(shape.target, target => [eager(target)]) ?? []
 			: shape.kind === "resource" ? [shape]
 				: [];
 

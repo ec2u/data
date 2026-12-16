@@ -259,6 +259,21 @@ describe("getShapeTable()", () => {
 
 		});
 
+		it("names links to any resource as IRIs", async () => {
+
+			const { rows } = getShapeTable(endpoints, lexicon, resource({}, {
+				seeAlso: multiple(reference())
+			}));
+
+			expect(row(rows, "seeAlso")?.types).toEqual([{
+				name: "iri",
+				href: "./#datatype-iri",
+				kind: "resource",
+				restrictions: {}
+			}]);
+
+		});
+
 		it("links anonymous refinements to the shape they refine", async () => {
 
 			const { rows } = getShapeTable(endpoints, lexicon, resource({}, {
