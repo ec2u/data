@@ -100,7 +100,7 @@ export function Resource() {
 
 			name: "Content Fingerprint",
 			description: dedent`
-				Fingerprint of the content the resource was stated from at its latest harvest.
+				Fingerprint of the source content of the resource at its latest harvest.
 			`
 
 		}),
