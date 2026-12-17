@@ -193,17 +193,6 @@ export function Document() {
 
 		relation: multiple(reference(Document), {
 			description: "Other documents the document is related to."
-		}),
-
-		digest: required(string, {
-
-			forward: ec2u,
-
-			hidden: true,
-
-			name: "Source Digest",
-			description: "A unique identification of the content the source entry carried when it was read."
-
 		})
 
 	});

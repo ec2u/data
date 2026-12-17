@@ -19,7 +19,7 @@ import { University } from "@ec2u/data-shared/universities/index.js";
 import { boolean } from "@grafctory/blue/boolean";
 import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
-import { timestamp } from "@grafctory/blue/string";
+import { string, timestamp } from "@grafctory/blue/string";
 import { resolve } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
 import { immutable } from "@grafctory/core/values";
@@ -90,6 +90,18 @@ export function Resource() {
 			name: "Last Harvested",
 			description: dedent`
 				UTC timestamp of the latest harvest of the resource.
+			`
+
+		}),
+
+		digest: optional(string, {
+
+			hidden: true,
+
+			name: "Source Digest",
+			description: dedent`
+				A unique identification of the content the resource was stated from, telling a later harvest whether
+				that content has since changed.
 			`
 
 		}),

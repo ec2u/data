@@ -126,15 +126,6 @@ export function Concept() {
 		related: multiple(reference(Concept)),
 		exactMatch: multiple(reference(Concept)),
 
-		digest: required(string, {
-
-			hidden: true,
-
-			name: "Source Digest",
-			description: "A unique identification of the content the source entry carried when it was read."
-
-		}),
-
 		embedding: required(string, {
 
 			hidden: true,
