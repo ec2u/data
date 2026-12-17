@@ -19,7 +19,8 @@
  *
  * Every run composes the units of a university afresh from all the takes its pipelines recorded, so that every unit,
  * and every link between units, reflects the same takes: no unit waits on another to be composed first. A unit stands
- * while a take still states something about it, and is retracted once none does, together with its retracted takes.
+ * while a take of one of its sources still states something about it, and is retracted once none does, together with
+ * all its takes; a take of a curator, such as a translation, completes a unit but never keeps it standing on its own.
  *
  * A run writes only the units whose composed state changed, and commits as a whole: it either brings every unit of the
  * university in line with its takes, or leaves the store as it was. A run that would retract more than a quarter of
@@ -31,14 +32,11 @@
  */
 
 import { LabelLength } from "@ec2u/data-shared";
-import { pipelines, Pipelines } from "@ec2u/data-shared/pipelines/index.js";
 import { Unit, units, Units } from "@ec2u/data-shared/units/index.js";
-import { reference } from "@grafctory/blue/reference";
-import { multiple, resource } from "@grafctory/blue/resource";
-import type { Draft, State } from "@grafctory/blue/value";
+import type { Draft } from "@grafctory/blue/value";
 import { isArray, isObject, isScalar, opt, type Optional, type Value } from "@grafctory/core";
 import { nonempty } from "@grafctory/core/arrays";
-import { by, descending } from "@grafctory/core/order";
+import { by } from "@grafctory/core/order";
 import { clip } from "@grafctory/core/strings";
 import { createStore, delta, type Delta, retire, settle, type Tally } from "@grafctory/data-store";
 import { pipe } from "@grafctory/flow";
@@ -49,6 +47,8 @@ import { digest } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { Take } from "../_.js";
+import { type Basis, type Fragment, group, lookupSources, lookupTakes, merge } from "./_.js";
+import { TranslationPipeline } from "./translate.js";
 
 
 const logger = log(import.meta.url);
@@ -58,34 +58,15 @@ const logger = log(import.meta.url);
  */
 const Survival = 0.75;
 
+/**
+ * The pipelines completing the units their sources state, without standing for any unit on their own.
+ */
+const Curators: readonly Reference[] = [
+	TranslationPipeline.id
+];
+
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * A resolved take, reduced to what composition reads.
- */
-type Basis = Readonly<Pick<Take, "id" | "source" | "recorded" | "preferred" | "generated" | "fragment"> & {
-
-	target: Reference
-
-}>
-
-/**
- * A partial unit, as a take states it.
- */
-type Fragment = Partial<State<typeof Unit>>
-
-/**
- * A single fact a take states: a property value, or one language entry of a localised property value.
- */
-type Fact = Readonly<{
-
-	key: string
-	tag: Optional<string>
-	value: unknown
-	generated: boolean
-
-}>
 
 /**
  * A unit composed from its takes, with the fingerprint of its composed state.
@@ -126,13 +107,24 @@ type Candidate = Readonly<{
 export async function compose(university: Reference): Promise<Tally> {
 
 	const sources = await lookupSources(university);
-	const [takes, stored] = await Promise.all([lookupTakes(sources), lookupUnits(university)]);
 
-	const derived = derive(university, takes);
+	const [takes, stored] = await Promise.all([
+		lookupTakes([...sources, ...Curators]),
+		lookupUnits(university)
+	]);
+
+	const curated = new Set(Curators);
+
+	const known = new Set(takes.flatMap(({ source, target }) => curated.has(source) ? [] : [target]));
+	const backed = new Set(takes.flatMap(({ source, fragment, target }) =>
+		curated.has(source) || fragment === undefined ? [] : [target]
+	));
+
+	const derived = derive(university, takes.filter(({ target }) => backed.has(target)));
 	const composed = new Set(derived.map(({ id }) => id));
 
 	const changed = derived.filter(({ id, fingerprint }) => stored.get(id) !== fingerprint);
-	const orphaned = takes.filter(({ fragment, target }) => fragment === undefined && !composed.has(target));
+	const orphaned = takes.filter(({ target }) => known.has(target) && !backed.has(target));
 
 	return flat<Delta>(items([
 
@@ -163,14 +155,7 @@ function derive(university: Reference, takes: readonly Basis[]): readonly Compos
 
 	const targets = new Map(takes.map(({ id, target }) => [id, target]));
 
-	const backings = takes
-		.filter(({ fragment }) => fragment !== undefined)
-		.reduce(
-			(backings, take) => backings.set(take.target, [...backings.get(take.target) ?? [], take]),
-			new Map<Reference, readonly Basis[]>() // filled by the reduction alone
-		);
-
-	const candidates = [...backings].flatMap(([unit, backing]) => candidate(unit, backing));
+	const candidates = [...group(takes)].flatMap(([unit, backing]) => candidate(unit, backing));
 	const composed = new Set(candidates.map(({ unit }) => unit));
 
 	return candidates.map(({ unit, fragment, label, generated }) => {
@@ -208,9 +193,7 @@ function derive(university: Reference, takes: readonly Basis[]): readonly Compos
  */
 function candidate(unit: Reference, backing: readonly Basis[]): readonly Candidate[] {
 
-	const facts = merge(prioritise(backing));
-	const fragment = assemble(facts);
-
+	const { fragment, generated } = merge(backing);
 	const { prefLabel } = fragment;
 
 	if ( prefLabel === undefined || typeof prefLabel === "string" || prefLabel.en === undefined ) {
@@ -221,7 +204,7 @@ function candidate(unit: Reference, backing: readonly Basis[]): readonly Candida
 
 	} else {
 
-		return [{ unit, fragment, label: prefLabel, generated: facts.some(({ generated }) => generated) }];
+		return [{ unit, fragment, label: prefLabel, generated }];
 
 	}
 
@@ -251,59 +234,7 @@ function link(
 }
 
 
-//// Merging ///////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * Orders takes from the one whose facts prevail.
- *
- * Preferred takes come first, and takes of equal preference keep the order they were recorded in.
- */
-function prioritise(backing: readonly Basis[]): readonly Basis[] {
-
-	return [...backing]
-		.sort(by(({ recorded }) => recorded))
-		.sort(by(({ preferred }) => preferred ?? false, descending));
-
-	// !!! rank takes on the authority of their pipelines, as v1 did with the order of the pipelines
-
-}
-
-/**
- * Merges the facts stated by takes, each taken from the first take stating it.
- *
- * Language maps are merged at the level of their language tags, so that each text comes from the first take stating
- * it in that language, and each fact keeps the generated flag of the take it was taken from.
- */
-function merge(prioritised: readonly Basis[]): readonly Fact[] {
-
-	const facts = prioritised.flatMap(take => Object.entries(parse(take.fragment)).flatMap(([key, value]): readonly Fact[] =>
-		isLocalised(value)
-			? Object.entries(value).map(([tag, text]) => ({ key, tag, value: text, generated: take.generated ?? false }))
-			: [{ key, tag: undefined, value, generated: take.generated ?? false }]
-	));
-
-	return [...new Map([...facts].reverse().map(fact => [`${fact.key} ${fact.tag ?? ""}`, fact])).values()]; // later entries prevail
-
-}
-
-/**
- * Assembles a fragment from the facts merged into it.
- */
-function assemble(facts: readonly Fact[]): Fragment {
-
-	const fragment = facts.reduce<Readonly<Record<string, unknown>>>((fragment, { key, tag, value }) => ({
-		...fragment,
-		[key]: tag === undefined ? value : { ...localised(fragment[key]), [tag]: value }
-	}), {});
-
-	return fragment as Fragment; // ;(cast) trusted, as stated by the pipelines themselves; validated on insertion
-
-
-	function localised(value: unknown): Readonly<Record<string, unknown>> {
-		return isLocalised(value) ? value : {};
-	}
-
-}
+//// Fingerprinting ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
  * Brings a value to a form whose digest ignores the order of array items, which the store does not keep.
@@ -319,61 +250,8 @@ function canonical(value: unknown): Value {
 				: null;
 }
 
-/**
- * Checks whether a fragment value is a language map.
- *
- * @returns `true` if `value` is a plain object, the only kind of object fragments state; `false` otherwise
- */
-function isLocalised(value: unknown): value is Readonly<Record<string, unknown>> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function parse(fragment: Optional<string>): Readonly<Record<string, unknown>> {
-	return opt(fragment, JSON.parse) ?? {}; // trusted, as stated by the pipelines themselves
-}
-
 
 //// Lookups ///////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * Reads the pipelines feeding the units dataset of a university.
- */
-async function lookupSources(university: Reference): Promise<readonly Reference[]> {
-
-	return opt(await service(createStore).lookup({
-		entry: pipelines.id,
-		shape: Pipelines,
-		model: { resources: { id: {}, "?targets": [units.id], "?university": [university] } } // !!! DSL
-	}), ({ resources = [] }) => resources.map(({ id }) => id), []);
-
-}
-
-/**
- * Reads the resolved takes recorded by a set of pipelines.
- */
-async function lookupTakes(sources: readonly Reference[]): Promise<readonly Basis[]> {
-
-	return sources.length === 0 ? [] : opt(await service(createStore).lookup({
-		virtual: true,
-		entry: `urn:uuid:${crypto.randomUUID()}`,
-		shape: resource({ takes: multiple(reference(Take)) }),
-		model: {
-			takes: {
-				id: {},
-				source: {},
-				recorded: {},
-				preferred: {},
-				generated: {},
-				fragment: {},
-				target: {},
-				"?source": sources // !!! DSL
-			}
-		}
-	}), ({ takes = [] }) => takes.flatMap(({ target, ...take }) => target === undefined ? [] : [{ ...take, target }]), []);
-
-	// !!! select resolved takes on the store (grafctory/qest#26)
-
-}
 
 /**
  * Reads the fingerprints of the units the store holds for a university.

@@ -47,6 +47,8 @@ import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { model } from "@kxta/blue/index.js";
 import { Take } from "../_.js";
+import { parse } from "./_.js";
+import { keys, resemblance } from "./resemble.js";
 
 
 /**
@@ -58,6 +60,16 @@ const MatchThreshold: Distance = 0.1; // !!! tune on the Poitiers takes
  * The greatest cosine distance at which the unit of a known take is still judged as a candidate.
  */
 const CandidateThreshold: Distance = 0.3; // !!! tune on the Poitiers takes
+
+/**
+ * The least resemblance at which a take with no embedding resolves to the unit of a known take without judgement.
+ */
+const ResemblanceThreshold = 0.85;
+
+/**
+ * The least resemblance at which the unit of a known take is still judged as a candidate for a take with no embedding.
+ */
+const ResemblanceCandidate = 0.4;
 
 /**
  * The most candidate units judgement chooses among.
@@ -77,6 +89,7 @@ const logger = log(import.meta.url);
  */
 type Known = Readonly<{
 
+	id: Reference
 	target: Reference
 	fragment: Optional<string>
 	identity: readonly string[]
@@ -88,6 +101,11 @@ type Known = Readonly<{
  * A known unit, with its distance from a take in the semantic space.
  */
 type Match = readonly [target: Reference, distance: Distance]
+
+/**
+ * A known unit, with how closely its takes resemble a take.
+ */
+type Resemblance = readonly [target: Reference, score: number]
 
 /**
  * A take paired with the unit it resolves to.
@@ -176,15 +194,22 @@ export async function resolve(): Promise<readonly Reference[]> {
  * Picks the unit a take is a view of, naming a new one where no known take points to any.
  *
  * Shared identifiers prevail over embeddings, as they name a unit beyond doubt; a unit close enough in the semantic
- * space prevails over judgement, which only settles the near misses.
+ * space prevails over judgement, which only settles the near misses. A take stating no embedding is matched on how
+ * closely it resembles known takes instead, and judged among the units resembling it most.
  */
 async function settle(take: Take, index: readonly Known[]): Promise<Reference> {
 
 	const ranking = rank(take, index);
+	const resembling = resemble(take, index);
+
+	const shortlist: readonly (readonly [Reference, number])[] = take.embedding === undefined
+		? resembling.filter(([, score]) => score >= ResemblanceCandidate)
+		: ranking.filter(([, distance]) => distance <= CandidateThreshold);
 
 	return identify(take, index)
 		?? approximate(take, ranking)
-		?? await judge(take, index, ranking)
+		?? recognise(take, resembling)
+		?? await judge(take, index, shortlist.slice(0, ShortlistSize))
 		?? name(take);
 
 }
@@ -220,15 +245,34 @@ function approximate(take: Take, ranking: readonly Match[]): Optional<Reference>
 }
 
 /**
- * Asks the model which of the known units closest to a take it is a view of, if any.
+ * Matches a take stating no embedding on the known unit resembling it most, if close enough.
+ */
+function recognise(take: Take, resembling: readonly Resemblance[]): Optional<Reference> {
+
+	const [target, score] = take.embedding === undefined
+		? resembling.find(([, score]) => score >= ResemblanceThreshold) ?? []
+		: [];
+
+	if ( target !== undefined ) {
+		logger.info`recognised <${target}> for <${take.id}> at <${score?.toFixed(2)}>`;
+	}
+
+	return target;
+
+}
+
+/**
+ * Asks the model which of the candidate units a take is a view of, if any.
  *
  * A unit the model names outside the shortlist, or a call that fails, matches nothing.
+ *
+ * @param shortlist The candidate units, each with the distance or resemblance it was shortlisted at
  */
-async function judge(take: Take, index: readonly Known[], ranking: readonly Match[]): Promise<Optional<Reference>> {
-
-	const shortlist = ranking
-		.filter(([, distance]) => distance <= CandidateThreshold)
-		.slice(0, ShortlistSize);
+async function judge(
+	take: Take,
+	index: readonly Known[],
+	shortlist: readonly (readonly [Reference, number])[]
+): Promise<Optional<Reference>> {
 
 	if ( shortlist.length === 0 ) {
 
@@ -240,7 +284,7 @@ async function judge(take: Take, index: readonly Known[], ranking: readonly Matc
 		const target = shortlist.some(([target]) => target === unit) ? unit : undefined;
 
 		logger.info`judged <${target ?? "none"}> for <${take.id}> among [${
-			shortlist.map(([target, distance]) => `${target} ${distance.toFixed(3)}`).join(", ")}]`;
+			shortlist.map(([target, measure]) => `${target} ${measure.toFixed(3)}`).join(", ")}]`;
 
 		return target;
 
@@ -264,8 +308,9 @@ function name(take: Take): Reference {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-function known({ fragment, identity, embedding }: Omit<Take, "target">, target: Reference): Known {
+function known({ id, fragment, identity, embedding }: Omit<Take, "target">, target: Reference): Known {
 	return {
+		id,
 		target,
 		fragment,
 		identity: identity ?? [],
@@ -295,7 +340,34 @@ function rank(take: Take, index: readonly Known[]): readonly Match[] {
 
 }
 
-async function ask(take: Take, index: readonly Known[], shortlist: readonly Match[]): Promise<Optional<Reference>> {
+/**
+ * Ranks the known units by how closely their takes resemble a take, most resembling first.
+ *
+ * A unit stands at the resemblance of the most resembling of its takes.
+ */
+function resemble(take: Take, index: readonly Known[]): readonly Resemblance[] {
+
+	const targets = new Map(index.map(({ id, target }) => [id, target]));
+	const resolve = (id: Reference) => targets.get(id);
+
+	const stated = keys(parse(take.fragment), resolve);
+
+	const matches = index
+		.flatMap(({ target, fragment }): readonly Resemblance[] => fragment === undefined ? [] : [
+			[target, resemblance(stated, keys(parse(fragment), resolve))]
+		])
+		.sort(by(([, score]) => score));
+
+	return [...new Map(matches)] // later entries prevail, keeping the most resembling take of each unit
+		.sort(by(([, score]) => score, descending));
+
+}
+
+async function ask(
+	take: Take,
+	index: readonly Known[],
+	shortlist: readonly (readonly [Reference, number])[]
+): Promise<Optional<Reference>> {
 	try {
 
 		const response = await service(createGoogleAI).models.generateContent({
@@ -339,10 +411,6 @@ async function ask(take: Take, index: readonly Known[], shortlist: readonly Matc
 		return undefined;
 
 	}
-}
-
-function parse(fragment: string): unknown {
-	return JSON.parse(fragment);
 }
 
 async function lookupTakes(): Promise<readonly Take[]> {
