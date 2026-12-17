@@ -93,7 +93,7 @@ export function Take() {
 
 		}),
 
-		identity: multiple(text, {
+		identity: multiple(string, {
 
 			name: "Resource Identity",
 			description: dedent`
@@ -102,7 +102,7 @@ export function Take() {
 
 		}),
 
-		embedding: optional(base64, {
+		embedding: optional(string, {
 
 			name: "Resource Embedding",
 			description: dedent`

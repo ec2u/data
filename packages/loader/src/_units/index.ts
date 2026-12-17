@@ -16,6 +16,7 @@
 
 import { worker } from "@grafctory/gate/worker";
 import { Router } from "express";
+import { housekeeping } from "./pipes/index.js";
 import { AureHAL } from "./pipes/poitiers/aurehal.js";
 import { RNSR } from "./pipes/poitiers/rnsr.js";
 
@@ -23,6 +24,8 @@ import { RNSR } from "./pipes/poitiers/rnsr.js";
 export function units(): Router {
 
 	return Router()
+
+		.use("/", worker(housekeeping))
 
 		.use("/poitiers/", Router()
 			.post("/rnsr", worker(RNSR))

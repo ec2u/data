@@ -264,7 +264,7 @@ export function RNSR(): Promise<Tally> {
 
 				unitOf: parents.length === 0 ? undefined : nonempty(parents)
 
-				// !!! only the IRI of each head is kept and the name is dropped, so no person record can be created for it
+				// !!!
 
 				// hasHead: (nom_du_responsable ?? []).flatMap((familyName, index) => opt(forenames[index], givenName =>
 				// 	[getPersonId(poitiers.id, familyName.trim(), givenName.trim())], []
