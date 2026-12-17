@@ -67,7 +67,7 @@ export function Extracted() {
 	return resource(Reported, {
 
 		name: "Extracted Event",
-		description: "A reported event with the publication status and the source digest the pipeline settles itself"
+		description: "A reported event with the publication status and the content digest the pipeline settles itself"
 
 	}, {
 
@@ -82,7 +82,7 @@ export function Extracted() {
 		}),
 
 		digest: required(string, {
-			name: "Source Digest",
+			name: "Content Digest",
 			description: `
 				A unique digest of the source document the event was extracted from, identifying the content the
 				document carried rather than the document itself, so that a later run tells by comparison whether

@@ -36,17 +36,6 @@ export function local(university: Optional<string>): Optional<Tag> {
 }
 
 /**
- * Identifies the brand colour of a partner university, telling its items apart at a glance in catalogues.
- *
- * @param university The identifier of the university, as resolved by the store against the serving origin
- *
- * @returns The hex colour of `university`, or `undefined` if `university` is not a partner
- */
-export function color(university: Optional<string>): Optional<string> {
-	return opt(university, id => partners[resolve(base, internalize(location.href, id))]?.color);
-}
-
-/**
  * Renders an outbound link to a web address.
  *
  * Keeps the localised versions of a page on the same site apart, setting the tag of the alliance language the address

@@ -120,7 +120,7 @@ async function memberships(url: string): Promise<ReadonlyMap<string, readonly Re
 	const records = await pipe(
 		(items(url))
 		(fetch(reject()))
-		(csv({ header: true, skip: true, trim: true }))
+		(csv({ header: true, skip: true, trim: true, lenient: true }))
 		(toArray())
 	);
 

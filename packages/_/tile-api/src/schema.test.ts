@@ -193,6 +193,14 @@ describe("getShapeSchema()", () => {
 
 		});
 
+		it("states links to any resource as absolute IRIs", async () => {
+
+			const { seeAlso } = schema({ seeAlso: optional(reference()) });
+
+			expect(seeAlso).toMatchObject({ type: "string", format: "iri" });
+
+		});
+
 	});
 
 	describe("identifier, class and checks", () => {

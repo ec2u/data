@@ -121,17 +121,6 @@ export function Unit() {
 			name: "Keywords",
 			description: "Free-text terms characterising the activities of the unit."
 
-		}),
-
-		digest: optional(string, {
-
-			hidden: true,
-
-			forward: ec2u,
-
-			name: "Source Digest",
-			description: "A unique identification of the content the source entry carried when it was read."
-
 		})
 
 	});

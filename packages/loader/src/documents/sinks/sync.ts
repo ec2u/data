@@ -232,7 +232,7 @@ export function sync(university: Partner, {
 				model: { resources: { digest: {}, "?university": [university.id] } } // !!! DSL
 
 			}))
-			(map(document => document.digest))
+			(flat(map(document => opt(document.digest, digest => [digest]) ?? [])))
 			(toSet())
 		);
 	}
@@ -252,6 +252,9 @@ export function sync(university: Partner, {
 
 
 		function finish(entries: Feed<Entry>): Feed<Delta> {
+
+			const harvested = new Date().toISOString();
+
 			return pipe(
 				(items(entries))
 				(fork(analysis, drafts => pipe(
@@ -261,7 +264,7 @@ export function sync(university: Partner, {
 				)))
 				(map(attach))
 				(tee(
-					define(),
+					define(harvested),
 					people(),
 					publishers(),
 					licenses()
@@ -341,13 +344,13 @@ export function sync(university: Partner, {
 
 		}
 
-		function define(): Task<Attached, Delta> {
+		function define(harvested: string): Task<Attached, Delta> {
 
 			return attached => pipe(
 				(items(attached))
 				(map(complete))
 				(validate(Document))
-				(map(document => delta(document.id, Document, document)))
+				(map(document => delta(document.id, Document, { ...document, harvested })))
 			);
 
 

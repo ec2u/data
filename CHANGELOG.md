@@ -34,6 +34,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   now covers divisions devoted to one professional field; the units of Iași and Turku stand under their faculty
 - Federative research bodies are typed with a new Federation unit type, kept apart from research networks and areas:
   the federative structures of Poitiers and the Institute of Interdisciplinary Research of Iași, with its member units
+- Events, documents, units, programs, courses, taxonomy concepts and universities state when they were last harvested
+  from their source, as a UTC timestamp in the `harvested` property every resource now declares
 
 ### Changed
 
@@ -68,6 +70,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Taxonomy pages gather the concept count, version and dates in a single sidebar panel
 - Catalogues return to the top of their results whenever their filters change, so readers never land halfway down a
   list they have not read
+- Catalogue cards tag their university in the neutral look of every other tag, dropping the partner brand colours
 - Event summaries run to 250–300 characters, filling the three lines catalogue cards show of them without being clipped;
 	events extracted before the change keep their shorter summaries until their source page changes
 

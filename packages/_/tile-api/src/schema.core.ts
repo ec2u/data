@@ -195,7 +195,8 @@ function spanned(endpoints: Endpoints, lexicon: Lexicon, {
 function schematised(endpoints: Endpoints, lexicon: Lexicon, shape: Exclude<Shape, {
 	readonly kind: "union"
 }>): ShapeSchema {
-	return shape.kind === "reference" ? linking(endpoints, lexicon, eager(shape.target))
+	return shape.kind === "reference"
+		? opt(shape.target, target => linking(endpoints, lexicon, eager(target))) ?? { type: "string", format: "iri" }
 		: shape.kind === "resource" ? linking(endpoints, lexicon, shape)
 			: shape.kind === "string" ? {
 					type: "string",
