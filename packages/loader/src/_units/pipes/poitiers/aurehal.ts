@@ -247,7 +247,7 @@ export async function AureHAL(): Promise<Tally> {
 			const stated = fragment(structure);
 			const stored = await lookupTake(take);
 
-			return stored !== undefined && matches(stated, opt(stored.fragment, JSON.parse)) ? [] : [delta(take, Take, {
+			return matches(stated, opt(stored?.fragment, JSON.parse)) ? [] : [delta(take, Take, {
 
 				...stored,
 
