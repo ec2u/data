@@ -170,7 +170,7 @@ export function Reported() {
  * Drafts the offering each page describes over the seed its lead states, reading from the page content the texts,
  * credits, credentials, level, duration and, for courses, the code, workload, teaching language, fees and attendance
  * mode, all in the language the page is written in, as {@link drafted} describes. The draft is recorded with the page
- * fingerprint, so it is extracted again only once the page or its seed changes. A page the model fails on is logged and
+ * digest, so it is extracted again only once the page or its seed changes. A page the model fails on is logged and
  * dropped rather than drafted incomplete, so that it is extracted again on the next run.
  *
  * @param pipeline The name of the pipe running the task, labelling its model calls so their cost is charged to it

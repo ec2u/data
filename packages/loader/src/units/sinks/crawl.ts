@@ -58,8 +58,8 @@ export type Page = {
  * content, cleared of the noise that changes on every request, and judged against the record kept of it, as
  * {@link tracker} describes: a page reading as it did when its unit was last extracted costs a fetch and no model
  * call, whatever became of that unit, and one that keeps reading differently is extracted at growing intervals. A page
- * read before records were kept is recognised by the fingerprint recorded with its unit, and is not extracted again;
- * the remaining pages are admitted to extraction through the day's {@link allowance} of the source. The unit of each
+ * read before records were kept is recognised by the digest recorded with its unit, and is not extracted again. The
+ * remaining pages are admitted to extraction through the day's {@link allowance} of the source. The unit of each
  * admitted page is extracted from its content, then completed and stated as {@link complete} describes, one at a
  * time, and the attempt is recorded with the page whether or not it yielded a unit, so a run cut short keeps what it
  * has stated and a page whose unit is dropped along the way is not extracted again on every run.

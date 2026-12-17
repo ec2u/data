@@ -85,7 +85,7 @@ function Reported() {
  * field the source states in its own words; concepts the source states are kept as they are, and a draft stating both
  * passes through untouched, while a draft given any concept is flagged as generated. Only concepts the taxonomies hold
  * are stated, each chain cut to its most specific member. A draft the model fails on is logged and dropped rather than
- * handed on untagged, and records no fingerprint downstream, so that it is classified again on the next run, while the
+ * handed on untagged, and records no digest downstream, so that it is classified again on the next run, while the
  * offering the store holds for it stays exactly as the last successful run stated it, concepts and flag included.
  *
  * @param pipeline The name of the pipe running the task, labelling its model calls so their cost is charged to it

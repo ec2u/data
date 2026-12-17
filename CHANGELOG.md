@@ -39,9 +39,6 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Every resource may carry the fingerprint of the content it was stated from at its latest harvest, stored as
-	`ec2u:fingerprint` in place of the `ec2u:digest` units, offerings, documents and concepts each declared on their own;
-	queries naming the old property must move
 - Taxonomy entries are typed as `ec2u:Concept` rather than `ec2u:Topic` and shown as concepts throughout, since several
 	taxonomies classify resources by level, audience or type rather than by topic; queries naming the old class must move
 - Shapes served by the API endpoints declare the identifier pattern of their resources, and every property they state

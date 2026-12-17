@@ -41,7 +41,7 @@ const survival = 0.75; // the smallest fraction of the stored concepts a documen
  * A concept as read from a source, independent of the taxonomy it is stated in.
  *
  * The identifier and the broader concepts are slash-separated paths relative to the taxonomy, which the sink resolves,
- * deriving the label, the comment, the taxonomy links, the fingerprint and the embedding.
+ * deriving the label, the comment, the taxonomy links, the digest and the embedding.
  */
 export type Draft = Omit<Concept,
 	| "label"
@@ -49,7 +49,7 @@ export type Draft = Omit<Concept,
 	| "dataset"
 	| "inScheme"
 	| "topConceptOf"
-	| "fingerprint"
+	| "digest"
 	| "embedding"
 >
 
@@ -60,11 +60,11 @@ export type Draft = Omit<Concept,
  * Creates a sink replacing a taxonomy as a whole.
  *
  * The feed of drafts is drawn and its concepts committed under one store transaction, so the taxonomy is never half
- * published: a failing write, a refused retraction or a parse dying part way leaves the store exactly as it was and the
- * next run simply starts over. A draft whose fingerprint matches the one recorded with the concept the store already
- * holds is dropped before it is completed, so an unchanged source costs a retrieval and a comparison per draft; under
- * `force` every draft is completed and stated afresh, whatever the store holds, so a concept whose completion changed
- * without its draft changing is brought back in line with the completion rules currently in force.
+ * published: a failing write, a refused retraction or a parse dying part way leaves the store exactly as it was and
+ * the next run simply starts over. A draft whose digest matches the one recorded with the concept the store already
+ * holds is dropped before it is completed, so an unchanged source costs a retrieval and a comparison per draft;
+ * under `force` every draft is completed and stated afresh, whatever the store holds, so a concept whose completion
+ * changed without its draft changing is brought back in line with the completion rules currently in force.
  *
  * Completions run concurrently, one for every draft left to complete, so a source costs about as long as its slowest
  * draft rather than the sum of them all. The embedding each completion requests is paced by the quota throttle the
@@ -154,10 +154,10 @@ export function sync(taxonomy: Taxonomy, {
 
 					entry: taxonomy.id,
 					shape: Taxonomy,
-					model: { resources: { fingerprint: {} } }
+					model: { resources: { digest: {} } }
 
 				}))
-				(map(concept => concept.fingerprint))
+				(map(concept => concept.digest))
 				(toSet())
 			);
 
@@ -221,7 +221,7 @@ export function sync(taxonomy: Taxonomy, {
 				broader: broader.map(path => getConceptId(taxonomy, path)),
 				broaderTransitive: broaderTransitive.map(path => getConceptId(taxonomy, path)),
 
-				fingerprint: hash,
+				digest: hash,
 
 				// concepts are embedded from their English text, as the search queries they are matched against are
 				// written in English by classifiers working from the English translation of the item they classify

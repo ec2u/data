@@ -93,8 +93,8 @@ export function Reported() {
  * Drafts the unit each page describes, keyed by the page address and linking it as the homepage, with the official
  * name, the acronym where the page defines one, and the description, all in the language the page is written in,
  * falling back to the local language of `university` where the page language can't be told. The draft is recorded with
- * the fingerprint of the page content, so it is extracted again only once the page changes. A page the model fails on
- * is logged and dropped rather than drafted incomplete, so that it is extracted again on the next run.
+ * the digest of the page content, so it is extracted again only once the page changes. A page the model fails on is
+ * logged and dropped rather than drafted incomplete, so that it is extracted again on the next run.
  *
  * @param university The university the pages are listed by, supplying the fallback language of their content
  *
@@ -194,8 +194,8 @@ export function extract(university: Partner, pipeline: string): Task<Page, Entry
  * @param page The page describing the unit
  * @param reported The facts extracted from the page, with name and acronym already tidied
  *
- * @returns The draft entry of the unit, recorded with the fingerprint of the page content and stating no definition
- *     where the extracted description is blank
+ * @returns The draft entry of the unit, recorded with the digest of the page content and stating no definition where
+ *     the extracted description is blank
  */
 export function drafted(university: Partner, { url, document }: Page, {
 	name, acronym, description, language

@@ -94,13 +94,14 @@ export function Resource() {
 
 		}),
 
-		fingerprint: optional(string, {
+
+		digest: optional(string, {
 
 			hidden: true,
 
-			name: "Content Fingerprint",
+			name: "Content Digest",
 			description: dedent`
-				Fingerprint of the source content of the resource at its latest harvest.
+				Digest of the source content the resource was stated from at its latest harvest.
 			`
 
 		}),

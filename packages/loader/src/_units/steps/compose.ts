@@ -69,12 +69,12 @@ const Curators: readonly Reference[] = [
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * A unit composed from its takes, with the fingerprint of its composed state.
+ * A unit composed from its takes, with the digest of its composed state.
  */
 type Composed = Readonly<{
 
 	id: Reference
-	fingerprint: string
+	digest: string
 	state: Draft<typeof Unit>
 
 }>
@@ -123,7 +123,7 @@ export async function compose(university: Reference): Promise<Tally> {
 	const derived = derive(university, takes.filter(({ target }) => backed.has(target)));
 	const composed = new Set(derived.map(({ id }) => id));
 
-	const changed = derived.filter(({ id, fingerprint }) => stored.get(id) !== fingerprint);
+	const changed = derived.filter(({ id, digest }) => stored.get(id) !== digest);
 	const orphaned = takes.filter(({ target }) => known.has(target) && !backed.has(target));
 
 	return flat<Delta>(items([
@@ -180,7 +180,7 @@ function derive(university: Reference, takes: readonly Basis[]): readonly Compos
 
 		const hash = digest(canonical(state));
 
-		return { id: unit, fingerprint: hash, state: { ...state, fingerprint: hash } };
+		return { id: unit, digest: hash, state: { ...state, digest: hash } };
 
 	});
 
@@ -254,14 +254,14 @@ function canonical(value: unknown): Value {
 //// Lookups ///////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Reads the fingerprints of the units the store holds for a university.
+ * Reads the digests of the units the store holds for a university.
  */
 async function lookupUnits(university: Reference): Promise<ReadonlyMap<Reference, Optional<string>>> {
 
 	return new Map(opt(await service(createStore).lookup({
 		entry: units.id,
 		shape: Units,
-		model: { resources: { id: {}, fingerprint: {}, "?university": [university] } } // !!! DSL
-	}), ({ resources = [] }) => resources.map(({ id, fingerprint }) => [id, fingerprint]), []));
+		model: { resources: { id: {}, digest: {}, "?university": [university] } } // !!! DSL
+	}), ({ resources = [] }) => resources.map(({ id, digest }) => [id, digest]), []));
 
 }

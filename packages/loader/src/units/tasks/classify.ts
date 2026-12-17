@@ -98,8 +98,8 @@ function Reported() {
  * three fields it does research in, from EuroSciVoc, reading its English name and description along with the type and
  * topics the source states in its own words. Only concepts the taxonomies hold are stated, and each chain is cut to its
  * most specific member. Types come from the unit types alone, so that a unit is never typed as an organisation. A draft
- * the model fails on is logged and dropped rather than handed on untagged, and records no fingerprint downstream, so
- * that it is classified again on the next run, while the unit the store holds for it stays as it was.
+ * the model fails on is logged and dropped rather than handed on untagged, and records no digest downstream, so that it
+ * is classified again on the next run, while the unit the store holds for it stays as it was.
  *
  * @param pipeline The name of the pipe running the task, labelling its model calls so their cost is charged to it
  * @returns A task tagging a feed of draft entries with their concepts

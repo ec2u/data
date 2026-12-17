@@ -55,7 +55,7 @@ export type Lead = {
 }
 
 /**
- * The main content of an offering page, along with the lead listing it and the fingerprint it is recorded with.
+ * The main content of an offering page, along with the lead listing it and the digest it is recorded with.
  */
 export type Page = {
 
@@ -77,13 +77,13 @@ type Leaf = Page & Read;
  * Creates a sink keeping the offerings a source describes one per web page in line with a crawl of those pages.
  *
  * The scan is the feed of leads, each naming the offering its page describes. Leads are dated as the sync sink dates
- * drafts, so a page stating no academic year names an offering in the year current at retrieval. Every page is read for
- * its main content, cleared of the noise that changes on every request, and judged against the record kept of it over
- * its seed, as {@link tracker} describes: a page reading as it did when its offering was last extracted costs a fetch
- * and no model call, whatever became of that offering, and one that keeps reading differently is extracted at growing
- * intervals. Several leads listing the same page each keep a record of their own. A page read before records were kept
- * is recognised by the fingerprint recorded with its offering, and is not extracted again. The remaining pages are
- * admitted to extraction through the day's {@link allowance} of the source. The offering of each admitted page is
+ * drafts, so a page stating no academic year names an offering in the year current at retrieval. Every page is read
+ * for its main content, cleared of the noise that changes on every request, and judged against the record kept of it
+ * over its seed, as {@link tracker} describes: a page reading as it did when its offering was last extracted costs a
+ * fetch and no model call, whatever became of that offering, and one that keeps reading differently is extracted at
+ * growing intervals. Several leads listing the same page each keep a record of their own. A page read before records
+ * were kept is recognised by the digest recorded with its offering, and is not extracted again. The remaining pages
+ * are admitted to extraction through the day's {@link allowance} of the source. The offering of each admitted page is
  * extracted from its content over its seed, then completed and stated as the sync sink does, one at a time, and the
  * attempt is recorded with the page whether or not it yielded an offering. A run cut short thus keeps what it has
  * stated, and a page whose offering is dropped along the way is not extracted again on every run.
@@ -252,15 +252,15 @@ export function crawl(source: Reference, {
 }
 
 /**
- * Computes the fingerprint an offering page is recorded with.
+ * Computes the digest an offering page is recorded with.
  *
- * The fingerprint covers the page content along with the seed, so that a change to what the listing states about the
+ * The digest covers the page content along with the seed, so that a change to what the listing states about the
  * offering, its academic year included, restates it as surely as a change to the page itself.
  *
  * @param seed The seed of the lead listing the page
  * @param document The main content of the page
  *
- * @returns The fingerprint of `document` and `seed`
+ * @returns The digest of `document` and `seed`
  */
 export function fingerprint(seed: Draft, document: Markdown): string {
 	return digest({ seed, document });

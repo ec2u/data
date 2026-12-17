@@ -60,7 +60,7 @@ export const ec2u = createNamespace(resolve(base, "terms#"), [
 
 	"generated",
 	"harvested",
-	"fingerprint",
+	"digest",
 	"dataset",
 	"university",
 
@@ -81,8 +81,7 @@ export const ec2u = createNamespace(resolve(base, "terms#"), [
 
 	// !!! legacy pipelines
 
-	"source",
-	"digest"
+	"source"
 
 ]);
 

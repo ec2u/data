@@ -135,7 +135,7 @@ describe("state", () => {
 				dataset: programs.id,
 				university: pavia.id,
 				source,
-				fingerprint: "digest"
+				digest: "digest"
 			});
 		});
 
@@ -145,7 +145,7 @@ describe("state", () => {
 				dataset: courses.id,
 				university: pavia.id,
 				source,
-				fingerprint: "digest"
+				digest: "digest"
 			});
 		});
 
@@ -219,9 +219,9 @@ describe("state", () => {
 
 		});
 
-		it("keeps the fingerprint the entry carries", async () => {
+		it("keeps the digest the entry carries", async () => {
 			expect(state(source, attached({ ...program, timeToComplete: "P24M" })))
-				.toMatchObject({ fingerprint: "digest" });
+				.toMatchObject({ digest: "digest" });
 		});
 
 		it("states no duration it cannot read", async () => {
