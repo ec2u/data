@@ -88,12 +88,12 @@ type Fact = Readonly<{
 }>
 
 /**
- * A unit composed from its takes, with the digest of its composed state.
+ * A unit composed from its takes, with the fingerprint of its composed state.
  */
 type Composed = Readonly<{
 
 	id: Reference
-	digest: string
+	fingerprint: string
 	state: Draft<typeof Unit>
 
 }>
@@ -131,7 +131,7 @@ export async function compose(university: Reference): Promise<Tally> {
 	const derived = derive(university, takes);
 	const composed = new Set(derived.map(({ id }) => id));
 
-	const changed = derived.filter(({ id, digest }) => stored.get(id) !== digest);
+	const changed = derived.filter(({ id, fingerprint }) => stored.get(id) !== fingerprint);
 	const orphaned = takes.filter(({ fragment, target }) => fragment === undefined && !composed.has(target));
 
 	return flat<Delta>(items([
@@ -195,7 +195,7 @@ function derive(university: Reference, takes: readonly Basis[]): readonly Compos
 
 		const hash = digest(canonical(state));
 
-		return { id: unit, digest: hash, state: { ...state, digest: hash } };
+		return { id: unit, fingerprint: hash, state: { ...state, fingerprint: hash } };
 
 	});
 
@@ -376,14 +376,14 @@ async function lookupTakes(sources: readonly Reference[]): Promise<readonly Basi
 }
 
 /**
- * Reads the digests of the units the store holds for a university.
+ * Reads the fingerprints of the units the store holds for a university.
  */
 async function lookupUnits(university: Reference): Promise<ReadonlyMap<Reference, Optional<string>>> {
 
 	return new Map(opt(await service(createStore).lookup({
 		entry: units.id,
 		shape: Units,
-		model: { resources: { id: {}, digest: {}, "?university": [university] } } // !!! DSL
-	}), ({ resources = [] }) => resources.map(({ id, digest }) => [id, digest]), []));
+		model: { resources: { id: {}, fingerprint: {}, "?university": [university] } } // !!! DSL
+	}), ({ resources = [] }) => resources.map(({ id, fingerprint }) => [id, fingerprint]), []));
 
 }

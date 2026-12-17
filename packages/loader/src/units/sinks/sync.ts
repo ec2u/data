@@ -50,7 +50,7 @@ const Survival = 0.75; // the smallest fraction of the stored units a sheet must
  *
  * The identifier is the key the source lists the unit under, and so are the identifiers of its parent units; the heads
  * are stated as the source names them. The sink resolves them and derives the label, the comment, the dataset and
- * university links, the digest and the classification, so a draft carries only what the source itself states.
+ * university links, the fingerprint and the classification, so a draft carries only what the source itself states.
  */
 export type Draft = {
 
@@ -111,7 +111,7 @@ export type Name = {
 }
 
 /**
- * A draft left to complete, along with the digest it is recorded with once stated.
+ * A draft left to complete, along with the fingerprint it is recorded with once stated.
  */
 export type Entry = {
 
@@ -242,10 +242,10 @@ export function stated(university: Partner): Promise<ReadonlySet<string>> {
 			entry: units.id,
 			shape: Units,
 
-			model: { resources: { digest: {}, "?university": [university.id] } } // !!! DSL
+			model: { resources: { fingerprint: {}, "?university": [university.id] } } // !!! DSL
 
 		}))
-		(map(unit => unit.digest))
+		(map(unit => unit.fingerprint))
 		(trim())
 		(toSet())
 	);
@@ -254,11 +254,11 @@ export function stated(university: Partner): Promise<ReadonlySet<string>> {
 /**
  * Creates a unit completer.
  *
- * Completes each entry into the deltas stating its unit and heads, recording the entry digest with the unit. Completing
- * a draft translates its name and description to English where the source states them only in the local language, and
- * tags the unit with its type from the EC2U organisation taxonomy and with up to three research subjects from
- * EuroSciVoc. A draft the model fails on is dropped, leaving the unit the store holds for it, if any, exactly as the
- * last successful run stated it. {@link sync} records the failure, so the draft is not completed again at once.
+ * Completes each entry into the deltas stating its unit and heads, recording the entry fingerprint with the unit.
+ * Completing a draft translates its name and description to English where the source states them only in the local
+ * language, and tags the unit with its type from the EC2U organisation taxonomy and with up to three research subjects
+ * from EuroSciVoc. A draft the model fails on is dropped, leaving the unit the store holds for it, if any, exactly as
+ * the last successful run stated it. {@link sync} records the failure, so the draft is not completed again at once.
  *
  * The heads a unit names are stated alongside it, so the names they are shown with are held wherever the unit is; they
  * are never retracted along with it, as other resources, such as the documents of the same university, may name the
@@ -395,7 +395,7 @@ export function complete(university: Partner, pipeline: string): Task<Entry, Del
 				classification,
 				subject,
 
-				digest: hash
+				fingerprint: hash
 
 			});
 

@@ -49,7 +49,7 @@ const survival = 0.75; // the smallest fraction of the stored documents a sheet 
  *
  * The identifier is the key the source lists the document under, and so are the identifiers of related documents;
  * people, publisher and license are stated as the source names them. The sink resolves them and derives the label,
- * the comment, the dataset and university links, the digest and the classification.
+ * the comment, the dataset and university links, the fingerprint and the classification.
  */
 export type Draft = Omit<Document,
 	| "label"
@@ -64,7 +64,7 @@ export type Draft = Omit<Document,
 	| "type"
 	| "subject"
 	| "audience"
-	| "digest"
+	| "fingerprint"
 > & {
 
 	readonly creator?: Name
@@ -104,7 +104,7 @@ export type Agency = {
 }
 
 /**
- * A draft left to complete, along with the digest it is recorded with once stated.
+ * A draft left to complete, along with the fingerprint it is recorded with once stated.
  */
 export type Entry = {
 
@@ -229,10 +229,10 @@ export function sync(university: Partner, {
 				entry: documents.id,
 				shape: Documents,
 
-				model: { resources: { digest: {}, "?university": [university.id] } } // !!! DSL
+				model: { resources: { fingerprint: {}, "?university": [university.id] } } // !!! DSL
 
 			}))
-			(flat(map(document => opt(document.digest, digest => [digest]) ?? [])))
+			(flat(map(document => opt(document.fingerprint, fingerprint => [fingerprint]) ?? [])))
 			(toSet())
 		);
 	}
@@ -424,7 +424,7 @@ export function sync(university: Partner, {
 
 					relation: relation.map(key => getDocumentId(university.id, key)),
 
-					digest: hash
+					fingerprint: hash
 
 				});
 
