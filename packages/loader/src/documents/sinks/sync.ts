@@ -232,7 +232,7 @@ export function sync(university: Partner, {
 				model: { resources: { digest: {}, "?university": [university.id] } } // !!! DSL
 
 			}))
-			(map(document => document.digest))
+			(flat(map(document => opt(document.digest, digest => [digest]) ?? [])))
 			(toSet())
 		);
 	}

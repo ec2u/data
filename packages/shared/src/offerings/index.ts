@@ -97,17 +97,6 @@ export function Offering() {
 			name: "Source",
 			description: "The source listing the offering, which alone states and withdraws it."
 
-		}),
-
-		digest: optional(string, {
-
-			hidden: true,
-
-			forward: ec2u,
-
-			name: "Source Digest",
-			description: "A unique identification of the content the source entry carried when it was read."
-
 		})
 
 	});
