@@ -32,8 +32,8 @@ import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { matches } from "@kxta/mime-json/index.js";
 import type { Fragment } from "@kxta/sync/item.js";
-import { getNotes } from "../../../../_/notes.js";
-import { execute } from "../../../../index.core.js";
+import { getNotes } from "../../../_/notes.js";
+import { execute } from "../../../index.core.js";
 import { getTakeId, insertTake, listTakes, lookupTake, mutateTake } from "../../_.js";
 
 

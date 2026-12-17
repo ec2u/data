@@ -51,8 +51,8 @@ import { budget, type Limits } from "@grafctory/llms/usage";
 import { digest } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
-import { getNotes } from "../../../_/notes.js";
-import { allowance } from "../../../_/sync/allowance.js";
+import { getNotes } from "../../_/notes.js";
+import { allowance } from "../../_/sync/allowance.js";
 import { getTakeId, insertTake, Take } from "../_.js";
 import { type Basis, group, lookupSources, lookupTakes, merge, parse } from "./_.js";
 

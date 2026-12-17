@@ -36,7 +36,7 @@ import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
 import { log, report } from "@grafctory/tape";
 import { Router } from "express";
-import { job } from "../../_/sync/jobs.js";
+import { job } from "../_/sync/jobs.js";
 import { AureHAL, AureHALPipeline } from "./pipes/poitiers/aurehal.js";
 import { RNSR, RNSRPipeline } from "./pipes/poitiers/rnsr.js";
 import { compose } from "./steps/compose.js";
