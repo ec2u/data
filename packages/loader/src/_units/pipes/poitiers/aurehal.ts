@@ -25,7 +25,7 @@ import { fetch } from "@grafctory/data-url";
 import { pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
 import { toArray } from "@grafctory/flow/sinks";
-import { flat, fork, map, tee } from "@grafctory/flow/tasks";
+import { flat, fork, map, mix, tee } from "@grafctory/flow/tasks";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
@@ -154,21 +154,19 @@ type Answer = {
  * lists is retracted, keeping its target, so composition removes its unit once no other take states anything about
  * it.
  *
- * The tree is committed as a whole, under one store transaction: a page that fails to be retrieved or parsed, a
- * failing write, or a tree listing fewer than half the structures with a stated take fails the run, changing no take
- * at all.
+ * Takes are committed one at a time, so a run cut short keeps those already committed and the next run carries on from
+ * them; the pipeline itself, as its integration notes describe it, is stored again on every run. A tree that fails to
+ * be retrieved or parsed fails the run before any take is written, a failing write costs its take alone, and a scan
+ * listing fewer than half the structures with a stated take retracts none, logging a warning.
  *
- * @returns A promise resolving to a tally of the takes recorded for the first time, recorded again with changed
- * content, or retracted as auréHal no longer lists their structure
+ * @returns A promise resolving to a tally of the pipeline and of the takes recorded for the first time or again with
+ * changed content, retracted as auréHal no longer lists their structure, or left as they were on a refused write
  *
- * @throws {@link !RangeError RangeError} If the tree lists fewer than half the structures with a stated take, or if
- * the store rejects a take as invalid, with nothing committed
+ * @throws {@link !RangeError RangeError} If the store rejects a take as invalid
  */
 export async function AureHAL(): Promise<Tally> {
 
 	const recorded = new Date().toISOString();
-
-	// the tree is crawled whole before the transaction opens, so no page retrieval holds it open
 
 	const structures = await gather();
 
@@ -178,7 +176,8 @@ export async function AureHAL(): Promise<Tally> {
 			insert(),
 			remove()
 		))
-		(settle({ atomic: true }))
+		(mix([delta(AureHALPipeline.id, Pipeline, AureHALPipeline)]))
+		(settle())
 	);
 
 
@@ -354,7 +353,7 @@ export async function AureHAL(): Promise<Tally> {
 		return structures => pipe(
 			(items(structures))
 			(map(identify))
-			(retire({ atomic: true, survival: Quorum, existing: pipe((items(listTakes(AureHALPipeline.id)))(flat())) }))
+			(retire({ survival: Quorum, existing: pipe((items(listTakes(AureHALPipeline.id)))(flat())) }))
 			(flat(map(async (take): Promise<readonly Delta[]> => opt(await lookupTake(take),
 				({ fragment, identity, embedding, ...kept }) => [delta(take, Take, { ...kept, recorded })],
 				[]
