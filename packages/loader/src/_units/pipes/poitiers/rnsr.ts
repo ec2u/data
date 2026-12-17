@@ -36,10 +36,7 @@ import { execute } from "../../../index.core.js";
 import { type Fragment, getTakeId, listTakes, lookupTake, Take } from "../../_.js";
 
 
-/**
- * The RNSR pipeline, stating the research units of Poitiers University.
- */
-export const RNSRPipeline: Pipeline = immutable({
+const Metadata: Pipeline = immutable({
 
 	id: getPipelineId("units-poitiers-rnsr"),
 
@@ -48,7 +45,7 @@ export const RNSRPipeline: Pipeline = immutable({
 
 	targets: [units.id],
 
-	...await getNotes(import.meta.url),
+	...await getNotes(import.meta.url)
 
 });
 
@@ -192,7 +189,7 @@ export function RNSR(): Promise<Tally> {
 			insert(),
 			remove()
 		))
-		(mix([delta(RNSRPipeline.id, Pipeline, RNSRPipeline)]))
+		(mix([delta(Metadata.id, Pipeline, Metadata)]))
 		(settle())
 	);
 
@@ -226,7 +223,7 @@ export function RNSR(): Promise<Tally> {
 				fragment: JSON.stringify(stated),
 				identity: [getRNSRCode(structure.numero_national_de_structure)],
 
-				source: RNSRPipeline.id
+				source: Metadata.id
 
 			})];
 
@@ -250,7 +247,7 @@ export function RNSR(): Promise<Tally> {
 
 		}: Structure): Fragment {
 
-			const parents = (numero_de_structure_parent ?? []).map(parent => getTakeId(RNSRPipeline.id, parent));
+			const parents = (numero_de_structure_parent ?? []).map(parent => getTakeId(Metadata.id, parent));
 
 			return immutable({
 
@@ -301,7 +298,7 @@ export function RNSR(): Promise<Tally> {
 		return structures => pipe(
 			(items(structures))
 			(map(identify))
-			(retire({ survival: Quorum, existing: pipe((items(listTakes(RNSRPipeline.id)))(flat())) }))
+			(retire({ survival: Quorum, existing: pipe((items(listTakes(Metadata.id)))(flat())) }))
 			(flat(map(async (take): Promise<readonly Delta[]> => opt(await lookupTake(take),
 				({ fragment, identity, embedding, ...kept }) => [delta(take, Take, { ...kept, recorded })],
 				[]
@@ -315,7 +312,7 @@ export function RNSR(): Promise<Tally> {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 function identify(structure: Structure): Reference {
-	return getTakeId(RNSRPipeline.id, structure.numero_national_de_structure);
+	return getTakeId(Metadata.id, structure.numero_national_de_structure);
 }
 
 
