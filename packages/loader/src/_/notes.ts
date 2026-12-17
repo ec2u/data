@@ -16,7 +16,9 @@
 
 import type { Pipeline } from "@ec2u/data-shared/pipelines/index.js";
 import { error } from "@grafctory/core";
+import { immutable } from "@grafctory/core/values";
 import { getResource } from "@grafctory/gear/space";
+import { body, frontmatter } from "@kxta/core/strings.js";
 
 
 /**
@@ -32,62 +34,28 @@ export type Notes = Required<Pick<Pipeline, "label" | "title" | "comment" | "des
  * Reads the integration notes kept beside a pipeline module.
  *
  * The notes are the Markdown file named as the module, kept in the build beside its compiled code, and written in
- * English as the project conventions require.
+ * English as the project conventions require. The label and the title are the `title` stated in their front matter,
+ * the comment its `summary`, and the description the body following it.
  *
  * @param module The address of the pipeline module, as given by `import.meta.url`
  *
  * @returns A promise resolving to the account of the pipeline its notes give
  *
- * @throws {@link !Error Error} If the notes state no `summary` in their front matter
+ * @throws {@link !Error Error} If the notes state no `title` or `summary` in their front matter, or open with none
  */
 export async function getNotes(module: string): Promise<Notes> {
 
-	return parseNotes(await getResource(".md", module));
+	const text = await getResource(".md", module);
+	const meta = frontmatter(text);
 
-}
+	const title = meta.title ?? error<string>(new Error("missing title in notes"));
+	const summary = meta.summary ?? error<string>(new Error("missing summary in notes"));
 
-/**
- * Parses integration notes.
- *
- * The label and the title are the `title` stated in the front matter, the comment its `summary`, and the description
- * the body following it, trimmed of the blank lines around it. Values continued on indented lines are joined by single
- * spaces.
- *
- * @param text The integration notes, opening with a YAML front matter block of `key: value` entries, each value
- *     continued on the indented lines below it
- *
- * @returns The account of the pipeline the notes give
- *
- * @throws {@link !Error Error} If `text` opens with no front matter, or states no `title` or `summary` in it
- */
-export function parseNotes(text: string): Notes {
-
-	const [, header = "", body = ""] = text.replace(/\r\n/g, "\n").match(/^---\n(.*?)\n---\n(.*)$/s)
-		?? error<RegExpMatchArray>(new Error("missing front matter in notes"));
-
-	const title = value(header, "title");
-	const summary = value(header, "summary");
-
-	return {
+	return immutable({
 		label: title,
 		title: { en: title },
 		comment: { en: summary },
-		description: { en: body.trim() }
-	};
-
-}
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * Reads a value from a front matter block, its continuation lines joined by single spaces.
- */
-function value(header: string, key: string): string {
-
-	const text = header.match(new RegExp(`^${key}:(.*(?:\\n[ \\t].*)*)`, "m"))?.[1]
-		?? error<string>(new Error(`missing ${key} in notes`));
-
-	return text.split(/\s+/).filter(Boolean).join(" ");
+		description: { en: body(text) }
+	});
 
 }
