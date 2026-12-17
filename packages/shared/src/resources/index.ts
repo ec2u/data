@@ -94,14 +94,14 @@ export function Resource() {
 
 		}),
 
+
 		digest: optional(string, {
 
 			hidden: true,
 
 			name: "Content Digest",
 			description: dedent`
-				A unique identification of the content the resource was stated from, telling a later harvest whether
-				that content has since changed.
+				Digest of the source content the resource was stated from at its latest harvest.
 			`
 
 		}),
