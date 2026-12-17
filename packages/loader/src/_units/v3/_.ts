@@ -17,7 +17,7 @@
 import { boolean } from "@grafctory/blue/boolean";
 import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
-import { string, timestamp } from "@grafctory/blue/string";
+import { base64, string, text, timestamp } from "@grafctory/blue/string";
 import type { Delta, Draft, State } from "@grafctory/blue/value";
 import { opt, type Optional } from "@grafctory/core";
 import { base } from "@grafctory/core/resource";
@@ -76,15 +76,6 @@ export function Take() {
 
 		}),
 
-		composed: optional(timestamp, {
-
-			name: "Composition Time",
-			description: dedent`
-				UTC timestamp at which the take was composed into its target resource; absent until then.
-			`
-
-		}),
-
 
 		fragment: optional(string, {
 
@@ -95,7 +86,7 @@ export function Take() {
 
 		}),
 
-		identity: multiple(string, {
+		identity: multiple(text, {
 
 			name: "Resource Identity",
 			description: dedent`
@@ -104,7 +95,7 @@ export function Take() {
 
 		}),
 
-		embedding: optional(string, {
+		embedding: optional(base64, {
 
 			name: "Resource Embedding",
 			description: dedent`

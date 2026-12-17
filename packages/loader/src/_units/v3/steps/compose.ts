@@ -17,37 +17,58 @@
 /**
  * Composition of units from the takes resolved to them.
  *
- * A unit needs attention while one of its takes was recorded after it was last composed into it. Composition then
- * either publishes the unit merged from its takes or, once no take states anything about it any longer, removes the
- * unit together with its takes.
+ * Every run composes the units of a university afresh from all the takes its pipelines recorded, so that every unit,
+ * and every link between units, reflects the same takes: no unit waits on another to be composed first. A unit stands
+ * while a take still states something about it, and is retracted once none does, together with its retracted takes.
  *
- * Composition calls no model, and marks each take as composed only once the unit is published or removed, so an
- * interrupted run leaves the unit due for attention.
+ * A run writes only the units whose composed state changed, and commits as a whole: it either brings every unit of the
+ * university in line with its takes, or leaves the store as it was. A run that would retract more than a quarter of
+ * the stored units of the university fails instead, as a broken source is more likely than so large a withdrawal.
+ *
+ * Composition calls no model.
  *
  * @module
  */
 
 import { LabelLength } from "@ec2u/data-shared";
 import { pipelines, Pipelines } from "@ec2u/data-shared/pipelines/index.js";
-import { Unit, units } from "@ec2u/data-shared/units/index.js";
+import { Unit, units, Units } from "@ec2u/data-shared/units/index.js";
 import { reference } from "@grafctory/blue/reference";
 import { multiple, resource } from "@grafctory/blue/resource";
-import type { State } from "@grafctory/blue/value";
-import { opt, type Optional } from "@grafctory/core";
+import type { Draft, State } from "@grafctory/blue/value";
+import { isArray, isObject, isScalar, opt, type Optional, type Value } from "@grafctory/core";
+import { nonempty } from "@grafctory/core/arrays";
 import { by, descending } from "@grafctory/core/order";
 import { clip } from "@grafctory/core/strings";
-import { createStore } from "@grafctory/data-store";
+import { createStore, delta, type Delta, retire, settle, type Tally } from "@grafctory/data-store";
+import { pipe } from "@grafctory/flow";
+import { items } from "@grafctory/flow/feeds";
+import { flat, map } from "@grafctory/flow/tasks";
 import { service } from "@grafctory/gear";
+import { digest } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { model } from "@kxta/blue/index.js";
 import { Take } from "../_.js";
 
 
 const logger = log(import.meta.url);
 
+/**
+ * The smallest fraction of the stored units of a university a composition must account for.
+ */
+const Survival = 0.75;
+
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * A resolved take, reduced to what composition reads.
+ */
+type Basis = Readonly<Pick<Take, "id" | "source" | "recorded" | "preferred" | "generated" | "fragment"> & {
+
+	target: Reference
+
+}>
 
 /**
  * A partial unit, as a take states it.
@@ -66,33 +87,66 @@ type Fact = Readonly<{
 
 }>
 
+/**
+ * A unit composed from its takes, with the digest of its composed state.
+ */
+type Composed = Readonly<{
+
+	id: Reference
+	digest: string
+	state: Draft<typeof Unit>
+
+}>
+
+/**
+ * A unit merged from its takes and named in English, before it is linked to its parent units.
+ */
+type Candidate = Readonly<{
+
+	unit: Reference
+	fragment: Fragment
+	label: Readonly<Record<string, string>>
+	generated: boolean
+
+}>
+
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Composes every unit needing attention from the takes resolved to it.
+ * Composes the units of a university from the takes its pipelines recorded.
  *
- * @returns A promise resolving to the identifiers of the units published or removed
+ * @param university The identifier of the university whose units are composed
+ *
+ * @returns A promise resolving to the counts of units and takes written and removed
+ *
+ * @throws {@link !RangeError RangeError} If the run would retract more than a quarter of the stored units of
+ *     `university`; nothing is committed
  */
-export async function compose(): Promise<readonly Reference[]> {
+export async function compose(university: Reference): Promise<Tally> {
 
-	const universities = await lookupPipelines();
-	const takes = await lookupTakes([...universities.keys()]);
+	const sources = await lookupSources(university);
+	const [takes, stored] = await Promise.all([lookupTakes(sources), lookupUnits(university)]);
 
-	const due = [...new Set(takes.filter(isDue).flatMap(({ target }) => target === undefined ? [] : [target]))];
+	const derived = derive(university, takes);
+	const composed = new Set(derived.map(({ id }) => id));
 
-	return Promise.all(due.map(async unit => {
+	const changed = derived.filter(({ id, digest }) => stored.get(id) !== digest);
+	const orphaned = takes.filter(({ fragment, target }) => fragment === undefined && !composed.has(target));
 
-		const backing = takes.filter(({ target }) => target === unit);
+	return flat<Delta>(items([
 
-		await (backing.some(({ fragment }) => fragment !== undefined)
-				? publish(unit, backing, universities)
-				: remove(unit, backing)
-		);
+		changed.map(({ id, state }) => delta(id, Unit, state)),
 
-		return unit;
+		pipe(
+			(items([...composed]))
+			(retire({ atomic: true, survival: Survival, existing: items([...stored.keys()]) }))
+			(map(unit => delta(unit, Unit, null)))
+		),
 
-	}));
+		orphaned.map(({ id }) => delta(id, Take, null))
+
+	]))(settle({ atomic: true }));
 
 }
 
@@ -100,94 +154,99 @@ export async function compose(): Promise<readonly Reference[]> {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Publishes a unit merged from its takes, marking them as composed.
+ * Composes every unit some take still states something about.
  *
- * Completes what no take states: the label, and the university as parent of a unit stated as part of no other. A unit
- * named in no English, or part of no organisation, is left unpublished until a later take completes it.
+ * Parents are stated as the takes of the parent units, and are linked as the units these takes resolve to. A unit
+ * named in no English is left out, and so is the link to it from its child units.
  */
-async function publish(
-	unit: Reference,
-	backing: readonly Take[],
-	universities: ReadonlyMap<Reference, Optional<Reference>>
-): Promise<void> {
+function derive(university: Reference, takes: readonly Basis[]): readonly Composed[] {
 
-	const [first] = prioritise(backing);
-	const university = opt(first?.source, source => universities.get(source));
+	const targets = new Map(takes.map(({ id, target }) => [id, target]));
+
+	const backings = takes
+		.filter(({ fragment }) => fragment !== undefined)
+		.reduce(
+			(backings, take) => backings.set(take.target, [...backings.get(take.target) ?? [], take]),
+			new Map<Reference, readonly Basis[]>() // filled by the reduction alone
+		);
+
+	const candidates = [...backings].flatMap(([unit, backing]) => candidate(unit, backing));
+	const composed = new Set(candidates.map(({ unit }) => unit));
+
+	return candidates.map(({ unit, fragment, label, generated }) => {
+
+		const state = {
+
+			...fragment,
+
+			id: unit,
+
+			generated: generated || undefined,
+
+			dataset: units.id,
+			university,
+
+			label: Object.fromEntries(Object.entries(label).map(([tag, text]) => [tag, clip(text, LabelLength)])),
+			prefLabel: label,
+
+			unitOf: link(unit, fragment.unitOf ?? [], targets, composed) ?? [university]
+
+		};
+
+		const hash = digest(canonical(state));
+
+		return { id: unit, digest: hash, state: { ...state, digest: hash } };
+
+	});
+
+}
+
+/**
+ * Merges a unit from its takes.
+ *
+ * @returns The unit merged from `backing`, or nothing if it is named in no English
+ */
+function candidate(unit: Reference, backing: readonly Basis[]): readonly Candidate[] {
 
 	const facts = merge(prioritise(backing));
 	const fragment = assemble(facts);
 
 	const { prefLabel } = fragment;
-	const parents = fragment.unitOf ?? opt(university, id => [id]);
 
 	if ( prefLabel === undefined || typeof prefLabel === "string" || prefLabel.en === undefined ) {
 
-		logger.warning`left <${unit}> unpublished, as named in no English`;
+		logger.warning`left <${unit}> out, as named in no English`;
 
-	} else if ( parents === undefined ) {
-
-		logger.warning`left <${unit}> unpublished, as part of no organisation`;
+		return [];
 
 	} else {
 
-		await service(createStore).insert({
-			entry: unit,
-			shape: Unit,
-			state: {
-
-				...fragment,
-
-				id: unit,
-
-				generated: facts.some(({ generated }) => generated) || undefined,
-
-				dataset: units.id,
-				university,
-
-				label: Object.fromEntries(Object.entries(prefLabel).map(([tag, label]) =>
-					[tag, clip(label, LabelLength)]
-				)),
-
-				prefLabel,
-				unitOf: parents
-
-			}
-		});
-
-		logger.info`published <${unit}> from <${backing.length}> takes`;
+		return [{ unit, fragment, label: prefLabel, generated: facts.some(({ generated }) => generated) }];
 
 	}
 
-	await mark(backing);
-
 }
 
 /**
- * Removes a unit no take states anything about any longer, together with its takes.
+ * Links a unit to the units its parent takes resolve to.
+ *
+ * A parent left out of the composition is dropped, and so is one resolved to the unit itself, as when resolution
+ * merged a take into the take of its parent.
+ *
+ * @returns The distinct parent units of `unit`, or `undefined` if none is left
  */
-async function remove(unit: Reference, backing: readonly Take[]): Promise<void> {
+function link(
+	unit: Reference,
+	parents: readonly Reference[],
+	targets: ReadonlyMap<Reference, Reference>,
+	composed: ReadonlySet<Reference>
+): Optional<readonly [Reference, ...Reference[]]> {
 
-	const store = service(createStore);
+	const linked = [...new Set(parents.flatMap(parent => opt(targets.get(parent), target =>
+		target !== unit && composed.has(target) ? [target] : []
+	) ?? []))];
 
-	await store.delete({ entry: unit, shape: Unit });
-	await Promise.all(backing.map(({ id }) => store.delete({ entry: id, shape: Take })));
-
-	logger.info`removed <${unit}> with <${backing.length}> takes`;
-
-}
-
-/**
- * Records that takes have been composed into their unit.
- */
-async function mark(backing: readonly Take[]): Promise<void> {
-
-	const composed = new Date().toISOString();
-
-	await Promise.all(backing.map(({ id }) => service(createStore).mutate({
-		entry: id,
-		shape: Take,
-		state: { composed }
-	})));
+	return linked.length === 0 ? undefined : nonempty(linked);
 
 }
 
@@ -199,10 +258,9 @@ async function mark(backing: readonly Take[]): Promise<void> {
  *
  * Preferred takes come first, and takes of equal preference keep the order they were recorded in.
  */
-function prioritise(backing: readonly Take[]): readonly Take[] {
+function prioritise(backing: readonly Basis[]): readonly Basis[] {
 
-	return backing
-		.filter(({ fragment }) => fragment !== undefined)
+	return [...backing]
 		.sort(by(({ recorded }) => recorded))
 		.sort(by(({ preferred }) => preferred ?? false, descending));
 
@@ -216,7 +274,7 @@ function prioritise(backing: readonly Take[]): readonly Take[] {
  * Language maps are merged at the level of their language tags, so that each text comes from the first take stating
  * it in that language, and each fact keeps the generated flag of the take it was taken from.
  */
-function merge(prioritised: readonly Take[]): readonly Fact[] {
+function merge(prioritised: readonly Basis[]): readonly Fact[] {
 
 	const facts = prioritised.flatMap(take => Object.entries(parse(take.fragment)).flatMap(([key, value]): readonly Fact[] =>
 		isLocalised(value)
@@ -247,8 +305,18 @@ function assemble(facts: readonly Fact[]): Fragment {
 
 }
 
-function isDue({ recorded, composed }: Take): boolean {
-	return composed === undefined || recorded > composed;
+/**
+ * Brings a value to a form whose digest ignores the order of array items, which the store does not keep.
+ *
+ * Absent members are dropped, as the store keeps none.
+ */
+function canonical(value: unknown): Value {
+	return isArray(value) ? value.map(canonical).sort(by(digest))
+		: isObject(value) ? Object.fromEntries(Object.entries(value).flatMap(([key, item]) =>
+				item === undefined ? [] : [[key, canonical(item)]]
+			))
+			: isScalar(value) ? value
+				: null;
 }
 
 /**
@@ -268,32 +336,54 @@ function parse(fragment: Optional<string>): Readonly<Record<string, unknown>> {
 //// Lookups ///////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Reads the pipelines feeding the units dataset, with the university each serves.
+ * Reads the pipelines feeding the units dataset of a university.
  */
-async function lookupPipelines(): Promise<ReadonlyMap<Reference, Optional<Reference>>> {
+async function lookupSources(university: Reference): Promise<readonly Reference[]> {
 
-	return new Map(opt(await service(createStore).lookup({
+	return opt(await service(createStore).lookup({
 		entry: pipelines.id,
 		shape: Pipelines,
-		model: { resources: { id: {}, university: {}, "?targets": [units.id] } } // !!! DSL
-	}), ({ resources = [] }) => resources.map(({ id, university }): readonly [Reference, Optional<Reference>] => [id, university]), []));
+		model: { resources: { id: {}, "?targets": [units.id], "?university": [university] } } // !!! DSL
+	}), ({ resources = [] }) => resources.map(({ id }) => id), []);
 
 }
 
 /**
  * Reads the resolved takes recorded by a set of pipelines.
  */
-async function lookupTakes(sources: readonly Reference[]): Promise<readonly Take[]> {
+async function lookupTakes(sources: readonly Reference[]): Promise<readonly Basis[]> {
 
 	return sources.length === 0 ? [] : opt(await service(createStore).lookup({
 		virtual: true,
 		entry: `urn:uuid:${crypto.randomUUID()}`,
 		shape: resource({ takes: multiple(reference(Take)) }),
-		model: { takes: { ...model(Take), "?source": sources } } // !!! DSL
-	}), ({ takes = [] }) => takes.filter(({ target }) => target !== undefined), []);
+		model: {
+			takes: {
+				id: {},
+				source: {},
+				recorded: {},
+				preferred: {},
+				generated: {},
+				fragment: {},
+				target: {},
+				"?source": sources // !!! DSL
+			}
+		}
+	}), ({ takes = [] }) => takes.flatMap(({ target, ...take }) => target === undefined ? [] : [{ ...take, target }]), []);
 
 	// !!! select resolved takes on the store (grafctory/qest#26)
-	// !!! select due takes on the store (grafctory/qest#37, grafctory/qest#41)
-	// !!! select the takes of due units on the store (grafctory/qest#38), through a backlink from units to takes
+
+}
+
+/**
+ * Reads the digests of the units the store holds for a university.
+ */
+async function lookupUnits(university: Reference): Promise<ReadonlyMap<Reference, Optional<string>>> {
+
+	return new Map(opt(await service(createStore).lookup({
+		entry: units.id,
+		shape: Units,
+		model: { resources: { id: {}, digest: {}, "?university": [university] } } // !!! DSL
+	}), ({ resources = [] }) => resources.map(({ id, digest }) => [id, digest]), []));
 
 }

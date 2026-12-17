@@ -130,7 +130,10 @@ export function Unit() {
 			forward: ec2u,
 
 			name: "Source Digest",
-			description: "A unique identification of the content the source entry carried when it was read."
+			description: dedent`
+				A unique identification of the content the unit was stated from: a source entry, or the takes composed
+				into it.
+			`
 
 		})
 
