@@ -19,13 +19,14 @@ import { boolean } from "@grafctory/blue/boolean";
 import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
 import { base64, string, text, timestamp } from "@grafctory/blue/string";
-import type { Delta, Draft, State } from "@grafctory/blue/value";
+import type { Draft, State } from "@grafctory/blue/value";
 import { opt, type Optional } from "@grafctory/core";
 import { base } from "@grafctory/core/resource";
 import { dedent } from "@grafctory/core/strings";
 import { createStore } from "@grafctory/data-store";
 import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
+import { model } from "@kxta/blue/index.js";
 import * as uuid from "uuid";
 
 
@@ -145,16 +146,16 @@ export function getTakeId(source: Reference, key: string): Reference {
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Reads the fragment stored for a take, absent if the take was retracted.
+ * Reads the stored state of a take, with no fragment if the take was retracted.
  *
  * @returns A promise resolving to the stored state of `take`, or to `undefined` if it was never recorded
  */
-export async function lookupTake(take: Reference): Promise<Optional<Pick<Take, "fragment">>> {
+export async function lookupTake(take: Reference): Promise<Optional<Take>> {
 
 	return service(createStore).lookup({
 		entry: take,
 		shape: Take,
-		model: { fragment: {} }
+		model: model(Take)
 	});
 
 }
@@ -184,19 +185,6 @@ export async function insertTake(take: Reference, state: Omit<Draft<typeof Take>
 		entry: take,
 		shape: Take,
 		state: { ...state, id: take, recorded: new Date().toISOString() }
-	});
-
-}
-
-/**
- * Changes the members of a take stated in `state`, stamping its recording time and keeping the others as stored.
- */
-export async function mutateTake(take: Reference, state: Omit<Delta<typeof Take>, "id" | "recorded">): Promise<void> {
-
-	await service(createStore).mutate({
-		entry: take,
-		shape: Take,
-		state: { ...state, recorded: new Date().toISOString() }
 	});
 
 }

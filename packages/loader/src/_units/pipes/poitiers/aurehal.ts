@@ -18,20 +18,21 @@ import { poitiers } from "@ec2u/data-shared/index.core.js";
 import { getPipelineId, Pipeline, pipelines } from "@ec2u/data-shared/pipelines/index.js";
 import { units } from "@ec2u/data-shared/units/index.js";
 import { opt } from "@grafctory/core";
-import { difference, intersection, multiple, nonempty } from "@grafctory/core/arrays";
+import { intersection, multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
+import { delta, type Delta, retire, settle, type Tally } from "@grafctory/data-store";
 import { fetch } from "@grafctory/data-url";
-import { type Feed, pipe, type Task } from "@grafctory/flow";
+import { pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { each, toArray, toSet } from "@grafctory/flow/sinks";
-import { chain, flat, fork, map, tee } from "@grafctory/flow/tasks";
+import { toArray } from "@grafctory/flow/sinks";
+import { flat, fork, map, tee } from "@grafctory/flow/tasks";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { matches } from "@kxta/mime-json/index.js";
 import { getNotes } from "../../../_/notes.js";
 import { execute } from "../../../index.core.js";
-import { type Fragment, getTakeId, insertTake, listTakes, lookupTake, mutateTake } from "../../_.js";
+import { type Fragment, getTakeId, listTakes, lookupTake, Take } from "../../_.js";
 import { getRNSRCode } from "./rnsr.js";
 
 
@@ -98,10 +99,7 @@ const logger = log(import.meta.url);
 
 
 if ( import.meta.main ) {
-	await execute(() => pipe(
-		(items(AureHAL()))
-		(each(logger.info))
-	));
+	await execute(UnitsPoitiersAureHAL);
 }
 
 
@@ -154,37 +152,45 @@ type Answer = {
  * identifiers of their own takes, to be resolved to units once takes are resolved. Takes are never preferred, as the
  * national register of research structures states the same units where both list them. A take auréHal no longer
  * lists is retracted, keeping its target, so composition removes its unit once no other take states anything about
- * it. A page that fails to be retrieved or parsed fails the run, changing no take at all.
+ * it.
  *
- * @returns A feed of the identifiers of the takes recorded for the first time, recorded again with changed content,
- * or retracted as auréHal no longer lists their structure
+ * The tree is committed as a whole, under one store transaction: a page that fails to be retrieved or parsed, a
+ * failing write, or a tree listing fewer than half the structures with a stated take fails the run, changing no take
+ * at all.
+ *
+ * @returns A promise resolving to a tally of the takes recorded for the first time, recorded again with changed
+ * content, or retracted as auréHal no longer lists their structure
+ *
+ * @throws {@link !RangeError RangeError} If the tree lists fewer than half the structures with a stated take, or if
+ * the store rejects a take as invalid, with nothing committed
  */
-export function AureHAL(): Feed<Reference> {
+export async function UnitsPoitiersAureHAL(): Promise<Tally> {
+
+	const recorded = new Date().toISOString();
+
+	// the tree is crawled whole before the transaction opens, so no page retrieval holds it open
+
+	const structures = await gather();
 
 	return pipe(
-		(gather())
+		(items(structures))
 		(tee(
 			insert(),
 			remove()
 		))
+		(settle({ atomic: true }))
 	);
 
 
-	function gather(): Feed<Structure> {
+	async function gather(): Promise<readonly Structure[]> {
 
-		return pipe(
-			(items(tree([Root], new Set([Root]))))
-			(flat(map((structures: readonly Structure[]) => {
+		const structures = await tree([Root], new Set([Root]));
+		const scanned = structures.map(({ docid }) => docid);
 
-				const scanned = structures.map(({ docid }) => docid);
-
-				return structures.map(({ parentDocid_i = [], ...structure }) => ({
-					...structure,
-					parentDocid_i: intersection([parentDocid_i, scanned])
-				}));
-
-			})))
-		);
+		return structures.map(({ parentDocid_i = [], ...structure }) => ({
+			...structure,
+			parentDocid_i: intersection([parentDocid_i, scanned])
+		}));
 
 
 		async function tree(parents: readonly string[], known: ReadonlySet<string>): Promise<readonly Structure[]> {
@@ -234,36 +240,27 @@ export function AureHAL(): Feed<Reference> {
 
 	}
 
-	function insert(): Task<Structure, Reference> {
-		return fork(Concurrency, flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
+	function insert(): Task<Structure, Delta> {
+		return fork(Concurrency, flat(map(async (structure: Structure): Promise<readonly Delta[]> => {
 
-			const take = getTakeId(AureHALPipeline.id, structure.docid);
+			const take = identify(structure);
 
 			const stated = fragment(structure);
 			const stored = await lookupTake(take);
 
-			const state = {
+			return stored !== undefined && matches(stated, opt(stored.fragment, JSON.parse)) ? [] : [delta(take, Take, {
+
+				...stored,
+
+				id: take,
+				recorded,
+
 				fragment: JSON.stringify(stated),
-				identity: (structure.rnsr_s ?? []).map(getRNSRCode)
-			};
+				identity: (structure.rnsr_s ?? []).map(getRNSRCode),
 
-			if ( stored === undefined ) {
+				source: AureHALPipeline.id
 
-				await insertTake(take, { ...state, source: AureHALPipeline.id });
-
-				return [take];
-
-			} else if ( matches(stated, opt(stored.fragment, JSON.parse)) ) {
-
-				return [];
-
-			} else {
-
-				await mutateTake(take, state);
-
-				return [take];
-
-			}
+			})];
 
 		})));
 
@@ -353,40 +350,23 @@ export function AureHAL(): Feed<Reference> {
 
 	}
 
-	function remove(): Task<Structure, Reference> {
-		return chain(async (structures: Feed<Structure>): Promise<readonly Reference[]> => {
-
-			const listed = await pipe(
-				(items(structures))
-				(map(structure => getTakeId(AureHALPipeline.id, structure.docid)))
-				(toSet())
-			);
-
-			const takes = await listTakes(AureHALPipeline.id);
-
-			if ( listed.size < takes.length*Quorum ) {
-
-				logger.warning`refused retraction with <${listed.size}> listed structures for <${takes.length}> takes`;
-
-				return [];
-
-			} else {
-
-				const unlisted = difference([takes, listed]);
-
-				await Promise.all(unlisted.map(async take => {
-
-					await mutateTake(take, { fragment: null, identity: null, embedding: null });
-
-					logger.info`retracted <${take}>`;
-
-				}));
-
-				return unlisted;
-
-			}
-
-		});
+	function remove(): Task<Structure, Delta> {
+		return structures => pipe(
+			(items(structures))
+			(map(identify))
+			(retire({ atomic: true, survival: Quorum, existing: pipe((items(listTakes(AureHALPipeline.id)))(flat())) }))
+			(flat(map(async (take): Promise<readonly Delta[]> => opt(await lookupTake(take),
+				({ fragment, identity, embedding, ...kept }) => [delta(take, Take, { ...kept, recorded })],
+				[]
+			))))
+		);
 	}
 
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+function identify(structure: Structure): Reference {
+	return getTakeId(AureHALPipeline.id, structure.docid);
 }

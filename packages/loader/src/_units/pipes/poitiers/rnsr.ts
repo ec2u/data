@@ -20,20 +20,20 @@ import { euroscivoc } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
 import { getConceptId } from "@ec2u/data-shared/taxonomies/index.js";
 import { units } from "@ec2u/data-shared/units/index.js";
 import { type Nullable, opt } from "@grafctory/core";
-import { difference, multiple, nonempty } from "@grafctory/core/arrays";
+import { multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
+import { delta, type Delta, retire, settle, type Tally } from "@grafctory/data-store";
 import { fetch } from "@grafctory/data-url";
 import { type Feed, pipe, type Task } from "@grafctory/flow";
 import { items } from "@grafctory/flow/feeds";
-import { each, toSet } from "@grafctory/flow/sinks";
-import { chain, flat, fork, map, tee } from "@grafctory/flow/tasks";
+import { flat, fork, map, tee } from "@grafctory/flow/tasks";
 import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { matches } from "@kxta/mime-json/index.js";
 import { getNotes } from "../../../_/notes.js";
 import { execute } from "../../../index.core.js";
-import { type Fragment, getTakeId, insertTake, listTakes, lookupTake, mutateTake } from "../../_.js";
+import { type Fragment, getTakeId, listTakes, lookupTake, Take } from "../../_.js";
 
 
 /**
@@ -127,10 +127,7 @@ const logger = log(import.meta.url);
 
 
 if ( import.meta.main ) {
-	await execute(() => pipe(
-		(items(RNSR()))
-		(each(logger.info))
-	));
+	await execute(UnitsPoitiersRNSR);
 }
 
 
@@ -173,13 +170,21 @@ type Structure = {
  * over. Scientific domains are stated as the EuroSciVoc fields they span; a domain missing from the mapping is logged
  * and left out. Parent structures are named by the identifiers of their own takes, to be resolved to units once takes
  * are resolved. A take the register no longer lists is retracted, keeping its target, so composition removes its unit
- * once no other take states anything about it. An export that fails to be retrieved or parsed fails the run, changing
- * no take at all.
+ * once no other take states anything about it.
  *
- * @returns A feed of the identifiers of the takes recorded for the first time, recorded again with changed content, or
- * retracted as the register no longer lists their structure
+ * The export is committed as a whole, under one store transaction: an export that fails to be retrieved or parsed, a
+ * failing write, or an export listing fewer than half the structures with a stated take fails the run, changing no
+ * take at all.
+ *
+ * @returns A promise resolving to a tally of the takes recorded for the first time, recorded again with changed
+ * content, or retracted as the register no longer lists their structure
+ *
+ * @throws {@link !RangeError RangeError} If the export lists fewer than half the structures with a stated take, or if
+ * the store rejects a take as invalid, with nothing committed
  */
-export function RNSR(): Feed<Reference> {
+export function UnitsPoitiersRNSR(): Promise<Tally> {
+
+	const recorded = new Date().toISOString();
 
 	return pipe(
 		(gather())
@@ -187,6 +192,7 @@ export function RNSR(): Feed<Reference> {
 			insert(),
 			remove()
 		))
+		(settle({ atomic: true }))
 	);
 
 
@@ -198,37 +204,30 @@ export function RNSR(): Feed<Reference> {
 		);
 	}
 
-	function insert(): Task<Structure, Reference> {
+	function insert(): Task<Structure, Delta> {
 
-		return fork(Concurrency, flat(map(async (structure: Structure): Promise<readonly Reference[]> => {
+		return fork(Concurrency, flat(map(async (structure: Structure): Promise<readonly Delta[]> => {
 
-			const take = getTakeId(RNSRPipeline.id, structure.numero_national_de_structure);
+			const take = identify(structure);
 
 			const stated = fragment(structure);
 			const stored = await lookupTake(take);
 
-			const state = {
+			return stored !== undefined && matches(stated, opt(stored.fragment, JSON.parse)) ? [] : [delta(take, Take, {
+
+				preferred: true,
+
+				...stored,
+
+				id: take,
+				recorded,
+
 				fragment: JSON.stringify(stated),
-				identity: [getRNSRCode(structure.numero_national_de_structure)]
-			};
+				identity: [getRNSRCode(structure.numero_national_de_structure)],
 
-			if ( stored === undefined ) {
+				source: RNSRPipeline.id
 
-				await insertTake(take, { ...state, preferred: true, source: RNSRPipeline.id });
-
-				return [take];
-
-			} else if ( matches(stated, opt(stored.fragment, JSON.parse)) ) {
-
-				return [];
-
-			} else {
-
-				await mutateTake(take, state);
-
-				return [take];
-
-			}
+			})];
 
 		})));
 
@@ -297,42 +296,25 @@ export function RNSR(): Feed<Reference> {
 
 	}
 
-	function remove(): Task<Structure, Reference> {
-		return chain(async (structures: Feed<Structure>): Promise<readonly Reference[]> => {
-
-			const listed = await pipe(
-				(items(structures))
-				(map(structure => getTakeId(RNSRPipeline.id, structure.numero_national_de_structure)))
-				(toSet())
-			);
-
-			const takes = await listTakes(RNSRPipeline.id);
-
-			if ( listed.size < takes.length*Quorum ) {
-
-				logger.warning`refused retraction with <${listed.size}> listed structures for <${takes.length}> takes`;
-
-				return [];
-
-			} else {
-
-				const unlisted = difference([takes, listed]);
-
-				await Promise.all(unlisted.map(async take => {
-
-					await mutateTake(take, { fragment: null, identity: null, embedding: null });
-
-					logger.info`retracted <${take}>`;
-
-				}));
-
-				return unlisted;
-
-			}
-
-		});
+	function remove(): Task<Structure, Delta> {
+		return structures => pipe(
+			(items(structures))
+			(map(identify))
+			(retire({ atomic: true, survival: Quorum, existing: pipe((items(listTakes(RNSRPipeline.id)))(flat())) }))
+			(flat(map(async (take): Promise<readonly Delta[]> => opt(await lookupTake(take),
+				({ fragment, identity, embedding, ...kept }) => [delta(take, Take, { ...kept, recorded })],
+				[]
+			))))
+		);
 	}
 
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+function identify(structure: Structure): Reference {
+	return getTakeId(RNSRPipeline.id, structure.numero_national_de_structure);
 }
 
 
