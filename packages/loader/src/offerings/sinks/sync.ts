@@ -62,8 +62,8 @@ const logger = log(import.meta.url);
  *
  * The key is the one the source lists the offering under; along with the university, the academic year and, for
  * courses, the terms it is delivered in, it names the offering. Provider, instructors and programs are stated as the
- * source names them. The sink resolves them and derives the identifier, the label, the comment, the dataset, source
- * and university links, the digest and any educational level and field of education the source leaves out, so a draft
+ * source names them. The sink resolves them and derives the identifier, the label, the comment, the dataset, source and
+ * university links, the fingerprint and any educational level and field of education the source leaves out, so a draft
  * carries only the facts the source itself states, in the very terms and languages the source states them in.
  */
 export type Draft = ProgramDraft | CourseDraft;
@@ -134,7 +134,7 @@ export type Agency = {
 }
 
 /**
- * A draft left to complete, along with the digest it is recorded with once stated.
+ * A draft left to complete, along with the fingerprint it is recorded with once stated.
  */
 export type Entry = {
 
@@ -304,10 +304,10 @@ export async function stated(source: Reference): Promise<ReadonlySet<string>> {
 				entry: programs.id,
 				shape: Programs,
 
-				model: { resources: { digest: {}, "?source": [source] } } // !!! DSL
+				model: { resources: { fingerprint: {}, "?source": [source] } } // !!! DSL
 
 			}))
-			(map(program => program.digest))
+			(map(program => program.fingerprint))
 			(trim())
 			(toSet())
 		),
@@ -318,10 +318,10 @@ export async function stated(source: Reference): Promise<ReadonlySet<string>> {
 				entry: courses.id,
 				shape: Courses,
 
-				model: { resources: { digest: {}, "?source": [source] } } // !!! DSL
+				model: { resources: { fingerprint: {}, "?source": [source] } } // !!! DSL
 
 			}))
-			(map(course => course.digest))
+			(map(course => course.fingerprint))
 			(trim())
 			(toSet())
 		)
@@ -336,8 +336,8 @@ export async function stated(source: Reference): Promise<ReadonlySet<string>> {
  * Creates an offering completer.
  *
  * Completes each entry into the deltas stating its program or course, provider and instructors, recording the entry
- * digest with the offering. Completing a draft translates its texts to English where the source states them only in
- * the local language, and tags the offering with an ISCED 2011 educational level and an ISCED-F 2013 field where the
+ * fingerprint with the offering. Completing a draft translates its texts to English where the source states them only
+ * in the local language, and tags the offering with an ISCED 2011 educational level and an ISCED-F 2013 field where the
  * source states none. A draft the model fails on is dropped, leaving the offering the store holds for it, if any, as
  * the last successful run stated it. {@link sync} records the failure, so the draft is not completed again at once.
  *
@@ -619,8 +619,8 @@ export function identify(draft: Draft): Optional<Reference> {
 /**
  * States the offering an attached entry describes.
  *
- * Derives the identifier, the dataset, source and university links and the digest, and labels the offering with its
- * name and comments it with its summary, falling back to its description and to its contents, each clipped to fit.
+ * Derives the identifier, the dataset, source and university links and the fingerprint, and labels the offering with
+ * its name and comments it with its summary, falling back to its description and to its contents, each clipped to fit.
  * Durations are restated in one form per span, so that the catalogue counts equal spans together, and a value that
  * cannot be read as a duration is logged and left unstated. A course is linked to the programs of its university it
  * belongs to, named by the identity rule programs are stated under and leaving out the ones that cannot be named, and
@@ -674,7 +674,7 @@ export function state(source: Reference, {
 			provider: provider?.id,
 
 			source,
-			digest: hash
+			fingerprint: hash
 
 		});
 
@@ -844,7 +844,7 @@ type Derived =
 	| "name"
 	| "provider"
 	| "source"
-	| "digest"
+	| "fingerprint"
 
 
 /**

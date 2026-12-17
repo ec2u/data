@@ -57,6 +57,7 @@ export const ec2u = createNamespace(resolve(base, "terms#"), [
 
 	"generated",
 	"harvested",
+	"fingerprint",
 	"version",
 	"source",
 	"digest",

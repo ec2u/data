@@ -124,8 +124,8 @@ function Reported() {
  * English, or stating nothing in the local language to translate, passes through untouched, while a draft given any
  * translated text is flagged as generated, as is a provider given a translated name. An answer leaving out a text it
  * was given is retried with the next model, as one the model loops on. A draft no model translates whole is logged and
- * dropped rather than handed on untranslated, so that it records no digest downstream and is translated again on the
- * next run, its stored offering left as the last run stated it.
+ * dropped rather than handed on untranslated, so that it records no fingerprint downstream and is translated again on
+ * the next run, its stored offering left as the last run stated it.
  *
  * @param pipeline The name of the pipe running the task, labelling its model calls so their cost is charged to it
  * @returns A task completing the English texts of a feed of draft entries
