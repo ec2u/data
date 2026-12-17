@@ -127,7 +127,7 @@ const logger = log(import.meta.url);
 
 
 if ( import.meta.main ) {
-	await execute(UnitsPoitiersRNSR);
+	await execute(RNSR);
 }
 
 
@@ -182,7 +182,7 @@ type Structure = {
  * @throws {@link !RangeError RangeError} If the export lists fewer than half the structures with a stated take, or if
  * the store rejects a take as invalid, with nothing committed
  */
-export function UnitsPoitiersRNSR(): Promise<Tally> {
+export function RNSR(): Promise<Tally> {
 
 	const recorded = new Date().toISOString();
 
