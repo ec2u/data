@@ -14,12 +14,12 @@
     "build": "tsc -b tsconfig.build.json"
   },
   "dependencies": {
-    "@grafctory/blue": "^0.17.0",
-    "@grafctory/core": "^0.15.0",
-    "@grafctory/data-store": "^0.19.0",
-    "@grafctory/gear": "^0.7.0",
-    "@grafctory/http": "^0.9.0",
-    "@grafctory/qest": "^0.16.0",
+    "@grafctory/blue": "^0.18.0",
+    "@grafctory/core": "^0.16.0",
+    "@grafctory/data-store": "^0.20.0",
+    "@grafctory/gear": "^0.8.0",
+    "@grafctory/http": "^0.10.0",
+    "@grafctory/qest": "^0.17.0",
     "uuid": "^14.0.1"
   }
 }

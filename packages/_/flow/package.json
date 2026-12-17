@@ -14,6 +14,6 @@
     "build": "tsc -b tsconfig.build.json"
   },
   "dependencies": {
-    "@grafctory/flow": "^0.14.0"
+    "@grafctory/flow": "^0.15.0"
   }
 }
