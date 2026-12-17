@@ -98,7 +98,7 @@ export function Resource() {
 
 			hidden: true,
 
-			name: "Source Digest",
+			name: "Content Digest",
 			description: dedent`
 				A unique identification of the content the resource was stated from, telling a later harvest whether
 				that content has since changed.
