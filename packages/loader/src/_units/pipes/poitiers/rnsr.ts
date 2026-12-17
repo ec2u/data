@@ -18,7 +18,7 @@ import { poitiers } from "@ec2u/data-shared/index.core.js";
 import { getPipelineId, Pipeline, pipelines } from "@ec2u/data-shared/pipelines/index.js";
 import { euroscivoc } from "@ec2u/data-shared/taxonomies/euroscivoc.js";
 import { getConceptId } from "@ec2u/data-shared/taxonomies/index.js";
-import { type Unit, units } from "@ec2u/data-shared/units/index.js";
+import { units } from "@ec2u/data-shared/units/index.js";
 import { type Nullable, opt } from "@grafctory/core";
 import { difference, multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
@@ -31,10 +31,9 @@ import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { matches } from "@kxta/mime-json/index.js";
-import type { Fragment } from "@kxta/sync/item.js";
 import { getNotes } from "../../../_/notes.js";
 import { execute } from "../../../index.core.js";
-import { getTakeId, insertTake, listTakes, lookupTake, mutateTake } from "../../_.js";
+import { type Fragment, getTakeId, insertTake, listTakes, lookupTake, mutateTake } from "../../_.js";
 
 
 /**
@@ -249,7 +248,7 @@ export function RNSR(): Feed<Reference> {
 
 			numero_de_structure_parent
 
-		}: Structure): Fragment<typeof Unit> {
+		}: Structure): Fragment {
 
 			const parents = (numero_de_structure_parent ?? []).map(parent => getTakeId(RNSRPipeline.id, parent));
 

@@ -15,10 +15,5 @@
   "exclude": [
     "**/*.test.ts",
     "**/*.test-d.ts"
-  ],
-  "references": [
-    {
-      "path": "../core/tsconfig.build.json"
-    }
   ]
 }

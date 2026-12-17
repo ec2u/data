@@ -46,8 +46,8 @@ import { service } from "@grafctory/gear";
 import { digest } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
-import { Take } from "../_.js";
-import { type Basis, type Fragment, group, lookupSources, lookupTakes, merge } from "./_.js";
+import { type Fragment, Take } from "../_.js";
+import { type Basis, group, lookupSources, lookupTakes, merge } from "./_.js";
 import { TranslationPipeline } from "./translate.js";
 
 

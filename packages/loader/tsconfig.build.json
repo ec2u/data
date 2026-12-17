@@ -37,9 +37,6 @@
       "path": "../_/open/tsconfig.build.json"
     },
     {
-      "path": "../_/sync/tsconfig.build.json"
-    },
-    {
       "path": "../shared/tsconfig.build.json"
     }
   ]

@@ -22,16 +22,15 @@
  */
 
 import { pipelines, Pipelines } from "@ec2u/data-shared/pipelines/index.js";
-import { type Unit, units } from "@ec2u/data-shared/units/index.js";
+import { units } from "@ec2u/data-shared/units/index.js";
 import { reference } from "@grafctory/blue/reference";
 import { multiple, resource } from "@grafctory/blue/resource";
-import type { State } from "@grafctory/blue/value";
 import { opt, type Optional } from "@grafctory/core";
 import { by, descending } from "@grafctory/core/order";
 import { createStore } from "@grafctory/data-store";
 import { service } from "@grafctory/gear";
 import type { Reference } from "@grafctory/qest/state";
-import { Take } from "../_.js";
+import { type Fragment, Take } from "../_.js";
 
 
 /**
@@ -42,11 +41,6 @@ export type Basis = Readonly<Pick<Take, "id" | "source" | "recorded" | "preferre
 	target: Reference
 
 }>
-
-/**
- * A partial unit, as takes state it.
- */
-export type Fragment = Partial<State<typeof Unit>>
 
 /**
  * A unit merged from its takes.

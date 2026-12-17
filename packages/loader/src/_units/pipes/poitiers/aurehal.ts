@@ -16,7 +16,7 @@
 
 import { poitiers } from "@ec2u/data-shared/index.core.js";
 import { getPipelineId, Pipeline, pipelines } from "@ec2u/data-shared/pipelines/index.js";
-import { type Unit, units } from "@ec2u/data-shared/units/index.js";
+import { units } from "@ec2u/data-shared/units/index.js";
 import { opt } from "@grafctory/core";
 import { difference, intersection, multiple, nonempty } from "@grafctory/core/arrays";
 import { immutable } from "@grafctory/core/values";
@@ -29,10 +29,9 @@ import { json, link } from "@grafctory/mime-json";
 import type { Reference } from "@grafctory/qest/state";
 import { log } from "@grafctory/tape";
 import { matches } from "@kxta/mime-json/index.js";
-import type { Fragment } from "@kxta/sync/item.js";
 import { getNotes } from "../../../_/notes.js";
 import { execute } from "../../../index.core.js";
-import { getTakeId, insertTake, listTakes, lookupTake, mutateTake } from "../../_.js";
+import { type Fragment, getTakeId, insertTake, listTakes, lookupTake, mutateTake } from "../../_.js";
 import { getRNSRCode } from "./rnsr.js";
 
 
@@ -282,7 +281,7 @@ export function AureHAL(): Feed<Reference> {
 			code_s = [],
 			parentDocid_i = []
 
-		}: Structure): Fragment<typeof Unit> {
+		}: Structure): Fragment {
 
 			const [local = name_s, english] = name_s.split(" = ");
 
@@ -334,7 +333,7 @@ export function AureHAL(): Feed<Reference> {
 			return code.replace(/\s+/gu, "").toUpperCase();
 		}
 
-		function kind(type: string): Fragment<typeof Unit>["type"] {
+		function kind(type: string): Fragment["type"] {
 
 			const label = Types[type];
 

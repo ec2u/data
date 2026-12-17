@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import type { Unit } from "@ec2u/data-shared/units/index.js";
 import { boolean } from "@grafctory/blue/boolean";
 import { reference } from "@grafctory/blue/reference";
 import { id, multiple, optional, required, resource } from "@grafctory/blue/resource";
@@ -29,6 +30,11 @@ import * as uuid from "uuid";
 
 
 export type Take = State<typeof Take>
+
+/**
+ * A partial unit, as a take states it.
+ */
+export type Fragment = Partial<State<typeof Unit>>
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
